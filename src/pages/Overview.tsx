@@ -10,6 +10,7 @@ import { LineChart, Spark } from '../ui/charts'
 import { Compare } from '../ui/Compare'
 import { Movers } from '../ui/Movers'
 import { go } from '../ui/route'
+import { ratioText, SplitNotice, useMissingSplits } from '../ui/Splits'
 import { TransactionForm } from '../ui/TransactionForm'
 
 const RANGES = [['1M', 31], ['3M', 92], ['6M', 183], ['Lfd. Jahr', -1], ['1J', 365], ['Gesamt', 0]] as const
@@ -22,7 +23,7 @@ export function Overview() {
   const d = useDepot(), { history, series } = useSeries(d)
   const [range, setRange] = useState(5), [filter, setFilter] = useState<Filter>('open'), [sort, setSort] = useState<Sort>('value'), [up, setUp] = useState(false)
   const [form, setForm] = useState(false), [versus, setVersus] = useState(false), [more, setMore] = useState(readMore)
-  const t = d.totals
+  const t = d.totals, splits = useMissingSplits(d, history.data?.history)
   const from = useMemo(() => { const n = RANGES[range]![1]; return n === 0 ? null : n < 0 ? `${d.today.slice(0, 4)}-01-01` : todayIso(new Date(Date.now() - n * 86_400_000)) }, [range, d.today])
   const p = useMemo(() => (series ? period(series.points, from) : null), [series, from])
   const whole = useMemo(() => (series ? period(series.points, null) : null), [series])
@@ -56,7 +57,7 @@ export function Overview() {
         <div className="lead-main"><h1>Depotwert</h1><p className="big">{t.openCount && !t.value.gt(0) ? <Value v={null} pricing={d.pricing} /> : eur(t.value)}</p></div>
         <dl className="headline">
           <Fact label="Tagesveränderung" hint={t.openCount ? 'am letzten Handelstag' : 'keine offenen Positionen'}>{t.openCount > 0 && t.value.gt(0) ? <Gain v={t.dayChange} p={t.dayPct} /> : t.openCount ? <Value v={null} pricing={d.pricing} /> : eur(0)}</Fact>
-          <Fact label="Gesamtergebnis" hint={<>{complete ? 'Kursgewinne, Verkäufe und Dividenden' : 'ohne Positionen ohne Kurs'}{whole && whole.points.length > 1 && !series!.missing.length && <>, Rendite <span className={tone(whole.ttwror)}>{pctSigned(whole.ttwror)}</span> zeitgewichtet</>}</>}><Gain v={t.unrealized.add(t.realized).add(t.dividends)} /></Fact>
+          <Fact label="Gesamtergebnis" hint={<>{splits.size > 0 ? 'vorläufig, ein Aktiensplit fehlt' : complete ? 'Kursgewinne, Verkäufe und Dividenden' : 'ohne Positionen ohne Kurs'}{!splits.size && whole && whole.points.length > 1 && !series!.missing.length && <>, Rendite <span className={tone(whole.ttwror)}>{pctSigned(whole.ttwror)}</span> zeitgewichtet</>}</>}>{splits.size > 0 ? <span className="doubt">{eurSigned(t.unrealized.add(t.realized).add(t.dividends))}</span> : <Gain v={t.unrealized.add(t.realized).add(t.dividends)} />}</Fact>
         </dl>
         <details className="more" open={more} onToggle={e => { setMore(e.currentTarget.open); saveMore(e.currentTarget.open) }}><summary>Weitere Kennzahlen</summary><dl className="facts">
           <Fact label="Eingesetztes Kapital" hint="Einstand offener Stücke">{eur(t.cost)}</Fact>
@@ -66,6 +67,7 @@ export function Overview() {
         </dl></details>
       </section>
       <MarketNotice d={d} />
+      <SplitNotice missing={[...splits.values()].flat()} />
       <Movers d={d} />
       <section aria-labelledby="verlauf">
         <div className="bar-head"><h2 id="verlauf">Verlauf</h2><div className="filters"><div className="segments small" role="group" aria-label="Darstellung">{[['Wert', false], ['Marktvergleich', true]].map(([l, v]) => <button key={String(l)} aria-pressed={versus === v} onClick={() => setVersus(v as boolean)}>{l}</button>)}</div><div className="segments small" role="group" aria-label="Zeitraum">{RANGES.map(([l], i) => <button key={l} aria-pressed={i === range} onClick={() => setRange(i)}>{l}</button>)}</div></div></div>
@@ -81,15 +83,15 @@ export function Overview() {
             <select className="only-small" aria-label="Sortierung" value={sort} onChange={e => { setSort(e.target.value as Sort); setUp(false) }}>{SORTS.map(([k, l]) => <option key={k} value={k}>Nach {l}</option>)}</select></div></div>
         {rows.length === 0 ? <p className="placeholder">Keine Position passt zu diesem Filter.</p> :
           <table className="positions"><thead><tr>{col('name', 'Aktie', '')}<th className="r">Stück</th><th className="r">Kurs</th>{col('day', 'Tag')}{filter !== 'closed' && <th className="r">30 Tage</th>}{col('cost', 'Einstand', 'r c-cost')}{col('value', 'Wert')}{col('gain', filter === 'closed' ? 'Realisiert' : 'Ergebnis')}</tr></thead>
-            <tbody>{rows.map(x => <tr key={x.security.id} onClick={() => go(`aktie/${x.security.id}`)}>
-              <td className="c-name"><a href={`#/aktie/${x.security.id}`} onClick={e => e.stopPropagation()}>{x.security.name}</a><small>{x.security.symbol}{x.sellTargetHit && <em className="tag">Verkaufsziel erreicht</em>}{x.quote?.stale && <em className="tag warn">Kurs veraltet</em>}</small></td>
+            <tbody>{rows.map(x => <tr key={x.security.id} className={splits.has(x.security.id) ? 'attention' : undefined} onClick={() => go(`aktie/${x.security.id}`)}>
+              <td className="c-name"><a href={`#/aktie/${x.security.id}`} onClick={e => e.stopPropagation()}>{x.security.name}</a><small>{x.security.symbol}{x.sellTargetHit && <em className="tag">Verkaufsziel erreicht</em>}{splits.has(x.security.id) && <em className="tag warn">Split {splits.get(x.security.id)!.map(s => ratioText(s.ratio)).join(', ')} fehlt</em>}{x.quote?.stale && <em className="tag warn">Kurs veraltet</em>}</small></td>
               <td className="r c-qty">{qty(x.ledger.quantity)}<span className="only-small"> Stück</span></td>
               <td className="r c-price">{x.quote ? money(x.quote.price, x.quote.currency) : <Value v={null} pricing={d.pricing} />}</td>
               <td className="r c-day"><Percent v={x.dayPct} /></td>
               {filter !== 'closed' && <td className="c-spark"><Trend w={sparks.get(x.security.id) ?? null} /></td>}
               <td className="r c-cost">{eur(x.ledger.cost)}</td>
               <td className="r c-value"><b><Value v={x.value} pricing={d.pricing} /></b></td>
-              <td className="r c-gain">{filter === 'closed' ? <Gain v={x.ledger.realized} /> : <Gain v={x.unrealized} p={x.unrealizedPct} />}</td>
+              <td className="r c-gain">{filter === 'closed' ? <Gain v={x.ledger.realized} /> : splits.has(x.security.id) ? <span className="doubt" title="Stimmt erst, wenn der Aktiensplit gebucht ist">{eurSigned(x.unrealized)}<small> vorläufig</small></span> : <Gain v={x.unrealized} p={x.unrealizedPct} />}</td>
             </tr>)}</tbody></table>}
       </section>
       {t.openCount > 0 && <Allocation d={d} />}

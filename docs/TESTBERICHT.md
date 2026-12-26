@@ -8,10 +8,10 @@ Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chro
 |---|---|---|
 | Rechenkern, Import, Anbieterformate | 116 | 0 |
 | Datenbank auf echtem PostgreSQL | 37 | 0 |
-| Browser (Chromium) | 38 | 0 |
-| **Summe** | **191** | **0** |
+| Browser (Chromium) | 39 | 0 |
+| **Summe** | **192** | **0** |
 
-Der Browserlauf umfasst 33 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 34 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 

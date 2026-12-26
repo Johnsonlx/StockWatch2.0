@@ -94,6 +94,8 @@ export interface Alert {
 export interface TaxYear { year: number; allowance: Num; external: Num; bank_used: Num | null; note: string }
 export interface Prefs {
   benchmark?: { symbol: string; name: string }
+  /** vom Nutzer als schon eingerechnet bestätigte Splits, SYMBOL|Datum */
+  splitsOk?: string[]
   /** beim CSV-Import bestätigte Zuordnung ISIN/WKN/Name -> Börsensymbol */
   assigned?: Record<string, SecurityDraft>
 }

@@ -109,3 +109,6 @@ h3{font-size:1rem;font-weight:650;margin:0 0 .3rem}[data-private] .secret{-webki
 @media (min-width:46.01rem) and (max-width:58rem){.positions .c-cost{display:none}}
 @media (max-width:25rem){.segments.small button{padding:.2rem .1rem;font-size:.86rem}}
 .log{margin-top:2.5rem}.log li{font-size:.95rem}
+.positions tr.attention{box-shadow:inset 4px 0 0 var(--second)}.positions tr.attention td:first-child{padding-left:.9rem!important}.doubt{color:var(--sub)}
+.splits ul{margin:.5rem 0}.splits li{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.3rem 1rem;padding:.35rem 0}.splits a{color:inherit}.split-actions{display:flex;flex-wrap:wrap;align-items:center;gap:.3rem 1rem}.splits button:not(.link){background:var(--bg);color:var(--ink);min-height:44px}.splits .link{min-height:44px}.splits .hint{color:inherit}
+@media (max-width:46rem){.positions tr.attention{margin-left:-.7rem;padding-left:.7rem}.positions tr.attention td:first-child{padding-left:0!important}.doubt small{display:block}}

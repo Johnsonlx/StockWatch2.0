@@ -31,7 +31,7 @@ Der Umrechnungskurs wird wie bei der EZB angegeben: Fremdwährung je 1 EUR. Vorg
 
 ## Aktiensplit
 
-Stücke × Verhältnis, Einstand unverändert. Historische Kurse werden auf die damals gehandelten Werte zurückgerechnet. Meldet die Kursquelle einen nicht gebuchten Split, erscheint ein Hinweis.
+Stücke × Verhältnis, Einstand unverändert. Historische Kurse werden auf die damals gehandelten Werte zurückgerechnet. Meldet die Kursquelle einen nicht gebuchten Split, ist die Aktie auf der Startseite markiert und ihr Ergebnis als vorläufig gekennzeichnet. Wer Stückzahl und Kurs schon nach dem Split eingetragen hat, bestätigt das einmal; der Verlauf vor dem Split bleibt dann ungenau.
 
 ## Rendite
 

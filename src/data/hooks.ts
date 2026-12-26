@@ -32,9 +32,9 @@ export function useDepot() {
   }
 }
 /** Einstellungen, Freibeträge, Alarme. `data === null`: Datenbank noch nicht erweitert. */
-export function useExtras() {
+export function useExtras(enabled = true) {
   const store = useStore()
-  return useQuery({ queryKey: ['extras'], queryFn: () => store.extras(), refetchInterval: 60_000, staleTime: 20_000 })
+  return useQuery({ queryKey: ['extras'], queryFn: () => store.extras(), enabled, refetchInterval: 60_000, staleTime: 20_000 })
 }
 export type DepotState = ReturnType<typeof useDepot>
 

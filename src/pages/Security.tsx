@@ -2,13 +2,13 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
 import { dec, eurValue, sortTx } from '../core/ledger'
-import { unbookedSplits } from '../core/performance'
 import type { Kind, Security as Sec, Transaction } from '../core/types'
 import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
 import type { SecurityPatch } from '../data/store'
 import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '../ui/basics'
 import type { Mark } from '../ui/charts'
 import { PriceChart } from '../ui/PriceChart'
+import { SplitNotice, useMissingSplits } from '../ui/Splits'
 import { ALERT_KINDS, AlertForm } from './Alerts'
 import { describe } from '../ui/describe'
 import { go } from '../ui/route'
@@ -25,9 +25,8 @@ export function Security({ id }: { id: string }) {
   // Für die Split-Prüfung; der Kursverlauf darunter lädt seine Daten selbst.
   const first = p?.transactions.length ? sortTx(p.transactions)[0]!.trade_date : d.today
   const h = useQuery({ queryKey: ['splits', symbol, first], queryFn: () => store.history([symbol], first), enabled: !!symbol, staleTime: 3_600_000 })
-  const hist = h.data?.history[symbol]
   const marks = useMemo<Mark[]>(() => (p?.transactions ?? []).filter(t => t.kind === 'buy' || t.kind === 'sell').map(t => ({ date: t.trade_date, kind: t.kind as 'buy' | 'sell', text: `${KINDS[t.kind]}: ${describe(t)}` })), [p])
-  const splits = useMemo(() => unbookedSplits(p?.transactions ?? [], hist), [p, hist])
+  const splits = useMissingSplits(d, h.data?.history).get(id) ?? []
 
   if (!d.depot.data) return <Loading d={d} />
   if (!p) return <div className="empty"><p>Diese Aktie gibt es nicht mehr.</p><a href="#/">Zum Depot</a></div>
@@ -49,7 +48,7 @@ export function Security({ id }: { id: string }) {
           <Fact label="Gesamtergebnis" hint={l.fees.gt(0) ? `darin ${eur(l.fees)} Gebühren` : undefined}><Gain v={p.total} /></Fact>
         </dl>
       </section>
-      {splits.map(([date, r]) => <p key={date} className="notice" role="alert">Die Kursquelle meldet am {day(date)} einen Aktiensplit 1 zu {num(r, 0, 6)}, der noch nicht gebucht ist. Bestand und Wert stimmen erst danach. <button className="link" onClick={() => setForm({ kind: 'split', date, ratio: String(r) })}>Split buchen</button></p>)}
+      <SplitNotice missing={splits} single />
       <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2>
         <PriceChart key={s.symbol} symbol={s.symbol} name={s.name} today={d.today} quote={p.quote} marks={marks} cost={open && l.lots.every(x => x.currency === 'EUR') ? Number(l.cost.div(l.quantity)) : null} /></section>
       {l.lots.length > 0 && <section aria-labelledby="lots"><h2 id="lots">Offene Käufe</h2><p className="hint">In dieser Reihenfolge werden Stücke beim nächsten Verkauf verbraucht.</p>

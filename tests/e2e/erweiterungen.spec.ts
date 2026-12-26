@@ -212,3 +212,17 @@ test('Abgleich lädt Buchungen nur bei Änderungen neu', async ({ page }) => {
   await sql(page, `update public.transactions t set quantity=3 from auth.users u where u.id=t.user_id and u.email='${email}'`)
   await expect(page.locator('.big')).toHaveText('600,00 €', { timeout: 40_000 }); expect(loads).toBe(1)
 })
+
+test('Fehlender Aktiensplit ist auf der Startseite sichtbar, lässt sich dort buchen oder bestätigen', async ({ page }) => {
+  const email = await login(page); await seed(page, email, [['NVDA', 'USD', 'buy', '2024-05-06', 2, 900], ['SAP.DE', 'EUR', 'buy', '2025-01-06', 1, 100]])
+  const row = page.locator('.positions tbody tr', { hasText: 'NVDA' }), note = page.locator('.splits')
+  await expect(row).toContainText('Split 1 zu 10 fehlt'); await expect(row).toContainText('vorläufig'); await expect(row).toHaveClass('attention'); await expect(row.locator('.c-gain .neg')).toHaveCount(0)
+  await expect(page.locator('.positions tbody tr', { hasText: 'SAP.DE' })).not.toHaveClass('attention'); await expect(page.locator('.headline')).toContainText('ein Aktiensplit fehlt')
+  await expect(note).toContainText('NVDA AG: Aktiensplit 1 zu 10 am 10.06.2024'); await page.screenshot({ path: '/tmp/split.png' })
+  for (const width of [320, 390]) { await page.setViewportSize({ width, height: 844 }); await noOverflow(page) } await page.screenshot({ path: '/tmp/split-m.png', fullPage: true })
+  // bestätigen blendet dauerhaft aus
+  await note.getByRole('button', { name: 'Ist schon eingerechnet' }).click(); await expect(note).toHaveCount(0); await page.reload(); await expect(page.locator('.spark.pos, .spark.neg').first()).toBeVisible(); await page.waitForTimeout(500); await expect(note).toHaveCount(0)
+  await sql(page, `delete from public.user_settings s using auth.users u where u.id=s.user_id and u.email='${email}'`); await page.reload()
+  await note.getByRole('button', { name: 'Split buchen' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Aktiensplit buchen' }).click(); await done(page)
+  await expect(note).toHaveCount(0); await expect(row).toContainText('20 Stück'); await expect(row.locator('.c-gain .pos').first()).toBeVisible(); await expect(row).not.toContainText('fehlt') // 20 × 120 statt 2 × 120 USD
+})
