@@ -1,0 +1,30 @@
+name: Prüfen und veröffentlichen
+on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
+permissions: { contents: read, pages: write, id-token: write }
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with: { node-version: 22, cache: npm }
+      - name: Variablen vorhanden?
+        run: |
+          if [ -z "${{ vars.VITE_SUPABASE_URL }}" ] || [ -z "${{ vars.VITE_SUPABASE_KEY }}" ]; then
+            echo "::error::Unter Settings, Secrets and variables, Actions, Variables fehlen VITE_SUPABASE_URL oder VITE_SUPABASE_KEY."
+            exit 1
+          fi
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+      - uses: actions/upload-pages-artifact@v5
+        with: { path: dist }
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps: [{ uses: actions/deploy-pages@v5 }]
