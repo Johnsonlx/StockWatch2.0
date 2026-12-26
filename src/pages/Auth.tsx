@@ -3,6 +3,22 @@ import { client } from '../data/supabase'
 import { explain } from '../data/store'
 import { toast } from '../ui/basics'
 
+const MIN = 10, MAX = 72 // mehr als 72 Zeichen verarbeitet Supabase nicht
+const passwordOk = (p: string) => p.length >= MIN && new TextEncoder().encode(p).length <= MAX
+
+/** Passwortfeld mit sichtbaren Vorgaben, die sich beim Tippen abhaken. */
+function NewPasswordField({ id, value, onChange }: { id: string; value: string; onChange: (v: string) => void }) {
+  const [show, setShow] = useState(false)
+  const long = value.length >= MIN, fits = new TextEncoder().encode(value).length <= MAX
+  const rule = (ok: boolean, text: string) => <li className={value && ok ? 'pos' : value ? 'neg' : ''}>{value ? (ok ? '✓' : '✗') : '•'} {text}</li>
+  return <div className="field"><label htmlFor={id}>Passwort festlegen</label>
+    <input id={id} type={show ? 'text' : 'password'} required autoComplete="new-password" aria-describedby={id + 'r'} value={value} onChange={e => onChange(e.target.value)} />
+    <div id={id + 'r'} className="hint"><p><b>So muss das Passwort aussehen:</b></p>
+      <ul>{rule(long, `mindestens ${MIN} Zeichen${value && !long ? `, es fehlen noch ${MIN - value.length}` : ''}`)}{rule(fits, `höchstens ${MAX} Zeichen`)}</ul>
+      <p>Groß- und Kleinbuchstaben, Zahlen, Leerzeichen und Sonderzeichen sind erlaubt, aber nicht Pflicht. Am besten merken lassen sich mehrere Wörter hintereinander. Verwende kein Passwort, das du schon woanders nutzt.</p></div>
+    <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Passwort anzeigen</label></div>
+}
+
 const Frame = ({ children }: { children: ReactNode }) => <main className="auth"><p className="brand">StockWatch</p>{children}</main>
 export function Setup({ onDemo }: { onDemo: () => void }) {
   return <Frame><h1>Noch nicht mit einer Datenbank verbunden</h1><p>Trage in der Datei <code>.env</code> die Adresse und den öffentlichen Schlüssel deines Supabase-Projekts ein und starte die Anwendung neu. Die Schritte stehen in <code>docs/EINRICHTUNG.md</code>.</p><button className="primary" onClick={onDemo}>Demo mit erfundenen Daten ansehen</button></Frame>
@@ -16,7 +32,7 @@ export function Auth({ onDemo }: { onDemo: () => void }) {
     try {
       if (mode === 'in') { const { error } = await client!.auth.signInWithPassword({ email, password: pass }); if (error) throw error }
       else if (mode === 'up') {
-        if (pass.length < 10) throw new Error('password too short')
+        if (!passwordOk(pass)) return setMsg({ ok: false, text: `Das Passwort muss ${MIN} bis ${MAX} Zeichen lang sein.` })
         const { data, error } = await client!.auth.signUp({ email, password: pass, options: { emailRedirectTo: back } }); if (error) throw error
         if (!data.session) setMsg({ ok: true, text: 'Fast fertig: Bitte den Link in der Bestätigungs-E-Mail öffnen.' })
       } else { const { error } = await client!.auth.resetPasswordForEmail(email, { redirectTo: back }); if (error) throw error; setMsg({ ok: true, text: 'Falls es ein Konto zu dieser Adresse gibt, ist der Link unterwegs.' }) }
@@ -25,13 +41,14 @@ export function Auth({ onDemo }: { onDemo: () => void }) {
   const sw = (m: typeof mode) => { setMode(m); setMsg(null) }
   return <Frame><h1>{title}</h1><form onSubmit={submit}>
     <div className="field"><label htmlFor="em">E-Mail</label><input id="em" type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></div>
-    {mode !== 'reset' && <div className="field"><label htmlFor="pw">Passwort</label><input id="pw" type="password" required autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={pass} onChange={e => setPass(e.target.value)} />{mode === 'up' && <p className="hint">Mindestens 10 Zeichen</p>}</div>}
+    {mode === 'up' && <NewPasswordField id="pw" value={pass} onChange={v => { setPass(v); setMsg(null) }} />}
+    {mode === 'in' && <div className="field"><label htmlFor="pw">Passwort</label><input id="pw" type="password" required autoComplete="current-password" value={pass} onChange={e => setPass(e.target.value)} /></div>}
     {msg && <p role="alert" className={msg.ok ? 'notice' : 'hint error'}>{msg.text}</p>}
     <button className="primary" disabled={busy}>{busy ? 'Einen Moment …' : { in: 'Anmelden', up: 'Konto anlegen', reset: 'Link anfordern' }[mode]}</button></form>
     <p className="actions">{mode !== 'in' && <button className="link" onClick={() => sw('in')}>Zur Anmeldung</button>}{mode !== 'up' && <button className="link" onClick={() => sw('up')}>Konto anlegen</button>}{mode === 'in' && <button className="link" onClick={() => sw('reset')}>Passwort vergessen</button>}<button className="link" onClick={onDemo}>Demo ansehen</button></p></Frame>
 }
 export function NewPassword({ done }: { done: () => void }) {
   const [pass, setPass] = useState(''), [err, setErr] = useState('')
-  return <Frame><h1>Neues Passwort</h1><form onSubmit={async e => { e.preventDefault(); if (pass.length < 10) return setErr('Bitte mindestens 10 Zeichen.'); const { error } = await client!.auth.updateUser({ password: pass }); if (error) setErr(explain(error)); else { toast('Passwort geändert'); done() } }}>
-    <div className="field"><label htmlFor="np">Neues Passwort</label><input id="np" type="password" autoComplete="new-password" value={pass} onChange={e => setPass(e.target.value)} />{err && <p className="hint error">{err}</p>}</div><button className="primary">Passwort speichern</button></form></Frame>
+  return <Frame><h1>Neues Passwort</h1><form onSubmit={async e => { e.preventDefault(); if (!passwordOk(pass)) return setErr(`Das Passwort muss ${MIN} bis ${MAX} Zeichen lang sein.`); const { error } = await client!.auth.updateUser({ password: pass }); if (error) setErr(explain(error)); else { toast('Passwort geändert'); done() } }}>
+    <NewPasswordField id="np" value={pass} onChange={v => { setPass(v); setErr('') }} />{err && <p role="alert" className="hint error">{err}</p>}<button className="primary">Passwort speichern</button></form></Frame>
 }
