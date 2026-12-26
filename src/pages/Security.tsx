@@ -1,15 +1,14 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
 import { dec, eurValue, sortTx } from '../core/ledger'
 import type { Kind, Security as Sec, Transaction } from '../core/types'
 import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
 import type { SecurityPatch } from '../data/store'
 import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '../ui/basics'
-import type { Mark } from '../ui/charts'
-import { PriceChart } from '../ui/PriceChart'
+import { StockChart } from '../ui/StockChart'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
-import { ALERT_KINDS, AlertForm } from './Alerts'
+import { ALERT_KINDS, AlertForm } from '../ui/AlertForm'
 import { describe } from '../ui/describe'
 import { go } from '../ui/route'
 import { Field, KINDS, TransactionForm } from '../ui/TransactionForm'
@@ -25,7 +24,6 @@ export function Security({ id }: { id: string }) {
   // Für die Split-Prüfung; der Kursverlauf darunter lädt seine Daten selbst.
   const first = p?.transactions.length ? sortTx(p.transactions)[0]!.trade_date : d.today
   const h = useQuery({ queryKey: ['splits', symbol, first], queryFn: () => store.history([symbol], first), enabled: !!symbol, staleTime: 3_600_000 })
-  const marks = useMemo<Mark[]>(() => (p?.transactions ?? []).filter(t => t.kind === 'buy' || t.kind === 'sell').map(t => ({ date: t.trade_date, kind: t.kind as 'buy' | 'sell', text: `${KINDS[t.kind]}: ${describe(t)}` })), [p])
   const splits = useMissingSplits(d, h.data?.history).get(id) ?? []
 
   if (!d.depot.data) return <Loading d={d} />
@@ -50,7 +48,7 @@ export function Security({ id }: { id: string }) {
       </section>
       <SplitNotice missing={splits} single />
       <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2>
-        <PriceChart key={s.symbol} symbol={s.symbol} name={s.name} today={d.today} quote={p.quote} marks={marks} cost={open && l.lots.every(x => x.currency === 'EUR') ? Number(l.cost.div(l.quantity)) : null} /></section>
+        <StockChart security={s} position={p} quote={p.quote} today={d.today} /></section>
       {l.lots.length > 0 && <section aria-labelledby="lots"><h2 id="lots">Offene Käufe</h2><p className="hint">In dieser Reihenfolge werden Stücke beim nächsten Verkauf verbraucht.</p>
         <div className="scroll"><table><thead><tr><th>Gekauft am</th><th className="r">Noch offen</th><th className="r">Kaufkurs</th><th className="r">Einstand</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{l.lots.map(x => {
           const v = p.value ? p.value.mul(x.quantity).div(l.quantity).sub(x.cost) : null
@@ -62,7 +60,7 @@ export function Security({ id }: { id: string }) {
             <div><b>{KINDS[t.kind]}</b> <span className="quiet">{day(t.trade_date)}{t.trade_time && `, ${t.trade_time.slice(0, 5)} Uhr`}</span><p>{describe(t)}{t.currency !== 'EUR' && t.kind !== 'split' && <span className="quiet"> zu {num(t.fx_rate, 4)}</span>}</p>{t.note && <p className="hint">{t.note}</p>}</div>
             <div className="r">{t.kind !== 'split' && <b>{eur(eurValue(t))}</b>}{tr && <p><Gain v={tr.profit} p={tr.roi} /></p>}{(dec(t.fee).gt(0) || dec(t.tax).gt(0)) && <p className="hint">{[dec(t.fee).gt(0) && `Gebühr ${eur(t.fee)}`, dec(t.tax).gt(0) && `Steuer ${eur(t.tax)}`].filter(Boolean).join(', ')}</p>}</div>
             <div className="row-actions"><button className="link" onClick={() => setForm({ edit: t })}>Ändern</button><button className="link" onClick={() => setGone(t)}>Löschen</button></div></li> })}</ul>}</section>
-      <SecurityAlerts id={s.id} />
+      <SecurityAlerts s={s} />
       <Notes key={s.updated_at} s={s} price={p.quote?.price ?? null} />
       <section><button className="link danger-text" onClick={() => setGone('all')}>Aktie mit allen Buchungen löschen</button></section>
       {form && <TransactionForm preset={{ ...form, security: s }} onClose={() => setForm(null)} />}
@@ -71,12 +69,12 @@ export function Security({ id }: { id: string }) {
     </>)
 }
 
-function SecurityAlerts({ id }: { id: string }) {
+function SecurityAlerts({ s }: { s: Sec }) {
   const x = useExtras(), [form, setForm] = useState(false)
   if (!x.data) return null
-  const list = x.data.alerts.filter(a => a.security_id === id)
-  return <section aria-labelledby="alarme"><h2 id="alarme">Kursalarme</h2>{list.length > 0 && <ul>{list.map(a => <li key={a.id}>{ALERT_KINDS[a.kind]}<span className="quiet">, {!a.enabled ? 'ausgeschaltet' : a.triggered_at ? 'ausgelöst' : 'aktiv'}</span></li>)}</ul>}
-    <p className="actions"><button onClick={() => setForm(true)}>Alarm anlegen</button>{list.length > 0 && <a className="button" href="#/watchlist/alarme">Alle Alarme</a>}</p>{form && <AlertForm security={id} onClose={() => setForm(false)} />}</section>
+  const list = x.data.alerts.filter(a => a.security_id === s.id)
+  return <section aria-labelledby="alarme"><h2 id="alarme">Kursalarme</h2>{list.length > 0 && <ul>{list.map(a => <li key={a.id}>{ALERT_KINDS[a.kind]}{a.price && `: ${money(a.price, s.currency)}`}<span className="quiet">, {!a.enabled ? 'ausgeschaltet' : a.triggered_at ? 'ausgelöst' : 'aktiv'}</span></li>)}</ul>}
+    <p className="actions"><button onClick={() => setForm(true)}>Alarm anlegen</button>{list.length > 0 && <a className="button" href="#/watchlist/alarme">Alle Alarme</a>}</p>{form && <AlertForm security={s.id} onClose={() => setForm(false)} />}</section>
 }
 function Notes({ s, price }: { s: Sec; price: number | null }) {
   const [sell, setSell] = useState(toInput(s.sell_target)), [buy, setBuy] = useState(toInput(s.buy_target)), [note, setNote] = useState(s.note), [watched, setWatched] = useState(s.watched)

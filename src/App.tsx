@@ -7,6 +7,7 @@ import { client, supabaseStore } from './data/supabase'
 import { Analysis } from './pages/Analysis'
 import { Auth, NewPassword, Setup } from './pages/Auth'
 import { Import } from './pages/Import'
+import { Charts } from './pages/Charts'
 import { Bookings } from './pages/Bookings'
 import { Overview } from './pages/Overview'
 import { Security } from './pages/Security'
@@ -52,7 +53,7 @@ function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => v
   usePrivate() // zeichnet beim Umschalten alles neu, ohne Eingaben zu verlieren
   return (
     <Shell page={page} leaveDemo={leaveDemo}>
-      {page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'import' ? <Import /> :
+      {page === 'charts' ? <Charts id={id} /> : page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'import' ? <Import /> :
         page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'einstellungen' ? <Settings email={email} /> : <Overview />}
     </Shell>)
 }

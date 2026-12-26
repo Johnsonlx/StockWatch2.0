@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { csvNum, toCsv } from '../core/csv'
-import { dividendRows } from '../core/dividends'
-import { day, eur, pct } from '../core/format'
+import { dividendRows, entitledShares } from '../core/dividends'
+import { amount, day, eur, money, pct } from '../core/format'
 import { dec, type Dec } from '../core/ledger'
 import { buckets } from '../core/stats'
 import { useDepot, useHistory } from '../data/hooks'
@@ -24,6 +24,7 @@ export function Dividends() {
   const bars = parts.map(b => ({ key: b.key, label: b.label, value: Number(b.value), detail: <><b>{unit === 'year' ? b.label : `${b.label}/${span}`}</b><span>Brutto: {eur(b.value)}</span></>, row: [b.label, eur(b.value)] }))
   const gross = sum(inc.map(i => i.gross)), net = sum(inc.map(i => i.net)), open = d.positions.filter(p => p.ledger.quantity.gt(0))
   const lastYear = rows.filter(r => r.perShare && r.position.ledger.quantity.gt(0)), yearly = sum(lastYear.map(r => r.perShare!.mul(r.position.ledger.quantity))), cost = sum(open.map(p => p.ledger.cost))
+  const paid = (i: (typeof inc)[number]) => { const p = d.positions.find(x => x.security.id === i.securityId)!, t = p.transactions.find(x => x.id === i.txId)!, q = entitledShares(p.transactions, i.date, history.data?.history[p.security.symbol]); return [q.gt(0) && `${money(i.gross.div(q), 'EUR')} je Aktie`, t.currency !== 'EUR' && `gezahlt ${amount(t.amount, t.currency)}`].filter(Boolean).join(', ') }
   const csv = () => download('stockwatch-dividenden.csv', toCsv([['Zahlungsdatum', 'Symbol', 'Name', 'Brutto EUR', 'Netto EUR'], ...inc.map(i => [day(i.date), sec.get(i.securityId)!.symbol, sec.get(i.securityId)!.name, csvNum(i.gross), csvNum(i.net)])]), 'text/csv;charset=utf-8')
   return (
     <>
@@ -33,12 +34,12 @@ export function Dividends() {
           <dl className="facts"><Fact label="Netto" hint="nach erfassten Steuern und Gebühren">{eur(net)}</Fact><Fact label="Steuern auf Dividenden" hint="soweit erfasst">{eur(gross.sub(net))}</Fact>
             <Fact label="Rendite auf Einstand" hint="offene Aktien, Zahlungen des letzten Jahres">{cost.gt(0) ? pct(yearly.div(cost).mul(100)) : '–'}</Fact></dl></section>
         <section aria-labelledby="dz"><h2 id="dz">{unit === 'year' ? 'Entwicklung je Jahr' : `Monate ${span}`}</h2><BarChart sensitive bars={bars} head={[unit === 'year' ? 'Jahr' : 'Monat', 'Brutto']} label={`Dividenden je ${unit === 'year' ? 'Jahr' : 'Monat'}, Summe ${eur(gross)}`} /></section></>}
-      {rows.length > 0 && <section aria-labelledby="da"><h2 id="da">Nach Aktie</h2><div className="scroll"><table><thead><tr><th>Aktie</th><th className="r">Zahlungen</th><th className="r">Brutto</th><th className="r">Netto</th><th className="r">Rendite auf Einstand</th><th className="r">Rendite am Kurs</th></tr></thead>
-        <tbody>{rows.map(r => <tr key={r.position.security.id}><td><a href={`#/aktie/${r.position.security.id}`}>{r.position.security.name}</a>{!r.position.ledger.quantity.gt(0) && <small className="quiet"> verkauft</small>}</td><td className="r">{r.count}</td><td className="r">{eur(r.gross)}</td><td className="r">{eur(r.net)}</td><td className="r">{pct(r.yieldOnCost)}</td><td className="r">{pct(r.marketYield)}</td></tr>)}</tbody></table></div>
+      {rows.length > 0 && <section aria-labelledby="da"><h2 id="da">Nach Aktie</h2><div className="scroll"><table><thead><tr><th>Aktie</th><th className="r">Zahlungen</th><th className="r">Brutto</th><th className="r">Netto</th><th className="r">Je Aktie im letzten Jahr</th><th className="r">Rendite auf Einstand</th><th className="r">Rendite am Kurs</th></tr></thead>
+        <tbody>{rows.map(r => <tr key={r.position.security.id}><td><a href={`#/aktie/${r.position.security.id}`}>{r.position.security.name}</a>{!r.position.ledger.quantity.gt(0) && <small className="quiet"> verkauft</small>}</td><td className="r">{r.count}</td><td className="r">{eur(r.gross)}</td><td className="r">{eur(r.net)}</td><td className="r">{r.perShare ? money(r.perShare, 'EUR') : '–'}</td><td className="r">{pct(r.yieldOnCost)}</td><td className="r">{pct(r.marketYield)}</td></tr>)}</tbody></table></div>
         <p className="hint"><b>Rendite auf Einstand:</b> deine Brutto-Dividenden je Aktie im letzten Jahr geteilt durch deinen Einstand je Aktie. Teilverkäufe verfälschen den Wert nicht, weil je Aktie gerechnet wird. <b>Rendite am Kurs:</b> Ausschüttung des letzten Jahres laut Yahoo Finance geteilt durch den aktuellen Kurs.
           {Object.values(history.data?.history ?? {}).some(h => !h.dividends) && ' Der Kursdienst liefert noch keine Ausschüttungen. Bitte die Funktion „market“ aktualisieren.'}</p></section>}
       {income.length > 0 && <section aria-labelledby="dj"><h2 id="dj">Nach Kalenderjahr</h2><div className="scroll"><table><thead><tr><th>Jahr</th><th className="r">Zahlungen</th><th className="r">Brutto</th><th className="r">Netto</th></tr></thead><tbody>{byYear.map(y => <tr key={y.year}><td>{y.year}</td><td className="r">{y.count}</td><td className="r">{eur(y.gross)}</td><td className="r">{eur(y.net)}</td></tr>)}</tbody></table></div></section>}
-      {inc.length > 0 && <section aria-labelledby="de"><div className="bar-head"><h2 id="de">Zahlungen</h2><button onClick={csv}>CSV herunterladen</button></div><ul className="entries">{inc.slice(0, 100).map(i => <li key={i.txId}><div><a href={`#/aktie/${i.securityId}`}><b>{sec.get(i.securityId)?.name}</b></a> <span className="quiet">{day(i.date)}</span></div><div className="r"><b>{eur(i.gross)}</b>{!i.net.eq(i.gross) && <p className="hint">netto {eur(i.net)}</p>}</div></li>)}</ul>
+      {inc.length > 0 && <section aria-labelledby="de"><div className="bar-head"><h2 id="de">Zahlungen</h2><button onClick={csv}>CSV herunterladen</button></div><ul className="entries">{inc.slice(0, 100).map(i => <li key={i.txId}><div><a href={`#/aktie/${i.securityId}`}><b>{sec.get(i.securityId)?.name}</b></a> <span className="quiet">{day(i.date)}</span><p className="hint">{paid(i)}</p></div><div className="r"><b>{eur(i.gross)}</b>{!i.net.eq(i.gross) && <p className="hint">netto {eur(i.net)}</p>}</div></li>)}</ul>
         {inc.length > 100 && <p className="hint">Die neuesten 100 von {inc.length}. Alle stehen unter Buchungen.</p>}</section>}
       {form && <TransactionForm preset={{ kind: 'dividend' }} onClose={() => setForm(false)} />}
     </>)

@@ -91,7 +91,7 @@ export interface Alert {
   mail_error: string | null
   created_at: string
 }
-export interface TaxYear { year: number; allowance: Num; external: Num; bank_used: Num | null; note: string }
+export interface TaxYear { year: number; allowance: Num; external: Num; bank_used: Num | null; /** erteilte Freistellungsaufträge, Summe */ orders?: Num | null; /** einbehaltene ausländische Quellensteuer, nur zur Information */ foreign_tax?: Num | null; note: string }
 export interface Prefs {
   benchmark?: { symbol: string; name: string }
   /** vom Nutzer als schon eingerechnet bestätigte Splits, SYMBOL|Datum */
@@ -103,3 +103,5 @@ export interface Extras { prefs: Prefs; alertEmail: string | null; taxYears: Tax
 
 /** Eintrag im Änderungsverlauf. Werte als Text, wie sie vor bzw. nach der Änderung gespeichert waren. */
 export interface LogEntry { id: number; transaction_id: string; action: 'update' | 'delete'; security: SecurityDraft; before: Transaction; after: Transaction | null; at: string }
+export interface AlertEvent { id: number; alert_id: string; symbol: string; name: string; event: 'triggered' | 'mail_sent' | 'mail_failed' | 'no_address' | 'check_failed'; detail: string; at: string }
+export interface AlertLogData { events: AlertEvent[]; runs: { at: string; result: string }[] }

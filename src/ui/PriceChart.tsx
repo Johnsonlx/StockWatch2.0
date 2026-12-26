@@ -4,14 +4,15 @@ import { day, money, pctSigned } from '../core/format'
 import { adjusted, change, RANGES, windowOf, type Range, type Window } from '../core/ranges'
 import type { History, Intraday, Quote } from '../core/types'
 import { useStore } from '../data/hooks'
-import { LineChart, Spark, type Mark } from './charts'
+import { LineChart, Spark, type ChartLine, type Mark } from './charts'
 
 const START = '1970-01-15' // älter gibt es bei der Kursquelle praktisch nichts
 
-interface Props { symbol: string; name: string; today: string; quote: Quote | null | undefined; marks: Mark[]; cost: number | null }
+interface Props { symbol: string; name: string; today: string; quote: Quote | null | undefined; marks: Mark[]; cost: number | null; lines?: ChartLine[]; /** macht den Chart anklickbar: Kursniveau markieren und Alarm anlegen */ onAlarm?: ((price: number) => void) | undefined }
 
-export function PriceChart({ symbol, name, today, quote, marks, cost }: Props) {
-  const store = useStore(), [range, setRange] = useState<Range>('1J')
+export function PriceChart({ symbol, name, today, quote, marks, cost, lines = [], onAlarm }: Props) {
+  const store = useStore(), [range, setRange] = useState<Range>('1J'), [mark, setMark] = useState<{ symbol: string; value: number } | null>(null)
+  const picked = mark?.symbol === symbol ? mark.value : null
   const h = useQuery({ queryKey: ['history1', symbol, START], queryFn: () => store.history([symbol], START), staleTime: 3_600_000 })
   const d1 = useQuery({ queryKey: ['intraday', symbol, '1d'], queryFn: () => store.intraday(symbol, '1d'), staleTime: 60_000, refetchInterval: 120_000, retry: false })
   const d5 = useQuery({ queryKey: ['intraday', symbol, '5d'], queryFn: () => store.intraday(symbol, '5d'), staleTime: 300_000, retry: false })
@@ -43,7 +44,9 @@ export function PriceChart({ symbol, name, today, quote, marks, cost }: Props) {
     <>
       {w && currency && points.length > 1 ? <>
         <p className="summary">{range === 'Max' ? `Seit ${day(points[0]!.date)}` : range === '1T' ? 'Am letzten Handelstag' : `Zeitraum ${range}`}: <b className={change(w) > 0 ? 'pos' : change(w) < 0 ? 'neg' : ''}>{pctSigned(change(w))}</b><span className="quiet">, Tief {money(lo, currency)}, Hoch {money(hi, currency)}</span>{stale && <em className="tag warn">Kurse veraltet</em>}</p>
-        <LineChart points={points} marks={short ? [] : marks} intraday={short} format={v => money(v, currency)} label={`Kursverlauf ${name}, Zeitraum ${range}, ${pctSigned(change(w))}`} valueName={`${short ? 'Kurs' : 'Schlusskurs'} in ${currency}`} level={level} height={260} />
+        <LineChart points={points} marks={short ? [] : marks} intraday={short} format={v => money(v, currency)} label={`Kursverlauf ${name}, Zeitraum ${range}, ${pctSigned(change(w))}`} valueName={`${short ? 'Kurs' : 'Schlusskurs'} in ${currency}`} level={level} height={260} lines={picked != null ? [...lines, { value: picked, name: 'Markiert', picked: true }] : lines} onPick={onAlarm ? value => setMark({ symbol, value }) : undefined} />
+        {onAlarm && <div className="pick-bar">{picked == null ? <><span className="hint">Tippe auf eine Höhe im Chart, um ein Kursniveau zu markieren.</span><button onClick={() => onAlarm(quote?.price ?? points.at(-1)!.value)}>Kursalarm anlegen</button></>
+          : <><span>Markiert: <b>{money(picked, currency)}</b>{quote && quote.currency === currency && <span className="quiet"> ({pctSigned((picked / quote.price - 1) * 100)} zum aktuellen Kurs)</span>}</span><span className="split-actions"><button className="primary" onClick={() => onAlarm(picked)}>Alarm bei {money(picked, currency)}</button><button className="link" onClick={() => setMark(null)}>Markierung entfernen</button></span></>}</div>}
       </> : <p className="placeholder">{loading ? 'Kurshistorie wird geladen …' : !short && closes.length > 1 ? `Für ${range} reicht die Kurshistorie nicht weit genug zurück.` : <>Für diesen Zeitraum sind keine Kurse verfügbar.{short && (d1.error || d5.error) ? ' Falls das so bleibt, muss die Funktion „market“ in Supabase aktualisiert werden.' : ''} <button className="link" onClick={retry}>Erneut laden</button></>}</p>}
       <div className="ranges" role="group" aria-label="Zeitraum">{RANGES.map(r => { const x = windows[r], c = x ? change(x) : null; return (
         <button key={r} aria-pressed={r === range} onClick={() => setRange(r)}>

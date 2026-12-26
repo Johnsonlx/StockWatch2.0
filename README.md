@@ -9,6 +9,7 @@ Private Anwendung zur Verwaltung, Beobachtung und Auswertung des eigenen Aktienp
 - **Dividenden** mit Rendite auf den Einstand, Orientierung zum **Sparer-Pauschbetrag**
 - **CSV-Import** von Banken und Brokern mit Vorschau und Doppelschutz
 - **Kursalarme** per E-Mail, **Privatmodus**, Änderungsverlauf der Buchungen
+- **Charts** für jede Aktie, auch ohne Kauf: Kursniveau markieren und direkt einen Alarm anlegen
 - **Watchlist** mit Kauflimit und Notiz, Übernahme ins Depot
 - **Sicherung**, Wiederherstellung, CSV-Export und Übernahme der Daten aus StockWatch 1 bis 3
 
@@ -26,6 +27,7 @@ Für den echten Betrieb: [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md)
 | [ANALYSE](docs/ANALYSE.md) | Bestandsaufnahme und Fehler der Vorversion |
 | [KONZEPT](docs/KONZEPT.md) | Architektur, Technikentscheidungen, Prioritäten |
 | [ERWEITERUNGEN](docs/ERWEITERUNGEN.md) | Konzept, Datenbankänderungen, Kosten und Grenzen der Versionen 4.1 und 4.2 |
+| [ABSCHLUSSBERICHT](docs/ABSCHLUSSBERICHT.md) | Ergebnis je Bereich, Schlüssel, offene Punkte |
 | [EINRICHTUNG](docs/EINRICHTUNG.md) | Installation, Konfiguration, Veröffentlichung, Altdaten |
 | [BERECHNUNG](docs/BERECHNUNG.md) | verbindliche Rechenregeln mit Beispielen |
 | [TECHNIK](docs/TECHNIK.md) | Datenbank, Kursdienst, Sicherheit, Weiterentwicklung |

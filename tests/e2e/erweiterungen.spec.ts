@@ -24,7 +24,7 @@ const csv = (page: Page, name: string, text: string) => page.locator('label', { 
 const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), page.url()).toBeLessThanOrEqual(0)
 
 test.beforeEach(async ({ page }) => {
-  await mock(page, { down: false, fxDown: false, mailDown: false, price: {}, clearCache: true }); await sql(page, 'truncate public.alerts')
+  await mock(page, { down: false, fxDown: false, mailDown: false, price: {}, clearCache: true }); await sql(page, 'truncate public.alerts'); await sql(page, 'update public.alert_config set last_run = null')
   const errors: string[] = []
   page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
   ;(page as Page & { errors: string[] }).errors = errors
@@ -160,7 +160,7 @@ test('Privatmodus: keine Beträge in keiner Ansicht, Prozente bleiben, Daten unv
       return out
     })
     // Kurs je Stück in Buchungslisten ist ein Börsenkurs, gesetzlicher Freibetrag ist allgemein bekannt
-    expect(leaks.filter(l => !/••• ×|^Kauf: |^Verkauf: |je Person|für eine Person/.test(l) && !/^\d+,\d+\s€$/.test(l)), h).toEqual([])
+    expect(leaks.filter(l => !/••• ×|^Kauf: |^Verkauf: |je Person|für eine Person|je Aktie/.test(l) && !/^\d+,\d+\s€$/.test(l)), h).toEqual([])
     if (h !== 'buchungen') await expect(page.locator('main')).toContainText('%')
   }
   await goto(page, id!.slice(2)); await page.getByRole('button', { name: 'Verkaufen' }).click(); await page.getByRole('button', { name: 'Alle verkaufen' }).click()
@@ -184,7 +184,7 @@ test('Neue Seiten auf 320 und 390 px ohne Überlauf', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click()
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const h of ['', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'watchlist/alarme', 'import']) { await goto(page, h); await page.waitForTimeout(300); await noOverflow(page); if (width === 390) await page.screenshot({ path: `/tmp/m-${h.replace('/', '-') || 'start'}.png`, fullPage: true }) }
+    for (const h of ['', 'charts', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'watchlist/alarme', 'import']) { await goto(page, h); await page.waitForTimeout(300); await noOverflow(page); if (width === 390) await page.screenshot({ path: `/tmp/m-${h.replace('/', '-') || 'start'}.png`, fullPage: true }) }
     await goto(page, 'import'); await csv(page, 'scalable.csv', SCALABLE.replaceAll('DE0007164600', 'NLE.DEMO').replaceAll('\nSAP', '')); await page.waitForTimeout(500); await noOverflow(page); if (width === 390) await page.screenshot({ path: '/tmp/m-import2.png', fullPage: true })
     await goto(page, '')
     await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible(); await noOverflow(page); await page.reload(); await page.getByRole('button', { name: 'Demo ansehen' }).click()

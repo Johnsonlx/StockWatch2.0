@@ -25,6 +25,8 @@ tools/          Sicherung der Altdaten
 | `user_settings` | Vergleichswert, gemerkte Import-Zuordnungen, E-Mail für Alarme |
 | `tax_years` | Freibetrag, weitere Erträge und Angabe der Bank je Jahr |
 | `alerts` | Kursalarme mit Auslösezeitpunkt und Versandstatus |
+| `alert_events` | je Alarm: Auslösung, E-Mail, Fehlversuch, Prüfung nicht möglich; ein Jahr |
+| `alert_runs` | jeder Lauf der automatischen Prüfung; 14 Tage |
 | `transaction_log` | geänderte und gelöschte Buchungen mit alten Werten, schreibt nur die Datenbank |
 | `alert_config` | geheimer Schlüssel des Zeitplans und letzter Lauf, nur für den Server |
 | `market_cache` | Zwischenspeicher des Kursdienstes, nur für den Server |

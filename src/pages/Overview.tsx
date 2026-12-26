@@ -31,7 +31,7 @@ export function Overview() {
   const line = useMemo(() => p?.points.map(x => ({ date: x.date, value: x.value, base: x.invested })) ?? [], [p])
   const rows = useMemo(() => {
     const open = (x: Position) => x.ledger.quantity.gt(0)
-    const pick: Record<Filter, (x: Position) => boolean> = { open, win: x => open(x) && !!x.unrealized?.gt(0), loss: x => open(x) && !!x.unrealized?.lt(0), target: x => x.sellTargetHit, closed: x => !open(x) && (x.transactions.length > 0 || !x.security.watched) }
+    const pick: Record<Filter, (x: Position) => boolean> = { open, win: x => open(x) && !!x.unrealized?.gt(0), loss: x => open(x) && !!x.unrealized?.lt(0), target: x => x.sellTargetHit, closed: x => !open(x) && x.transactions.length > 0 }
     const val = (x: Position): number | null => {
       const v = { value: x.value, gain: filter === 'closed' ? x.ledger.realized : x.unrealized, gainPct: x.unrealizedPct, day: x.dayPct, cost: x.ledger.cost, name: null }[sort]
       return v == null ? null : Number(v)

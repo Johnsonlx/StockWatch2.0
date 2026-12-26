@@ -3,7 +3,7 @@ import { Icon } from './basics'
 import { togglePrivate, usePrivate } from './privacy'
 import { TransactionForm } from './TransactionForm'
 
-const TABS = [['', 'Depot', 'depot'], ['auswertung', 'Auswertung', 'chart'], ['watchlist', 'Watchlist', 'star'], ['buchungen', 'Buchungen', 'list']] as const
+const TABS = [['', 'Depot', 'depot'], ['charts', 'Charts', 'line'], ['auswertung', 'Auswertung', 'chart'], ['watchlist', 'Watchlist', 'star'], ['buchungen', 'Buchungen', 'list']] as const
 export function Shell({ page, children, leaveDemo }: { page: string; children: ReactNode; leaveDemo?: () => void }) {
   const [form, setForm] = useState(false), hidden = usePrivate()
   const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo

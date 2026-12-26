@@ -193,15 +193,16 @@ async function sendMail(to: string, mail: { subject: string; text: string }, onc
 async function checkAlerts() {
   const list: OpenAlert[] = await rpc('open_alerts')
   const symbols = [...new Set(list.filter(a => !a.triggered_at).map(a => a.symbol))]
-  const { quotes, errors } = symbols.length ? await handle({ action: 'quotes', symbols }) as { quotes: Record<string, { price: number; currency: string; asOf: string; stale: boolean }>; errors: Record<string, string> } : { quotes: {}, errors: {} }
-  let fired = 0, sent = 0, failed = 0
+  const { quotes } = symbols.length ? await handle({ action: 'quotes', symbols }) as { quotes: Record<string, { price: number; currency: string; asOf: string; stale: boolean }> } : { quotes: {} }
+  let fired = 0, sent = 0, failed = 0, skipped = 0
   await pool(list, 4, async a => {
     try {
       let price = Number(a.triggered_price), at = a.quote_at ?? ''
       if (!a.triggered_at) {
         const q = quotes[a.symbol]
         // Veraltete Kurse und fremde Währungen lösen nie aus.
-        if (!q || q.stale || q.currency !== a.currency) return
+        const why = !q ? 'Kein Kurs verfügbar.' : q.stale ? 'Kursquelle nicht erreichbar, letzter Kurs ist veraltet.' : q.currency !== a.currency ? `Kurs kommt in ${q.currency}, die Grenze gilt in ${a.currency}.` : ''
+        if (why || !q) { skipped++; return void await rpc('alert_check_failed', { p_id: a.id, p_reason: why }).catch(() => {}) }
         const hit = reached(a.kind, q.price, Number(a.price_limit))
         if (a.waiting) { if (!hit) await rpc('arm_alert', { p_id: a.id }); return }
         if (!hit || !(await rpc('trigger_alert', { p_id: a.id, p_price: q.price, p_quote_at: q.asOf }))) return
@@ -213,8 +214,7 @@ async function checkAlerts() {
       await rpc('alert_mail_result', { p_id: a.id, p_state: problem ? 'failed' : 'sent', p_error: problem ?? '' })
     } catch (e) { failed++; console.error(`Alarm ${a.id}:`, (e as Error).message) }
   })
-  const missing = Object.keys(errors).length
-  await rpc('alert_run_done', { p_result: `${list.length} geprüft, ${fired} ausgelöst, ${sent} E-Mails gesendet${failed ? `, ${failed} fehlgeschlagen` : ''}${missing ? `, ${missing} ohne Kurs` : ''}` })
+  await rpc('alert_run_done', { p_result: `${list.length} geprüft, ${fired} ausgelöst, ${sent} E-Mails gesendet${failed ? `, ${failed} fehlgeschlagen` : ''}${skipped ? `, ${skipped} nicht prüfbar` : ''}` })
   return { checked: list.length, fired, sent, failed }
 }
 async function testMail(uid: string) {
@@ -236,7 +236,8 @@ Deno.serve(async req => {
     const key = req.headers.get('x-alarm-key')
     if (key) {
       if ((await adminRows('alert_config?select=key'))[0]?.key !== key) return reply({ error: 'Falscher Schlüssel' }, 401)
-      return reply(await checkAlerts())
+      try { return reply(await checkAlerts()) }
+      catch (e) { await rpc('alert_run_done', { p_result: `Lauf fehlgeschlagen: ${(e as Error).message}` }).catch(() => {}); throw e }
     }
     const user = await fetch(`${BASE}/auth/v1/user`, { headers: { apikey: SECRET, Authorization: auth } })
     if (!user.ok) { await user.body?.cancel(); return reply({ error: 'Nicht angemeldet' }, 401) }

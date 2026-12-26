@@ -23,7 +23,7 @@ export function ChangeLog() {
   }, 'Buchung wiederhergestellt')
   const back = (e: LogEntry) => d.transactions.some(t => t.id === e.transaction_id || t.import_ref === (e.before.import_ref ?? `tx:${e.transaction_id}`))
   return <details className="log" onToggle={e => setOpen(e.currentTarget.open)}><summary>Geänderte und gelöschte Buchungen</summary>
-    {!open ? null : q.isPending ? <p className="quiet">Wird geladen …</p> : q.error ? <p className="error">{explain(q.error)} <button className="link" onClick={() => q.refetch()}>Erneut laden</button></p> : !q.data ? <p className="notice">{NOT_EXTENDED.replace('erweiterungen.sql', 'verlauf.sql')}</p>
+    {!open ? null : q.isPending ? <p className="quiet">Wird geladen …</p> : q.error ? <p className="error">{explain(q.error)} <button className="link" onClick={() => q.refetch()}>Erneut laden</button></p> : !q.data ? <p className="notice">{NOT_EXTENDED}</p>
       : !q.data.length ? <p className="hint">Noch keine Änderungen. Ab jetzt wird hier jede geänderte oder gelöschte Buchung mit ihren alten Werten festgehalten.</p>
         : <><ul className="entries">{q.data.map(e => <li key={e.id}><div><b>{e.action === 'delete' ? 'Gelöscht' : 'Geändert'}: {e.security.name}</b> <span className="quiet">{moment(e.at)}</span><p>{e.after && 'Vorher: '}{full(e.before)}</p>{e.after && <p>Nachher: {full(e.after)}</p>}</div>
           {e.action === 'delete' && <div className="row-actions">{back(e) ? <small className="quiet">Wieder vorhanden</small> : <button className="link" disabled={restore.isPending} onClick={() => restore.mutate(e)}>Wiederherstellen</button>}</div>}</li>)}</ul>{q.data.length === 200 && <p className="hint">Angezeigt werden die neuesten 200 Einträge.</p>}</>}</details>

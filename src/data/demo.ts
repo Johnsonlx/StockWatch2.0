@@ -67,7 +67,7 @@ export function demoStore(now = new Date()): Store {
     async addTransaction(s, t) { if (!transactions.some(x => x.id === t.id)) verify([...transactions, full(t, ensure(s).id)]) },
     async updateTransaction(old, t) { verify(transactions.map(x => (x.id === old.id ? { ...x, ...t, updated_at: stamp() } : x))); note(old, transactions.find(x => x.id === old.id)) },
     async deleteTransaction(id) { const t = transactions.find(x => x.id === id); verify(transactions.filter(x => x.id !== id)); note(t) },
-    async addSecurity(s) { const x = ensure(s); securities = securities.map(y => (y.id === x.id ? { ...y, watched: true } : y)) },
+    async addSecurity(s) { const x = ensure(s); securities = securities.map(y => (y.id === x.id ? { ...y, watched: s.watched ?? true } : y)) },
     async updateSecurity(id, patch) { securities = securities.map(s => (s.id === id ? { ...s, ...patch } : s)) },
     async deleteSecurity(id) { transactions.filter(t => t.security_id === id).forEach(t => note(t)); securities = securities.filter(s => s.id !== id); transactions = transactions.filter(t => t.security_id !== id) },
     async importData(p) {
@@ -90,6 +90,7 @@ export function demoStore(now = new Date()): Store {
     },
     async updateAlert(id, p) { extras.alerts = extras.alerts.map(a => (a.id === id ? { ...a, ...p } : a)) },
     async deleteAlert(id) { extras.alerts = extras.alerts.filter(a => a.id !== id) },
+    alertLog: async () => ({ events: [{ id: 2, alert_id: 'a2', symbol: 'FJRB.DEMO', name: 'Fjord Robotics (Demo)', event: 'mail_sent', detail: '', at: ago(2) + 'T16:46:00Z' }, { id: 1, alert_id: 'a2', symbol: 'FJRB.DEMO', name: 'Fjord Robotics (Demo)', event: 'triggered', detail: '150.4', at: ago(2) + 'T16:45:00Z' }], runs: [{ at: ago(1) + 'T16:45:00Z', result: '2 geprüft, 0 ausgelöst (Demo)' }] }),
     testAlertMail: async () => ({ ok: false, reason: 'Im Demobetrieb werden keine E-Mails gesendet.' }),
     restoreExtras: async () => {},
     async quotes(symbols) {

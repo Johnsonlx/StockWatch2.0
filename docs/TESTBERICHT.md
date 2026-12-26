@@ -7,11 +7,11 @@ Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chro
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
 | Rechenkern, Import, Anbieterformate | 116 | 0 |
-| Datenbank auf echtem PostgreSQL | 37 | 0 |
-| Browser (Chromium) | 39 | 0 |
-| **Summe** | **192** | **0** |
+| Datenbank auf echtem PostgreSQL | 39 | 0 |
+| Browser (Chromium) | 43 | 0 |
+| **Summe** | **198** | **0** |
 
-Der Browserlauf umfasst 34 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 38 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -60,6 +60,10 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 - **Zwei echte Geräte** gegen das echte Projekt, Passwort zurücksetzen
 - **Safari, Firefox, echte Smartphones**, Screenreader
 - **Übernahme deiner tatsächlichen Altdaten**
+
+## Charts und Alarmprotokoll (4.3)
+
+Geprüft: Suche nach Name und ISIN, acht Zeiträume bei nicht gekaufter Aktie ohne jede Speicherung, Wechsel, Watchlist und Kauf aus dem Chart, gleicher Umfang auf beiden Seiten, Alarm für fremde Aktie bei geschlossener Anwendung, Protokoll, Bearbeiten, Aufräumen, fehlende Kursdaten, ungültiges Symbol.
 
 ## Abnahme der zehn Erweiterungen
 

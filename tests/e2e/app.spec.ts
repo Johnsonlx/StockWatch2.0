@@ -105,7 +105,7 @@ test('Dividende und Split; historischer Schlusskurs ist der damals gehandelte', 
   await login(page)
   await page.getByRole('button', { name: 'Buchung erfassen' }).click()
   const d = page.getByRole('dialog')
-  await d.getByRole('combobox', { name: 'Aktie oder ETF' }).fill('NVDA'); await d.getByRole('option').first().click()
+  await d.getByRole('combobox', { name: 'Aktie oder ETF' }).fill('NVDA'); await d.getByRole('option').filter({ hasText: 'NVIDIA' }).first().click()
   await d.getByLabel('Datum').fill('2024-05-06'); await d.getByLabel('Stück', { exact: true }).fill('1')
   await d.getByRole('button', { name: 'Schlusskurs des Tages übernehmen' }).click()
   await expect(d.getByLabel('Kurs je Stück')).toHaveValue(/^1[01]\d\d|^1[23]\d\d/) // rund 1.200 USD vor dem 10:1-Split
@@ -139,7 +139,7 @@ test('Ausfall der Währungskurse: Betrag bleibt leer statt 1:1; Buchung mit eige
   await login(page); await mock(page, { fxDown: true })
   await page.getByRole('button', { name: 'Buchung erfassen' }).click()
   const d = page.getByRole('dialog')
-  await d.getByRole('combobox').first().fill('AAPL'); await d.getByRole('option').first().click()
+  await d.getByRole('combobox').first().fill('AAPL'); await d.getByRole('option').filter({ hasText: 'Apple' }).first().click()
   await d.getByLabel('Datum').fill('2025-01-06'); await d.getByLabel('Stück', { exact: true }).fill('1'); await d.getByLabel('Kurs je Stück').fill('110')
   await expect(d.getByText('Kein EZB-Kurs gefunden')).toBeVisible()
   await d.getByRole('button', { name: 'Kauf buchen' }).click(); await expect(d).toBeVisible()

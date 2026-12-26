@@ -45,7 +45,7 @@ createServer((req, res) => {
     }); return
   }
   if (mock.down) return send(503, {})
-  if (u.pathname === '/v1/finance/search') { const q = u.searchParams.get('q')!.toLowerCase(); return send(200, { quotes: Object.entries(BOOK).filter(([s, b]) => (s + b.name).toLowerCase().includes(q)).map(([symbol, b]) => ({ symbol, longname: b.name, exchDisp: b.exch, quoteType: 'EQUITY', typeDisp: 'Equity' })) }) }
+  if (u.pathname === '/v1/finance/search') { const q = u.searchParams.get('q')!.toLowerCase(); return send(200, { quotes: Object.entries(BOOK).filter(([s, b]) => (s + b.name + (s === 'BMW.DE' ? 'DE0005190003' : '')).toLowerCase().includes(q)).map(([symbol, b]) => ({ symbol, longname: b.name, exchDisp: b.exch, quoteType: 'EQUITY', typeDisp: 'Equity' })) }) }
   const s = decodeURIComponent(u.pathname.split('/').at(-1)!), b = BOOK[s] ?? (s.startsWith('PERF') ? { name: s, cur: 'EUR', base: 100, exch: 'XETRA' } : undefined)
   if (!b) return send(404, { chart: { result: null, error: { code: 'Not Found' } } })
   const iv = u.searchParams.get('interval')

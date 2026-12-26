@@ -135,7 +135,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -213,5 +213,24 @@ describe('Änderungsverlauf 4.2', () => {
     const v = async () => (await as(a, c => c.query('select public.depot_version() v'))).rows[0].v
     const seen = [await v()]; await record(a, {}); seen.push(await v()); expect(await v()).toBe(seen[1]); await as(a, c => c.query(`update public.transactions set note = 'x'`)); seen.push(await v()); await as(a, c => c.query('update public.securities set watched = true')); seen.push(await v()); await as(a, c => c.query('delete from public.transactions')); seen.push(await v())
     expect(new Set(seen).size).toBe(5); const mine = await v(); await record(b, {}); expect(await v()).toBe(mine)
+  })
+})
+
+describe('Alarmprotokoll 4.3', () => {
+  const srv = (q: string, p: unknown[] = []) => asRole(db.pool, 'service_role', null, async c => (await c.query(q, p)).rows)
+  it('hält Auslösung, Versand, Fehlversuche und unmögliche Prüfungen fest; fremd unsichtbar, nicht fälschbar', async () => {
+    const sid = await record(a, {}), id = await as(a, async c => (await c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'below', 100) returning id`, [sid])).rows[0].id)
+    await srv(`select public.alert_check_failed($1, 'Kein Kurs')`, [id]); await srv(`select public.alert_check_failed($1, 'Kein Kurs')`, [id]) // je Tag nur einmal
+    await srv('select public.trigger_alert($1, 99.50, now())', [id]); await srv('select public.trigger_alert($1, 98, now())', [id])
+    await srv(`select public.alert_mail_result($1, 'failed', 'weg')`, [id]); await srv(`select public.alert_mail_result($1, 'sent', '')`, [id])
+    const ev = async (u: string) => (await as(u, c => c.query('select event, detail, symbol from public.alert_events order by id'))).rows
+    expect((await ev(a)).map(e => [e.event, e.detail])).toEqual([['check_failed', 'Kein Kurs'], ['triggered', '99.5'], ['mail_failed', 'Versuch 1 von 5: weg'], ['mail_sent', '']])
+    expect(await ev(b)).toEqual([]); await as(a, c => c.query('delete from public.alerts')); expect(await ev(a)).toHaveLength(4)
+    for (const q of [`select public.log_alert('${id}', 'triggered', '')`, `select public.alert_check_failed('${id}', '')`, 'select * from public.alert_runs', `update public.alert_events set detail = 'x'`]) await expect(as(a, c => c.query(q)), q).rejects.toThrow('permission denied')
+    await as(a, c => c.query('select public.delete_all_data()')); expect(await ev(a)).toEqual([])
+  })
+  it('zeigt die letzten zehn Läufe, neueste zuerst', async () => {
+    for (let i = 0; i < 12; i++) await srv('select public.alert_run_done($1)', [`Lauf ${i}`])
+    const r = (await as(a, c => c.query('select public.recent_alert_runs() r'))).rows[0].r; expect(r).toHaveLength(10); expect(r[0].result).toBe('Lauf 11')
   })
 })

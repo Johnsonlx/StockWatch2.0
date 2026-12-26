@@ -5,6 +5,7 @@ import { useDepot, useSave } from '../data/hooks'
 import { Dialog, Loading, Percent, QuoteAge, Value } from '../ui/basics'
 import { SecuritySearch } from '../ui/SecuritySearch'
 import { Alerts } from './Alerts'
+import { chartPath } from './Charts'
 import { TransactionForm } from '../ui/TransactionForm'
 
 export function Watchlist({ tab = '' }: { tab?: string }) {
@@ -25,7 +26,7 @@ function Watched() {
           <div><a href={`#/aktie/${s.id}`}><b>{s.name}</b></a> <span className="quiet">{s.symbol}</span>{p.ledger.quantity.gt(0) && <em className="tag">im Depot</em>}{p.buyTargetHit && <em className="tag good">Kauflimit erreicht</em>}
             {s.buy_target ? <p>Kauflimit {money(s.buy_target, s.currency)}{lim != null && !p.buyTargetHit && <span className="quiet">, dafür müsste der Kurs um {pct(-lim)} nachgeben</span>}</p> : <p className="hint"><a href={`#/aktie/${s.id}`}>Kauflimit oder Notiz hinterlegen</a></p>}{s.note && <p className="hint">{s.note}</p>}</div>
           <div className="r"><b>{q ? money(q.price, q.currency) : <Value v={null} pricing={d.pricing} />}</b><p><Percent v={p.dayPct} /></p></div>
-          <div className="row-actions"><small><QuoteAge q={q} /></small><button className="link" onClick={() => setBuying(s)}>Kauf erfassen</button><button className="link" onClick={() => remove.mutate({ s, booked: p.transactions.length > 0 })}>Entfernen</button></div></li> })}</ul>}
+          <div className="row-actions"><small><QuoteAge q={q} /></small><a href={`#/${chartPath(s.symbol)}`}>Chart</a><button className="link" onClick={() => setBuying(s)}>Kauf erfassen</button><button className="link" onClick={() => remove.mutate({ s, booked: p.transactions.length > 0 })}>Entfernen</button></div></li> })}</ul>}
       {adding && <Dialog title="Aktie beobachten" onClose={() => { setAdding(false); setPending(null) }}><div className="dialog-body tall">{pending
         ? <div className="field"><label htmlFor="wcur">Handelswährung von {pending.symbol}</label><select id="wcur" defaultValue="" onChange={e => pick({ ...pending, currency: e.target.value })}><option value="" disabled>Bitte wählen</option>{['EUR', 'USD', 'GBP', 'CHF', 'DKK', 'SEK', 'NOK', 'CAD', 'JPY'].map(c => <option key={c}>{c}</option>)}</select><p className="hint">Die Kursquelle hat dazu nichts geliefert.</p></div>
         : <SecuritySearch autoFocus onPick={pick} />}</div></Dialog>}

@@ -3,7 +3,7 @@ for (const width of [320, 390, 768, 1280]) test(`Darstellung bei ${width} px: ni
   await page.setViewportSize({ width, height: 800 })
   await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click()
   const id = 'FJRB.DEMO'
-  for (const h of ['', `aktie/${id}`, 'auswertung', 'watchlist', 'buchungen', 'einstellungen']) {
+  for (const h of ['', `aktie/${id}`, 'charts', 'auswertung', 'watchlist', 'buchungen', 'einstellungen']) {
     await page.evaluate(x => { location.hash = '#/' + x }, h); await page.waitForTimeout(250)
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), h).toBeLessThanOrEqual(0)
   }
