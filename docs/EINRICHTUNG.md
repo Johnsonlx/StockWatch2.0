@@ -1,0 +1,72 @@
+# Einrichtung
+
+Voraussetzung: Node.js ab 22.18 und ein Supabase-Projekt (das bisherige kann weiterverwendet werden).
+
+> Diese Schritte wurden gegen einen lokalen Nachbau getestet, nicht gegen ein echtes Supabase-Projekt. Lege vorher eine Sicherung der Altdaten an.
+
+## 1. Altdaten sichern
+
+`tools/altdaten-sichern.html` in denselben Ordner wie die alte `stockwatch.html` legen, unter derselben Adresse und **im selben Browser** öffnen, Sicherung herunterladen. Der alte JSON-Export genügt nicht, ihm fehlen verkaufte Aktien.
+
+## 2. Datenbank anlegen
+
+```bash
+npm ci
+npx supabase login
+npx supabase link --project-ref DEIN-PROJEKT
+npx supabase db push
+```
+
+Ohne Kommandozeile: Inhalt von `supabase/migrations/20261226120000_stockwatch.sql` im SQL-Editor ausführen. Die alten Tabellen `sw_portfolio` und `sw_userdata` bleiben unberührt.
+
+## 3. Kursdienst bereitstellen
+
+```bash
+npx supabase functions deploy market
+npx supabase secrets set FINNHUB_API_KEY=...                # freiwillig, Reserve für US-Aktien
+npx supabase secrets set ALLOWED_ORIGIN=https://deine-seite # empfohlen: nur Adresse, ohne Pfad
+```
+
+Ohne Kommandozeile: im Dashboard unter Edge Functions eine Funktion mit dem Namen `market` über den Editor anlegen, den Inhalt von `supabase/market-einfuegen.ts` einfügen, bereitstellen und danach „Verify JWT“ ausschalten. Die Datei fasst `providers.ts` und `index.ts` zusammen.
+
+## 4. Anwendung starten
+
+`.env.example` nach `.env` kopieren und Projektadresse sowie öffentlichen Schlüssel (`sb_publishable_…` oder `anon`) eintragen.
+
+```bash
+npm run dev      # Entwicklung
+npm run build    # Ergebnis in dist/, auf jedem Webspace nutzbar
+```
+
+Danach im Browser ein Konto anlegen. Empfohlen in Supabase unter Authentication:
+
+- **URL Configuration**: Adresse der Anwendung eintragen, sonst funktionieren Bestätigungs- und Passwortlinks nicht
+- Nach dem Anlegen des eigenen Kontos **neue Registrierungen abschalten**
+- Mindestlänge für Passwörter auf 10 setzen
+
+## 5. Veröffentlichen
+
+Statische Dateien aus `dist/`, zum Beispiel über GitHub Pages. Der Ablauf `.github/workflows/veroeffentlichen.yml` ist vorbereitet, aber noch nicht ausgeführt worden. Er braucht die Variablen `VITE_SUPABASE_URL` und `VITE_SUPABASE_KEY`.
+
+## 6. Altdaten übernehmen
+
+Einstellungen, „Altdaten übernehmen“. Vor dem Speichern erscheint je Aktie ein Abgleich.
+
+1. **Stückzahlen mit dem Broker vergleichen.** Ein Fehler der Vorversion konnte Bestände erhöhen.
+2. **Währung prüfen.** Bei US-Symbolen hat die Vorversion immer USD angenommen, auch bei Käufen in Euro.
+3. Bei verkauften Aktien fehlt das Kaufdatum. Der Kauf wird zum Verkaufstag rekonstruiert und so gekennzeichnet; das Ergebnis stimmt, die Haltedauer nicht.
+
+Der Import lässt sich gefahrlos wiederholen, bekannte Buchungen werden übersprungen.
+
+## 7. Prüfen nach der Einrichtung
+
+- [ ] Kauf erfassen, auf einem zweiten Gerät anmelden, Buchung erscheint
+- [ ] Kurs von `SAP.DE`, `AAPL` und einer Londoner Aktie mit dem Broker vergleichen
+- [ ] Sicherung herunterladen
+
+| Meldung | Ursache |
+|---|---|
+| „Die Datenbank ist noch nicht eingerichtet“ | Schritt 2 fehlt |
+| „Der Kursdienst ist noch nicht eingerichtet“ | Schritt 3 fehlt |
+| „Die Kursquelle ist gerade nicht erreichbar“ | Protokoll der Funktion `market` im Dashboard ansehen |
+| Keine Verbindung, obwohl Internet da ist | Projekt im Dashboard pausiert, oder `ALLOWED_ORIGIN` passt nicht |

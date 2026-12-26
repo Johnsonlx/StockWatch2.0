@@ -1,2 +1,27 @@
-# StockWatch2.0
-StockWatch
+# StockWatch 4
+
+Private Anwendung zur Verwaltung, Beobachtung und Auswertung des eigenen Aktienportfolios.
+
+- **Depot**: Wert, eingesetztes Kapital, nicht realisiertes und realisiertes Ergebnis, Dividenden, Verlauf, zeitgewichtete Rendite
+- **Buchungen**: Käufe, Verkäufe, Dividenden, Aktiensplits mit Gebühren, Steuern und Fremdwährung
+- **Auswertung**: Gewinnquote, Rendite, Profitfaktor, Haltedauer, Ergebnis je Monat, Jahr und Aktie, nachvollziehbare Rechnung je Verkauf
+- **Watchlist** mit Kauflimit und Notiz, Übernahme ins Depot
+- **Sicherung**, Wiederherstellung, CSV-Export und Übernahme der Daten aus StockWatch 1 bis 3
+
+## Schnellstart
+
+```bash
+npm ci
+npm run dev        # ohne .env startet die Demo mit erfundenen Daten
+```
+
+Für den echten Betrieb: [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md)
+
+| Dokument | Inhalt |
+|---|---|
+| [ANALYSE](docs/ANALYSE.md) | Bestandsaufnahme und Fehler der Vorversion |
+| [KONZEPT](docs/KONZEPT.md) | Architektur, Technikentscheidungen, Prioritäten |
+| [EINRICHTUNG](docs/EINRICHTUNG.md) | Installation, Konfiguration, Veröffentlichung, Altdaten |
+| [BERECHNUNG](docs/BERECHNUNG.md) | verbindliche Rechenregeln mit Beispielen |
+| [TECHNIK](docs/TECHNIK.md) | Datenbank, Kursdienst, Sicherheit, Weiterentwicklung |
+| [TESTBERICHT](docs/TESTBERICHT.md) | ausgeführte Tests, Ergebnisse, offene Prüfungen |

@@ -1,0 +1,55 @@
+import type { Session } from '@supabase/supabase-js'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { useEffect, useMemo, useState } from 'react'
+import { demoStore } from './data/demo'
+import { StoreContext } from './data/hooks'
+import { client, supabaseStore } from './data/supabase'
+import { Analysis } from './pages/Analysis'
+import { Auth, NewPassword, Setup } from './pages/Auth'
+import { Bookings } from './pages/Bookings'
+import { Overview } from './pages/Overview'
+import { Security } from './pages/Security'
+import { Settings } from './pages/Settings'
+import { Watchlist } from './pages/Watchlist'
+import { Shell } from './ui/Shell'
+import { Toasts } from './ui/basics'
+import { useRoute } from './ui/route'
+
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } } })
+
+export function App() {
+  const [session, setSession] = useState<Session | null | undefined>(client ? undefined : null)
+  const [recovery, setRecovery] = useState(false)
+  const [demo, setDemo] = useState(import.meta.env.VITE_DEMO === '1')
+  useEffect(() => {
+    if (!client) return
+    const { data } = client.auth.onAuthStateChange((event, s) => { if (event === 'PASSWORD_RECOVERY') setRecovery(true); setSession(s) })
+    return () => data.subscription.unsubscribe()
+  }, [])
+  const user = session?.user.id
+  // Je Konto ein eigener Speicher: Nach einem Kontowechsel bleiben keine fremden Daten im Arbeitsspeicher.
+  const ctx = useMemo(() => {
+    if (demo) return { store: demoStore(), queries: newClient() }
+    return user && client ? { store: supabaseStore(client), queries: newClient() } : null
+  }, [demo, user])
+
+  let view
+  if (ctx && !(recovery && !demo)) view = (
+    <StoreContext value={ctx.store}><QueryClientProvider client={ctx.queries}>
+      <Pages email={demo ? null : session?.user.email ?? ''} leaveDemo={demo && import.meta.env.VITE_DEMO !== '1' ? () => setDemo(false) : undefined} />
+    </QueryClientProvider></StoreContext>)
+  else if (!client) view = <Setup onDemo={() => setDemo(true)} />
+  else if (session === undefined) view = <p className="center quiet">Wird geladen …</p>
+  else if (recovery) view = <NewPassword done={() => setRecovery(false)} />
+  else view = <Auth onDemo={() => setDemo(true)} />
+  return <>{view}<Toasts /></>
+}
+
+function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => void }) {
+  const [page = '', id] = useRoute()
+  return (
+    <Shell page={page} leaveDemo={leaveDemo}>
+      {page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis /> : page === 'watchlist' ? <Watchlist /> :
+        page === 'buchungen' ? <Bookings /> : page === 'einstellungen' ? <Settings email={email} /> : <Overview />}
+    </Shell>)
+}

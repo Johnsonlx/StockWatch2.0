@@ -1,0 +1,63 @@
+import { describe, expect, it } from 'vitest'
+import { buildSeries, irr, period, unbookedSplits } from '../../src/core/performance'
+import { buy, div, hist, sec, sell, split } from './helpers'
+
+describe('Zeitreihe', () => {
+  it('Einzahlungen verfälschen die zeitgewichtete Rendite nicht', () => {
+    const h = { 'AAA.DE': hist([['2026-01-01', 100], ['2026-01-02', 110], ['2026-01-03', 110], ['2026-01-05', 121]]) }
+    const { points } = buildSeries([sec()], [buy('2026-01-01', 1, 100), buy('2026-01-03', 9, 110)], h, {}, '2026-01-05')
+    const r = period(points, null)
+    expect(r.ttwror).toBeCloseTo(21, 8)
+    expect(r.gain).toBeCloseTo(1210 - 100 - 990, 8)
+  })
+  it('Verkauf und Dividende gelten als Abfluss, nicht als Verlust', () => {
+    const h = { 'AAA.DE': hist([['2026-01-01', 100], ['2026-01-02', 100], ['2026-01-05', 90]]) }
+    const { points } = buildSeries([sec()], [buy('2026-01-01', 10, 100), sell('2026-01-02', 5, 100), div('2026-01-05', 50)], h, {}, '2026-01-05')
+    const r = period(points, null)
+    expect(r.ttwror).toBeCloseTo(0, 8)
+    expect(r.gain).toBeCloseTo(0, 8)
+  })
+  it('Zeitraum vergleicht mit dem Stand vor Beginn', () => {
+    const h = { 'AAA.DE': hist([['2025-12-30', 100], ['2026-01-02', 110], ['2026-01-05', 99]]) }
+    const { points } = buildSeries([sec()], [buy('2025-12-30', 1, 100)], h, {}, '2026-01-05')
+    const r = period(points, '2026-01-01')
+    expect(r.gain).toBeCloseTo(-1, 8)
+    expect(r.ttwror).toBeCloseTo(-1, 8)
+  })
+  it('Leerlauf nach Komplettverkauf und Wiedereinstieg', () => {
+    const h = { 'AAA.DE': hist([['2026-01-01', 100], ['2026-01-02', 120], ['2026-01-10', 50], ['2026-01-11', 55]]) }
+    const { points } = buildSeries([sec()], [buy('2026-01-01', 1, 100), sell('2026-01-02', 1, 120), buy('2026-01-10', 10, 50)], h, {}, '2026-01-11')
+    expect(period(points, null).ttwror).toBeCloseTo((1.2 * 1.1 - 1) * 100, 8)
+  })
+  it('Split erzeugt keinen Kurssprung', () => {
+    const h = { 'AAA.DE': hist([['2026-01-01', 400], ['2026-01-02', 100]]) }
+    const { points } = buildSeries([sec()], [buy('2026-01-01', 1, 400), split('2026-01-02', 4)], h, {}, '2026-01-02')
+    expect(points.map(p => p.value)).toEqual([400, 400])
+  })
+  it('Tage ohne Kurs werden ausgelassen und gemeldet', () => {
+    const r = buildSeries([sec()], [buy('2026-01-01', 1, 100)], {}, {}, '2026-01-02')
+    expect(r).toEqual({ points: [], missing: ['AAA.DE'] })
+  })
+  it('aktueller Kurs ersetzt heute den Schlusskurs; Einstand stimmt mit dem Journal überein', () => {
+    const h = { 'AAA.DE': hist([['2026-01-01', 100]]) }
+    const { points } = buildSeries([sec()], [buy('2026-01-01', 3, 100, { fee: '3' }), sell('2026-01-02', 1, 100)], h, {}, '2026-01-02', { 'AAA.DE': { price: 105, currency: 'EUR' } })
+    expect(points[1]!.value).toBe(210)
+    expect(points[1]!.invested).toBeCloseTo(202, 9)
+  })
+})
+describe('Interner Zinsfuß', () => {
+  it('10 % nach genau einem Jahr', () => expect(irr([buy('2025-01-01', 1, 100)], 110, '2026-01-01')).toBeCloseTo(10, 6))
+  it('unter einem Jahr wird nicht hochgerechnet', () => expect(irr([buy('2025-06-01', 1, 100)], 200, '2026-01-01')).toBeNull())
+  it('gestaffelte Zahlungen ergeben Barwert 0', () => {
+    const txs = [buy('2023-01-01', 10, 100), buy('2024-01-01', 5, 120), sell('2025-01-01', 5, 150)]
+    const r = irr(txs, 1300, '2026-01-01')! / 100
+    const y = (d: string) => (Date.parse(d) - Date.parse('2023-01-01')) / (365 * 864e5)
+    expect(-1000 - 600 / (1 + r) ** y('2024-01-01') + 750 / (1 + r) ** y('2025-01-01') + 1300 / (1 + r) ** y('2026-01-01')).toBeCloseTo(0, 5)
+  })
+})
+it('erkennt nicht gebuchte Splits nur für gehaltene Stücke', () => {
+  const h = hist([], { splits: [['2026-02-01', 4], ['2020-01-01', 2]] })
+  expect(unbookedSplits([buy('2026-01-01', 1, 1)], h)).toEqual([['2026-02-01', 4]])
+  expect(unbookedSplits([buy('2026-01-01', 1, 1), split('2026-02-02', 4)], h)).toEqual([])
+  expect(unbookedSplits([buy('2026-01-01', 1, 1), sell('2026-01-05', 1, 1)], h)).toEqual([])
+})

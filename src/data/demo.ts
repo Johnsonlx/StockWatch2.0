@@ -1,0 +1,91 @@
+/** Demobetrieb: erfundene Firmen, erfundene Kurse, nichts wird gespeichert. Die Oberfläche weist dauerhaft darauf hin. */
+import { todayIso } from '../core/format'
+import { buildLedger } from '../core/ledger'
+import type { FxTable, History, Quote, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
+import { lookup } from '../core/valuation'
+import { AppError, type Store } from './store'
+
+const FIRMS = [
+  { symbol: 'NLE.DEMO', name: 'Nordlicht Energie (Demo)', currency: 'EUR', start: 42, end: 61, vol: 0.016 },
+  { symbol: 'KWS.DEMO', name: 'Kranwerk Süd (Demo)', currency: 'EUR', start: 118, end: 104, vol: 0.013 },
+  { symbol: 'FJRB.DEMO', name: 'Fjord Robotics (Demo)', currency: 'USD', start: 74, end: 152, vol: 0.022 },
+  { symbol: 'ALQ.DEMO', name: 'Alpenquell Getränke (Demo)', currency: 'EUR', start: 27, end: 31, vol: 0.009 },
+  { symbol: 'TIDE.DEMO', name: 'Tidewater Cloud (Demo)', currency: 'USD', start: 210, end: 176, vol: 0.021 },
+  { symbol: 'MOOS.DEMO', name: 'Moosbach Pharma (Demo)', currency: 'EUR', start: 63, end: 88, vol: 0.015 },
+]
+const DAY = 86_400_000
+const DAYS = 760
+export function demoStore(now = new Date()): Store {
+  const ago = (n: number) => todayIso(new Date(now.getTime() - n * DAY))
+  let seed = 7
+  const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+  const walk = (start: number, end: number, vol: number): Series => {
+    const noise: number[] = [0]
+    for (let i = 1; i <= DAYS; i++) noise.push(noise[i - 1]! + (rnd() + rnd() + rnd() - 1.5) * vol)
+    const drift = noise[DAYS]!
+    return noise.map((v, i): [string, number] => [ago(DAYS - i), Number((start * Math.pow(end / start, i / DAYS) * Math.exp(v - (drift * i) / DAYS)).toFixed(2))])
+      .filter(([d]) => ![0, 6].includes(new Date(d + 'T12:00').getDay()))
+  }
+  const prices = new Map(FIRMS.map(f => [f.symbol, walk(f.start, f.end, f.vol)]))
+  const usd: Series = walk(1.07, 1.13, 0.003).map(([d, v]) => [d, Number(v.toFixed(4))])
+  const rate = (c: string, d: string) => (c === 'EUR' ? 1 : lookup(usd, d)!)
+
+  let n = 0
+  const stamp = () => new Date(now.getTime() + ++n).toISOString()
+  let securities: Security[] = FIRMS.map(f => ({ id: f.symbol, symbol: f.symbol, name: f.name, currency: f.currency, exchange: 'Demobörse', watched: false, sell_target: null, buy_target: null, note: '', created_at: stamp(), updated_at: stamp() }))
+  Object.assign(securities[0]!, { sell_target: '70', note: 'Beispielnotiz: Halten, solange die Auftragslage wächst.' })
+  Object.assign(securities[3]!, { watched: true, buy_target: '32' })
+  Object.assign(securities[5]!, { watched: true, buy_target: '80' })
+  let transactions: Transaction[] = []
+  const book = (i: number, kind: Transaction['kind'], days: number, q: number, fee = '1') => {
+    const f = FIRMS[i]!, d = ago(days), px = lookup(prices.get(f.symbol), d)!
+    transactions.push({ id: crypto.randomUUID(), security_id: f.symbol, kind, trade_date: d, trade_time: null, quantity: kind === 'dividend' ? null : String(q), price: kind === 'dividend' ? null : String(px), amount: kind === 'dividend' ? String(q) : null, ratio: null, currency: f.currency, fx_rate: String(rate(f.currency, d)), fee: kind === 'dividend' ? '0' : fee, tax: '0', note: '', import_ref: null, created_at: stamp(), updated_at: stamp() })
+  }
+  book(0, 'buy', 700, 40); book(1, 'buy', 640, 25); book(2, 'buy', 560, 30); book(0, 'buy', 430, 20); book(4, 'buy', 410, 8)
+  book(1, 'dividend', 390, 62.5); book(2, 'sell', 300, 12); book(3, 'buy', 280, 60); book(4, 'sell', 220, 8); book(5, 'buy', 210, 15)
+  book(3, 'sell', 150, 60); book(5, 'sell', 95, 15); book(0, 'dividend', 80, 48); book(2, 'buy', 60, 6); book(1, 'sell', 30, 10)
+
+  const verify = (list: Transaction[]) => { for (const s of securities) { try { buildLedger(list.filter(t => t.security_id === s.id)) } catch (e) { throw new AppError(`Nicht gespeichert: ${(e as Error).message}`) } } transactions = list }
+  const ensure = (s: SecurityDraft): Security => {
+    let x = securities.find(y => y.symbol === s.symbol)
+    if (!x) { x = { watched: false, sell_target: null, buy_target: null, note: '', ...s, id: crypto.randomUUID(), created_at: stamp(), updated_at: stamp() }; securities = [...securities, x] }
+    return x
+  }
+  const full = (t: TransactionDraft, security_id: string): Transaction => ({ ...t, security_id, created_at: stamp(), updated_at: stamp() })
+  return {
+    demo: true,
+    load: async () => ({ securities: [...securities], transactions: [...transactions] }),
+    async addTransaction(s, t) { if (!transactions.some(x => x.id === t.id)) verify([...transactions, full(t, ensure(s).id)]) },
+    async updateTransaction(old, t) { verify(transactions.map(x => (x.id === old.id ? { ...x, ...t, updated_at: stamp() } : x))) },
+    async deleteTransaction(id) { verify(transactions.filter(t => t.id !== id)) },
+    async addSecurity(s) { const x = ensure(s); securities = securities.map(y => (y.id === x.id ? { ...y, watched: true } : y)) },
+    async updateSecurity(id, patch) { securities = securities.map(s => (s.id === id ? { ...s, ...patch } : s)) },
+    async deleteSecurity(id) { securities = securities.filter(s => s.id !== id); transactions = transactions.filter(t => t.security_id !== id) },
+    async importData(p) {
+      const before = securities.length
+      p.securities.forEach(ensure)
+      const fresh = p.transactions.filter(t => !transactions.some(x => (x.import_ref ?? `tx:${x.id}`) === t.import_ref))
+      verify([...transactions, ...fresh.map(({ symbol, ...t }) => full({ ...t, id: crypto.randomUUID() }, securities.find(s => s.symbol === symbol)!.id))])
+      return { securities: securities.length - before, transactions: fresh.length, skipped: p.transactions.length - fresh.length }
+    },
+    async deleteAll() { securities = []; transactions = [] },
+    loadLegacyCloud: async () => null,
+    async quotes(symbols) {
+      const quotes: Record<string, Quote> = {}, errors: Record<string, string> = {}
+      for (const s of symbols) {
+        const f = FIRMS.find(x => x.symbol === s), c = prices.get(s)
+        if (!f || !c) { errors[s] = 'Im Demobetrieb gibt es nur Kurse der Beispielfirmen'; continue }
+        quotes[s] = { symbol: s, name: f.name, exchange: 'Demobörse', currency: f.currency, price: c.at(-1)![1], previousClose: c.at(-2)![1], asOf: `${c.at(-1)![0]}T16:35:00Z`, source: 'erfundene Demodaten', stale: false }
+      }
+      return { quotes, errors }
+    },
+    async history(symbols, from) {
+      const history: Record<string, History> = {}, errors: Record<string, string> = {}
+      const start = todayIso(new Date(Date.parse(from) - 14 * DAY))
+      for (const s of symbols) { const f = FIRMS.find(x => x.symbol === s); if (f) history[s] = { symbol: s, currency: f.currency, closes: prices.get(s)!.filter(c => c[0] >= start), splits: [] }; else errors[s] = 'Keine Kurshistorie' }
+      return { history, errors }
+    },
+    async fx(currencies) { const rates: FxTable = {}; if (currencies.includes('USD')) rates.USD = usd; return { rates, errors: Object.fromEntries(currencies.filter(c => c !== 'USD').map(c => [c, 'Kein Umrechnungskurs'])) } },
+    async search(q) { const x = q.toLowerCase(); return FIRMS.filter(f => (f.symbol + f.name).toLowerCase().includes(x)).map(f => ({ symbol: f.symbol, name: f.name, exchange: 'Demobörse', type: 'Aktie' })) },
+  }
+}

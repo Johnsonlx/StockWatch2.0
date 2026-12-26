@@ -1,0 +1,6 @@
+project_id = "stockwatch"
+
+# Die Funktion prüft das Anmelde-Token selbst über Supabase Auth.
+# Das funktioniert mit alten (anon) und neuen (sb_publishable_…) Schlüsseln.
+[functions.market]
+verify_jwt = false

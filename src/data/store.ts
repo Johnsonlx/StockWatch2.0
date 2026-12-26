@@ -1,0 +1,52 @@
+import type { LegacyDump } from '../core/legacy'
+import type { ImportPayload, ImportResult } from '../core/transfer'
+import type { FxTable, History, Quote, SearchHit, Security, SecurityDraft, Transaction, TransactionDraft } from '../core/types'
+
+export interface Depot { securities: Security[]; transactions: Transaction[] }
+export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note'>>
+type Errors = Record<string, string>
+
+/** Einzige Schnittstelle zwischen Oberfläche und Datenhaltung. */
+export interface Store {
+  demo: boolean
+  load(): Promise<Depot>
+  /** legt das Wertpapier bei Bedarf mit an; dieselbe id bucht nie doppelt */
+  addTransaction(security: SecurityDraft, tx: TransactionDraft): Promise<void>
+  updateTransaction(old: Transaction, tx: TransactionDraft): Promise<void>
+  deleteTransaction(id: string): Promise<void>
+  addSecurity(s: SecurityDraft): Promise<void>
+  updateSecurity(id: string, patch: SecurityPatch): Promise<void>
+  deleteSecurity(id: string): Promise<void>
+  importData(p: ImportPayload): Promise<ImportResult>
+  deleteAll(): Promise<void>
+  loadLegacyCloud(): Promise<LegacyDump | null>
+  quotes(symbols: string[]): Promise<{ quotes: Record<string, Quote>; errors: Errors }>
+  history(symbols: string[], from: string): Promise<{ history: Record<string, History>; errors: Errors }>
+  fx(currencies: string[], from: string): Promise<{ rates: FxTable; errors: Errors }>
+  search(q: string): Promise<SearchHit[]>
+}
+
+export class AppError extends Error {}
+
+/** technische Fehler -> verständliche Meldung mit nächstem Schritt */
+export function explain(e: unknown): string {
+  if (e instanceof AppError) return e.message
+  const x = e as { message?: string; details?: string; code?: string; name?: string }
+  const m = x?.message ?? String(e)
+  if (m.includes('OVERSOLD')) {
+    const [d, want, had] = (x.details ?? '').split('|')
+    const de = (s = '') => s.replace('.', ',')
+    return d ? `Nicht gespeichert: Am ${d.split('-').reverse().join('.')} würden ${de(want)} Stück verkauft, vorhanden waren ${de(had)}.` : 'Nicht gespeichert: Es würden mehr Stücke verkauft als vorhanden.'
+  }
+  if (/fetch|network|load failed|timeout/i.test(m) || x?.name === 'FunctionsFetchError' || x?.name === 'AuthRetryableFetchError') return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
+  if (/invalid login/i.test(m)) return 'E-Mail oder Passwort stimmt nicht.'
+  if (/already registered|already exists/i.test(m)) return 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.'
+  if (/email not confirmed/i.test(m)) return 'Bitte zuerst den Bestätigungslink in der E-Mail öffnen.'
+  if (/password/i.test(m) && /short|least|weak/i.test(m)) return 'Das Passwort ist zu kurz oder zu einfach.'
+  if (/rate limit/i.test(m)) return 'Zu viele Versuche. Bitte einige Minuten warten.'
+  if (/signups? not allowed|signup.*disabled/i.test(m)) return 'Neue Konten sind in diesem Projekt abgeschaltet.'
+  if (/jwt|not authenticated/i.test(m) || x?.code === '42501') return 'Die Anmeldung ist abgelaufen. Bitte neu anmelden.'
+  if (x?.code === '23514' || x?.code === '22P02') return 'Nicht gespeichert: Mindestens ein Wert ist unzulässig.'
+  if (x?.code === '42P01' || x?.code === 'PGRST205') return 'Die Datenbank ist noch nicht eingerichtet. Bitte die Migration ausführen (siehe docs/EINRICHTUNG.md).'
+  return `Fehler: ${m}`
+}

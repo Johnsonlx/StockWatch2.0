@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StockWatch: Altdaten sichern</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:3rem auto;padding:0 1rem;color:#15211d;background:#fff}button{font:inherit;min-height:44px;padding:.4rem 1rem;background:#23489c;color:#fff;border:0;border-radius:8px}</style></head>
+<body><h1>Altdaten sichern</h1>
+<p>Diese Seite gehört in denselben Ordner wie die alte <code>stockwatch.html</code> und muss unter derselben Adresse geöffnet werden. Sie liest nur und ändert nichts.</p>
+<p id="info"></p><button id="go">Komplettsicherung herunterladen</button>
+<p>Der Finnhub-Schlüssel und die Anmeldung werden absichtlich nicht mitgesichert.</p>
+<script>
+const keys = ['sw_p', 'sw_trades', 'sw_wl'], data = Object.fromEntries(keys.map(k => [k, localStorage.getItem(k) ?? '[]']))
+const n = k => { try { return JSON.parse(data[k]).length } catch { return 'unlesbar' } }
+document.getElementById('info').textContent = `Gefunden: ${n('sw_p')} Positionen, ${n('sw_trades')} protokollierte Verkäufe, ${n('sw_wl')} Watchlist-Einträge.`
+document.getElementById('go').onclick = () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = `stockwatch-altdaten-${new Date().toISOString().slice(0, 10)}.json`; a.click() }
+</script></body></html>

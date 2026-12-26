@@ -1,0 +1,121 @@
+/**
+ * Lokaler Teststack für die Browsertests.
+ *  ECHT:         PostgreSQL mit ausgelieferter Migration, Rollen und Zugriffsregeln; Kursdienst in Deno; supabase-js im Browser.
+ *  NACHGEBILDET: Supabase Auth und PostgREST (nur die benutzten Aufrufe), Yahoo, Finnhub, Frankfurter.
+ * Start: node tests/stack/server.ts   (http://127.0.0.1:54330)
+ */
+import { spawn } from 'node:child_process'
+import { createHmac, randomUUID } from 'node:crypto'
+import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
+import { extname, join, normalize } from 'node:path'
+import { asRole, startPostgres } from './postgres.ts'
+
+const PORT = 54330, FN = 54331, MOCK = 54332
+const SECRET = 'sb_secret_test', PUBLIC = 'sb_publishable_test'
+const ROOT = join(import.meta.dirname, '../..')
+const db = await startPostgres(55432)
+
+// ---------- simulierte Kursanbieter ----------
+const DAY = 86400
+const mock = { down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
+const BOOK: Record<string, { name: string; cur: string; base: number; exch: string; split?: [string, number] }> = {
+  'SAP.DE': { name: 'SAP SE', cur: 'EUR', base: 200, exch: 'XETRA' }, 'BMW.DE': { name: 'Bayerische Motoren Werke AG', cur: 'EUR', base: 80, exch: 'XETRA' },
+  AAPL: { name: 'Apple Inc.', cur: 'USD', base: 220, exch: 'NasdaqGS' }, 'SHEL.L': { name: 'Shell plc', cur: 'GBp', base: 2600, exch: 'LSE' }, NVDA: { name: 'NVIDIA Corporation', cur: 'USD', base: 120, exch: 'NasdaqGS', split: ['2024-06-10', 10] },
+}
+const at = (iso: string) => Date.parse(iso) / 1000
+createServer((req, res) => {
+  const u = new URL(req.url!, 'http://x'), send = (s: number, b: unknown) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)) }
+  mock.calls.push(u.pathname)
+  if (u.pathname.startsWith('/v1/') && u.pathname.includes('..')) {
+    if (mock.fxDown) return send(503, {})
+    const c = u.searchParams.get('symbols')!, rates: Record<string, object> = {}
+    for (let t = at(u.pathname.slice(4, 14)); t < Date.now() / 1000; t += DAY) { const d = new Date(t * 1000); if (d.getUTCDay() % 6) rates[d.toISOString().slice(0, 10)] = { [c]: c === 'USD' ? 1.1 : c === 'GBP' ? 0.85 : 0.95 } }
+    return send(200, { amount: 1, base: 'EUR', rates })
+  }
+  if (mock.down) return send(503, {})
+  if (u.pathname === '/v1/finance/search') { const q = u.searchParams.get('q')!.toLowerCase(); return send(200, { quotes: Object.entries(BOOK).filter(([s, b]) => (s + b.name).toLowerCase().includes(q)).map(([symbol, b]) => ({ symbol, longname: b.name, exchDisp: b.exch, quoteType: 'EQUITY', typeDisp: 'Equity' })) }) }
+  const s = decodeURIComponent(u.pathname.split('/').at(-1)!), b = BOOK[s]
+  if (!b) return send(404, { chart: { result: null, error: { code: 'Not Found' } } })
+  const now = Math.floor(Date.now() / 1000), from = Number(u.searchParams.get('period1') ?? now - 14 * DAY), ts: number[] = [], close: number[] = []
+  const midnight = Math.floor(from / DAY) * DAY
+  for (let t = midnight + 10 * 3600; t < now - DAY; t += DAY) if (new Date(t * 1000).getUTCDay() % 6) { ts.push(t); close.push(b.base * (1 + 0.1 * Math.sin(t / DAY / 25))) }
+  const price = mock.price[s] ?? b.base
+  ts.push(now); close.push(price)
+  send(200, { chart: { result: [{ meta: { symbol: s, currency: b.cur, longName: b.name, fullExchangeName: b.exch, gmtoffset: 0, regularMarketPrice: price, regularMarketTime: now }, timestamp: ts, indicators: { quote: [{ close }] }, events: b.split && at(b.split[0]) > from ? { splits: { x: { date: at(b.split[0]) + 36000, numerator: b.split[1], denominator: 1 } } } : undefined }] } })
+}).listen(MOCK, '127.0.0.1')
+
+// ---------- echter Kursdienst ----------
+const deno = spawn(join(ROOT, 'node_modules/.bin/deno'), ['run', '--no-check', '--allow-net=127.0.0.1', '--allow-env', join(ROOT, 'tests/stack/serve-market.ts'), String(FN)], {
+  stdio: ['ignore', 'inherit', 'inherit'],
+  env: { PATH: process.env.PATH, HOME: process.env.HOME, SUPABASE_URL: `http://127.0.0.1:${PORT}`, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SECRET }), YAHOO_BASE: `http://127.0.0.1:${MOCK}`, FX_BASE: `http://127.0.0.1:${MOCK}`, FINNHUB_BASE: `http://127.0.0.1:${MOCK}`, QUOTE_TTL_SECONDS: '1' },
+})
+
+// ---------- Nachbildung Auth + PostgREST ----------
+const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
+const jwt = (sub: string, email: string) => { const h = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}`; return `${h}.${createHmac('sha256', 'test').update(h).digest('base64url')}` }
+const verify = (t = ''): { sub: string; email: string } | null => { const [h, p, s] = t.replace(/^Bearer /, '').split('.'); if (!s || createHmac('sha256', 'test').update(`${h}.${p}`).digest('base64url') !== s) return null; return JSON.parse(Buffer.from(p!, 'base64url').toString()) }
+const user = (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() })
+const sess = (id: string, email: string) => ({ access_token: jwt(id, email), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `${id}~${email}`, user: user(id, email) })
+const body = async (req: IncomingMessage) => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {} }
+const ident = (s: string) => { if (!/^[a-z_]+$/.test(s)) throw Object.assign(new Error('ident ' + s), { code: '42703' }); return `"${s}"` }
+const col = (s: string) => { const [c, t] = s.split('::'); return `${ident(c!)}${t ? `::${ident(t)}` : ''} as ${ident(c!)}` }
+
+async function rest(req: IncomingMessage, res: ServerResponse, u: URL) {
+  const send = (s: number, b?: unknown) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(b === undefined ? '' : JSON.stringify(b)) }
+  const who = verify(req.headers.authorization)
+  const role = req.headers.apikey === SECRET && !req.headers.authorization ? 'service_role' : who ? 'authenticated' : 'anon'
+  const args: unknown[] = [], arg = (v: unknown) => `$${args.push(v)}`
+  const data = req.method === 'GET' || req.method === 'DELETE' ? null : await body(req)
+  const [, , , table, fn] = u.pathname.split('/')
+  let sql: string
+  if (table === 'rpc') sql = `select public.${ident(fn!)}(${Object.entries(data).map(([k, v]) => `${ident(k)} => ${arg(typeof v === 'object' ? JSON.stringify(v) : v)}`).join(', ')}) as r`
+  else {
+    const T = `public.${ident(table!)}`, where: string[] = []
+    for (const [k, v] of u.searchParams) {
+      if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue
+      if (v.startsWith('eq.')) where.push(`${ident(k)} = ${arg(v.slice(3))}`)
+      else if (v.startsWith('in.(')) where.push(`${ident(k)} = any(${arg(v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, '')))})`)
+      else throw new Error('Filter nicht nachgebildet: ' + v)
+    }
+    const W = where.length ? ` where ${where.join(' and ')}` : '', sel = u.searchParams.get('select'), cols = !sel || sel === '*' ? '*' : sel.split(',').map(col).join(', ')
+    if (req.method === 'GET') { const o = u.searchParams.get('order'); sql = `select ${cols} from ${T}${W}${o ? ` order by ${ident(o.split('.')[0]!)}` : ''} limit ${Math.min(1000, Number(u.searchParams.get('limit') ?? 1000))} offset ${Number(u.searchParams.get('offset') ?? 0)}` }
+    else if (req.method === 'DELETE') sql = `delete from ${T}${W}`
+    else if (req.method === 'PATCH') sql = `update ${T} set ${Object.entries(data).map(([k, v]) => `${ident(k)} = ${arg(v)}`).join(', ')}${W}${sel ? ` returning ${cols}` : ''}`
+    else { const rows = [data].flat(), keys = Object.keys(rows[0]), c = u.searchParams.get('on_conflict'); sql = `insert into ${T} (${keys.map(ident).join(', ')}) values ${rows.map(r => `(${keys.map(k => arg(typeof r[k] === 'object' && r[k] ? JSON.stringify(r[k]) : r[k])).join(', ')})`).join(', ')}${c ? ` on conflict (${ident(c)}) do update set ${keys.map(k => `${ident(k)} = excluded.${ident(k)}`).join(', ')}` : ''}` }
+  }
+  try {
+    const r = await asRole(db.pool, role, who?.sub ?? null, c => c.query(sql, args))
+    if (table === 'rpc') return send(200, r.rows[0].r === '' ? null : r.rows[0].r)
+    if (String(req.headers.accept).includes('pgrst.object')) return r.rows[0] ? send(200, r.rows[0]) : send(406, { code: 'PGRST116', message: 'no rows', details: 'The result contains 0 rows' })
+    return req.method === 'GET' || r.rows.length || u.searchParams.has('select') ? send(200, r.rows) : send(204)
+  } catch (e) { const x = e as { code?: string; message: string; detail?: string }; send(x.code === '42501' ? 403 : x.code === '23505' ? 409 : 400, { code: x.code, message: x.message, details: x.detail ?? null, hint: null }) }
+}
+
+const TYPES: Record<string, string> = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' }
+createServer(async (req, res) => {
+  const u = new URL(req.url!, `http://127.0.0.1:${PORT}`), send = (s: number, b?: unknown) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(b === undefined ? '' : JSON.stringify(b)) }
+  try {
+    if (u.pathname === '/__mock') { if (req.method === 'POST') { const o = await body(req); if (o.clearCache) await db.pool.query('truncate public.market_cache'); if (o.staleCache) await db.pool.query(`update public.market_cache set fetched_at = now() - interval '2 days'`); delete o.clearCache; delete o.staleCache; Object.assign(mock, o) } return send(200, mock) }
+    if (u.pathname === '/__sql') return send(200, (await db.pool.query((await body(req)).sql)).rows)
+    if (u.pathname.startsWith('/auth/v1/')) {
+      const p = u.pathname.slice(9), q = async (e: string) => (await db.pool.query('select id, password from auth.users where email = $1', [e])).rows[0]
+      if (p === 'signup') { const { email, password } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); const id = randomUUID(); await db.pool.query('insert into auth.users values ($1, $2, $3)', [id, email, password]); return send(200, sess(id, email)) }
+      if (p === 'token') { const d = await body(req); if (d.refresh_token) { const [id, email] = d.refresh_token.split('~'); return send(200, sess(id, email)) } const r = await q(d.email); return r?.password === d.password ? send(200, sess(r.id, d.email)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' }) }
+      if (p === 'user') { const w = verify(req.headers.authorization); return w ? send(200, user(w.sub, w.email)) : send(401, { message: 'invalid JWT' }) }
+      return send(204)
+    }
+    if (u.pathname.startsWith('/rest/v1/')) return await rest(req, res, u)
+    if (u.pathname === '/functions/v1/market') {
+      const chunks: Buffer[] = []; for await (const c of req) chunks.push(c as Buffer)
+      const r = await fetch(`http://127.0.0.1:${FN}/`, { method: req.method!, headers: { authorization: req.headers.authorization ?? '', 'content-type': 'application/json' }, ...(req.method === 'POST' ? { body: Buffer.concat(chunks) } : {}) })
+      res.writeHead(r.status, { 'content-type': 'application/json' }); return res.end(await r.text())
+    }
+    const f = join(ROOT, 'dist-test', normalize(u.pathname === '/' ? '/index.html' : u.pathname))
+    if (!existsSync(f) || !statSync(f).isFile()) return send(404)
+    res.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }); createReadStream(f).pipe(res)
+  } catch (e) { console.error(e); send(500, { message: (e as Error).message }) }
+}).listen(PORT, '127.0.0.1', () => console.log('Teststack bereit', PUBLIC))
+let ending = false
+const end = async () => { if (ending) return; ending = true; deno.kill(); await db.stop().catch(() => {}); process.exit(0) }
+process.on('SIGTERM', end); process.on('SIGINT', end)
