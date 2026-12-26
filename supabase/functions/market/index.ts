@@ -3,7 +3,7 @@
  * Hält Anbieterschlüssel vom Browser fern, umgeht fremde CORS-Proxys, speichert zwischen und
  * liefert bei Ausfällen den letzten bekannten Kurs - ausdrücklich als veraltet gekennzeichnet.
  */
-import { type ChartData, parseFinnhubQuote, parseFx, parseSearch, parseYahooChart, type Series, SYMBOL } from './providers.ts'
+import { type ChartData, parseFinnhubQuote, parseFx, parseSearch, parseYahooChart, parseYahooIntraday, type Series, SYMBOL } from './providers.ts'
 
 const env = (k: string, d = '') => Deno.env.get(k) || d
 const BASE = env('SUPABASE_URL')
@@ -12,7 +12,7 @@ const YAHOO = env('YAHOO_BASE', 'https://query1.finance.yahoo.com')
 const FINNHUB = env('FINNHUB_BASE', 'https://finnhub.io')
 const FX = env('FX_BASE', 'https://api.frankfurter.dev')
 const FINNHUB_KEY = env('FINNHUB_API_KEY')
-const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, fx: 3 * 3600, search: 86400 }
+const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400 }
 
 const CORS = { 'Access-Control-Allow-Origin': env('ALLOWED_ORIGIN', '*'), 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -74,8 +74,9 @@ async function pool<T>(items: T[], size: number, run: (x: T) => Promise<void>) {
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, async () => { while (queue.length) await run(queue.shift()!) }))
 }
 
-const yahoo = (symbol: string, query: string) =>
-  getJson(`${YAHOO}/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&events=split&${query}`, { 'User-Agent': 'Mozilla/5.0' }).then(j => parseYahooChart(j, symbol))
+const yahooRaw = (symbol: string, query: string) =>
+  getJson(`${YAHOO}/v8/finance/chart/${encodeURIComponent(symbol)}?${query}`, { 'User-Agent': 'Mozilla/5.0' })
+const yahoo = (symbol: string, query: string) => yahooRaw(symbol, `interval=1d&events=split&${query}`).then(j => parseYahooChart(j, symbol))
 
 async function loadQuote(symbol: string): Promise<Omit<ChartData, 'closes' | 'splits'>> {
   let d: ChartData
@@ -121,10 +122,19 @@ async function handle(b: any) {
           const d = await yahoo(s, `period1=${start}&period2=${Math.floor(Date.now() / 1000) + 86400}`)
           return { symbol: s, currency: d.currency, closes: d.closes, splits: d.splits, from }
         }, hits.get(`history:${s}`), p => p.from <= from)
-        history[s] = data
+        const first = new Date(Date.parse(from) - 14 * 86_400_000).toISOString().slice(0, 10)
+        history[s] = { ...data, closes: data.closes.filter(c => c[0] >= first) }
       } catch { errors[s] = 'Keine Kurshistorie verfügbar' }
     })
     return { history, errors }
+  }
+  if (b?.action === 'intraday') {
+    const [symbol] = symbolsOf([b.symbol], 1), range = b.range === '5d' ? '5d' : '1d', key = `intraday:${range}:${symbol}`
+    try {
+      const { data, stale } = await cached(key, range === '1d' ? TTL.day : TTL.week,
+        async () => parseYahooIntraday(await yahooRaw(symbol!, `range=${range}&interval=${range === '1d' ? '5m' : '15m'}`), symbol!), (await readCache([key])).get(key))
+      return { intraday: { ...data, stale } }
+    } catch { return { intraday: null } }
   }
   if (b?.action === 'fx') {
     const currencies = symbolsOf(b.currencies, 40).filter(c => c !== 'EUR'), from = dateOf(b.from)

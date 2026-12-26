@@ -71,3 +71,4 @@ export interface History {
 }
 export type FxTable = Record<string, Series>
 export interface SearchHit { symbol: string; name: string; exchange: string; type: string }
+export interface Intraday { symbol: string; currency: string; previous: number | null; points: Series; stale: boolean }

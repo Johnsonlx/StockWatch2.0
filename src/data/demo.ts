@@ -86,6 +86,20 @@ export function demoStore(now = new Date()): Store {
       return { history, errors }
     },
     async fx(currencies) { const rates: FxTable = {}; if (currencies.includes('USD')) rates.USD = usd; return { rates, errors: Object.fromEntries(currencies.filter(c => c !== 'USD').map(c => [c, 'Kein Umrechnungskurs'])) } },
+    async intraday(symbol, range) {
+      const f = FIRMS.find(x => x.symbol === symbol), c = prices.get(symbol)
+      if (!f || !c) return null
+      const days = c.slice(range === '1d' ? -2 : -6), points: Series = []
+      // erfundener Tagesverlauf von 09:00 bis 17:30 Uhr zwischen den Schlusskursen
+      for (let k = 1; k < days.length; k++) {
+        const step = range === '1d' ? 5 : 30, n = 510 / step
+        for (let i = 0; i <= n; i++) {
+          const wave = Math.sin(i * 0.7 + k) * Math.sin((Math.PI * i) / n) * f.vol * 0.6
+          points.push([new Date(Date.parse(`${days[k]![0]}T07:00:00Z`) + i * step * 60_000).toISOString(), Number(((days[k - 1]![1] + ((days[k]![1] - days[k - 1]![1]) * i) / n) * (1 + wave)).toFixed(2))])
+        }
+      }
+      return { symbol, currency: f.currency, previous: days[0]![1], points, stale: false }
+    },
     async search(q) { const x = q.toLowerCase(); return FIRMS.filter(f => (f.symbol + f.name).toLowerCase().includes(x)).map(f => ({ symbol: f.symbol, name: f.name, exchange: 'Demobörse', type: 'Aktie' })) },
   }
 }

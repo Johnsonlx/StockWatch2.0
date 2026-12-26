@@ -7,7 +7,8 @@ import type { Kind, Security as Sec, Transaction } from '../core/types'
 import { useDepot, useSave, useStore } from '../data/hooks'
 import type { SecurityPatch } from '../data/store'
 import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '../ui/basics'
-import { LineChart, type Mark } from '../ui/charts'
+import type { Mark } from '../ui/charts'
+import { PriceChart } from '../ui/PriceChart'
 import { go } from '../ui/route'
 import { Field, KINDS, TransactionForm } from '../ui/TransactionForm'
 
@@ -23,21 +24,17 @@ export function Security({ id }: { id: string }) {
   const [gone, setGone] = useState<Transaction | 'all' | null>(null)
   const del = useSave<string>((s, x) => s.deleteTransaction(x), 'Buchung gelöscht')
   const delAll = useSave<string>((s, x) => s.deleteSecurity(x), 'Aktie mit allen Buchungen gelöscht')
-  const first = p?.transactions.length ? sortTx(p.transactions)[0]!.trade_date : null
-  const yearAgo = `${Number(d.today.slice(0, 4)) - 1}${d.today.slice(4)}`
-  const from = first && first < yearAgo ? first : yearAgo
   const symbol = p?.security.symbol ?? ''
-  const h = useQuery({ queryKey: ['history1', symbol, from], queryFn: () => store.history([symbol], from), enabled: !!symbol, staleTime: 3_600_000 })
+  // Für die Split-Prüfung; der Kursverlauf darunter lädt seine Daten selbst.
+  const first = p?.transactions.length ? sortTx(p.transactions)[0]!.trade_date : d.today
+  const h = useQuery({ queryKey: ['splits', symbol, first], queryFn: () => store.history([symbol], first), enabled: !!symbol, staleTime: 3_600_000 })
   const hist = h.data?.history[symbol]
-  // Für den Kursverlauf alles auf den heutigen Split-Stand umrechnen, sonst springt die Linie am Split-Tag.
-  const points = useMemo(() => (hist?.closes ?? []).filter(c => c[0] >= from).map(([date, v]) => ({ date, value: v / hist!.splits.filter(s => s[0] > date).reduce((f, s) => f * s[1], 1) })), [hist, from])
   const marks = useMemo<Mark[]>(() => (p?.transactions ?? []).filter(t => t.kind === 'buy' || t.kind === 'sell').map(t => ({ date: t.trade_date, kind: t.kind as 'buy' | 'sell', text: `${KINDS[t.kind]}: ${describe(t)}` })), [p])
   const splits = useMemo(() => unbookedSplits(p?.transactions ?? [], hist), [p, hist])
 
   if (!d.depot.data) return <Loading d={d} />
   if (!p) return <div className="empty"><p>Diese Aktie gibt es nicht mehr.</p><a href="#/">Zum Depot</a></div>
   const s = p.security, l = p.ledger, open = l.quantity.gt(0)
-  const allEur = l.lots.every(x => x.currency === 'EUR') && hist?.currency === 'EUR'
   return (
     <>
       <a className="back" href="#/">Zurück zum Depot</a>
@@ -57,8 +54,7 @@ export function Security({ id }: { id: string }) {
       </section>
       {splits.map(([date, r]) => <p key={date} className="notice" role="alert">Die Kursquelle meldet am {day(date)} einen Aktiensplit 1 zu {num(r, 0, 6)}, der noch nicht gebucht ist. Bestand und Wert stimmen erst danach. <button className="link" onClick={() => setForm({ kind: 'split', date, ratio: String(r) })}>Split buchen</button></p>)}
       <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2>
-        {points.length > 1 ? <LineChart points={points} marks={marks} format={v => money(v, hist!.currency)} label={`Kursverlauf ${s.name}`} valueName={`Schlusskurs in ${hist!.currency}`} level={open && allEur ? { value: Number(l.cost.div(l.quantity)), name: 'Einstand je Stück' } : null} height={240} />
-          : <p className="placeholder">{h.isFetching ? 'Kurshistorie wird geladen …' : <>Keine Kurshistorie verfügbar. <button className="link" onClick={() => h.refetch()}>Erneut laden</button></>}</p>}</section>
+        <PriceChart key={s.symbol} symbol={s.symbol} name={s.name} today={d.today} quote={p.quote} marks={marks} cost={open && l.lots.every(x => x.currency === 'EUR') ? Number(l.cost.div(l.quantity)) : null} /></section>
       {l.lots.length > 0 && <section aria-labelledby="lots"><h2 id="lots">Offene Käufe</h2><p className="hint">In dieser Reihenfolge werden Stücke beim nächsten Verkauf verbraucht.</p>
         <div className="scroll"><table><thead><tr><th>Gekauft am</th><th className="r">Noch offen</th><th className="r">Kaufkurs</th><th className="r">Einstand</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{l.lots.map(x => {
           const v = p.value ? p.value.mul(x.quantity).div(l.quantity).sub(x.cost) : null

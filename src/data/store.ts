@@ -1,6 +1,6 @@
 import type { LegacyDump } from '../core/legacy'
 import type { ImportPayload, ImportResult } from '../core/transfer'
-import type { FxTable, History, Quote, SearchHit, Security, SecurityDraft, Transaction, TransactionDraft } from '../core/types'
+import type { FxTable, History, Intraday, Quote, SearchHit, Security, SecurityDraft, Transaction, TransactionDraft } from '../core/types'
 
 export interface Depot { securities: Security[]; transactions: Transaction[] }
 export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note'>>
@@ -23,6 +23,8 @@ export interface Store {
   quotes(symbols: string[]): Promise<{ quotes: Record<string, Quote>; errors: Errors }>
   history(symbols: string[], from: string): Promise<{ history: Record<string, History>; errors: Errors }>
   fx(currencies: string[], from: string): Promise<{ rates: FxTable; errors: Errors }>
+  /** Kurse innerhalb der letzten 1 bzw. 5 Handelstage; null, wenn die Quelle keine liefert */
+  intraday(symbol: string, range: '1d' | '5d'): Promise<Intraday | null>
   search(q: string): Promise<SearchHit[]>
 }
 

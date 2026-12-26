@@ -6,12 +6,12 @@ Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chro
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 72 | 0 |
+| Rechenkern, Import, Anbieterformate | 78 | 0 |
 | Datenbank auf echtem PostgreSQL | 24 | 0 |
-| Browser (Chromium) | 25 | 0 |
-| **Summe** | **121** | **0** |
+| Browser (Chromium) | 27 | 0 |
+| **Summe** | **129** | **0** |
 
-Der Browserlauf umfasst 20 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 22 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -65,3 +65,7 @@ Nach jeder Korrektur liefen die betroffenen Tests erneut, am Ende alle.
 | 8 | gemeinsame Datenbasis | erfüllt |
 | 9 | keine bekannten kritischen Fehler | keine bekannt |
 | 10 bis 12 | Dokumentation, Testbericht, Quellcode | erfüllt |
+
+## Nachtrag: Zeiträume im Kursverlauf
+
+Geprüft mit erfundenen Kursen: alle acht Zeiträume, Prozentrechnung, Darstellung auf schmalem Bildschirm, auch mit der Einfügedatei `market-einfuegen.ts`. **Nicht geprüft:** die Tageskurse (1T, 1W) und die lange Historie der echten Kursquelle.

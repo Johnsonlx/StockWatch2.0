@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { readLegacyCloud } from '../core/legacy'
-import type { Security, Transaction } from '../core/types'
+import type { Intraday, Security, Transaction } from '../core/types'
 import { AppError, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -66,6 +66,7 @@ export function supabaseStore(sb: SupabaseClient): Store {
     quotes: symbols => market({ action: 'quotes', symbols }),
     history: (symbols, from) => market({ action: 'history', symbols, from }),
     fx: (currencies, from) => market({ action: 'fx', currencies, from }),
+    intraday: async (symbol, range) => (await market<{ intraday: Intraday | null }>({ action: 'intraday', symbol, range })).intraday,
     search: async q => (await market<{ hits: [] }>({ action: 'search', q })).hits,
   }
 }

@@ -11,7 +11,7 @@ async function login(page: Page, email = mail(), create = true) {
   await page.goto('/')
   if (create) await page.getByRole('button', { name: 'Konto anlegen' }).click()
   await page.getByLabel('E-Mail').fill(email)
-  await page.getByLabel('Passwort').fill(PASS)
+  await page.getByRole('textbox', { name: /^Passwort/ }).fill(PASS)
   await page.getByRole('button', { name: create ? 'Konto anlegen' : 'Anmelden' }).click()
   await expect(page.getByRole('navigation')).toBeVisible()
   return email
@@ -248,7 +248,7 @@ test('Mehr als 1000 Buchungen werden vollständig geladen', async ({ page }) => 
 test('Anmeldung: falsches Passwort, Abmelden, Kursdienst nur mit Anmeldung', async ({ page }) => {
   const email = await login(page)
   await page.getByRole('link', { name: 'Einstellungen' }).click(); await page.getByRole('button', { name: 'Abmelden' }).click()
-  await page.getByLabel('E-Mail').fill(email); await page.getByLabel('Passwort').fill('falsch'); await page.getByRole('button', { name: 'Anmelden' }).click()
+  await page.getByLabel('E-Mail').fill(email); await page.getByRole('textbox', { name: 'Passwort' }).fill('falsch'); await page.getByRole('button', { name: 'Anmelden' }).click()
   await expect(page.getByRole('alert')).toContainText('E-Mail oder Passwort stimmt nicht')
   const r = await page.request.post('/functions/v1/market', { data: { action: 'quotes', symbols: ['SAP.DE'] } })
   expect(r.status()).toBe(401)
@@ -273,4 +273,43 @@ test('Werkzeug altdaten-sichern.html liefert eine importierbare Datei', async ({
   await expect(page.getByRole('button', { name: 'Aus diesem Browser laden' })).toBeVisible()
   await page.locator('label', { hasText: 'Datei auswählen' }).locator('input').setInputFiles(path)
   await expect(page.getByRole('button', { name: '3 Aktien übernehmen' })).toBeEnabled()
+})
+
+test('Konto anlegen: Passwort-Vorgaben sind sichtbar und werden geprüft', async ({ page }) => {
+  await page.goto('/'); await page.getByRole('button', { name: 'Konto anlegen' }).click()
+  await expect(page.getByText('So muss das Passwort aussehen')).toBeVisible()
+  const pw = page.getByRole('textbox', { name: /^Passwort/ })
+  await page.getByLabel('E-Mail').fill(mail()); await pw.fill('kurz123')
+  await expect(page.getByText('es fehlen noch 3')).toBeVisible()
+  await page.getByRole('button', { name: 'Konto anlegen' }).click()
+  await expect(page.getByRole('alert')).toContainText('10 bis 72 Zeichen')
+  await pw.fill('x'.repeat(73)); await expect(page.getByRole('alert')).toHaveCount(0); await expect(page.getByText('✗ höchstens 72 Zeichen')).toBeVisible()
+  await page.getByLabel('Passwort anzeigen').check(); await expect(pw).toHaveAttribute('type', 'text')
+  await pw.fill(PASS); await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: '/tmp/pw.png' })
+  await page.getByRole('button', { name: 'Konto anlegen' }).click(); await expect(page.getByRole('navigation')).toBeVisible()
+})
+
+test('Kursverlauf: Zeitraum wählen von 1T bis Max', async ({ page }) => {
+  await login(page)
+  await book(page, { qty: '10', price: '100' }); await done(page)
+  await page.locator('.positions').getByRole('link', { name: 'SAP SE' }).click()
+  const ranges = page.getByRole('group', { name: 'Zeitraum' })
+  await expect(ranges.getByRole('button')).toHaveCount(8)
+  await expect(ranges.getByRole('button', { name: /1J/ })).toHaveAttribute('aria-pressed', 'true')
+  // Testquelle: Vortag 2 % unter bzw. Wochenstart 5 % über dem Ausgangswert
+  await expect(ranges.getByRole('button', { name: /1T/ })).toContainText('%')
+  await expect(ranges.getByRole('button', { name: /Max/ })).toContainText('%')
+  const chart = page.locator('section[aria-labelledby="kurs"]')
+  for (const r of ['1T', '1W', '1M', '6M', '1J', '3J', '5J', 'Max']) {
+    await ranges.getByRole('button', { name: new RegExp(`${r}$`) }).click()
+    await expect(chart.locator('.value-line')).toHaveCount(1)
+    await expect(chart.locator('.summary')).toContainText('Tief')
+  }
+  await ranges.getByRole('button', { name: /1W$/ }).click()
+  await chart.locator('.plot').focus(); await page.keyboard.press('ArrowLeft')
+  await expect(chart.locator('.tip')).toContainText('Uhr')
+  await page.screenshot({ path: '/tmp/kurs-desktop.png', fullPage: true })
+  await page.setViewportSize({ width: 390, height: 844 })
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await chart.screenshot({ path: '/tmp/kurs-handy.png' })
 })

@@ -39,6 +39,19 @@ export function parseYahooChart(json: any, wanted: string): ChartData {
     asOf: new Date(m.regularMarketTime * 1000).toISOString(), closes, splits, source: 'Yahoo Finance',
   }
 }
+/** Kurse innerhalb eines Tages für die Zeiträume 1T und 1W. `previous` ist der Schluss vor dem ersten Punkt. */
+export interface Intraday { symbol: string; currency: string; previous: number | null; points: Series }
+export function parseYahooIntraday(json: any, wanted: string): Intraday {
+  const r = json?.chart?.result?.[0]
+  const m = r?.meta
+  if (!m || !m.currency || String(m.symbol).toUpperCase() !== wanted) throw new Error(`Yahoo: keine Kursdaten für ${wanted}`)
+  const [currency, factor] = MINOR[m.currency] ?? [m.currency, 1]
+  const close: unknown[] = r.indicators?.quote?.[0]?.close ?? []
+  const points: Series = []
+  ;(r.timestamp ?? []).forEach((ts: number, i: number) => { const c = close[i]; if (isPrice(c)) points.push([new Date(ts * 1000).toISOString(), round(c / factor)]) })
+  if (!points.length) throw new Error(`Yahoo: keine Tageskurse für ${wanted}`)
+  return { symbol: wanted, currency, previous: isPrice(m.chartPreviousClose) ? round(m.chartPreviousClose / factor) : null, points }
+}
 export function parseFinnhubQuote(json: any, symbol: string): ChartData {
   // Finnhub meldet unbekannte Symbole als c = 0 mit HTTP 200
   if (!isPrice(json?.c) || !json.t) throw new Error(`Finnhub: kein Kurs für ${symbol}`)

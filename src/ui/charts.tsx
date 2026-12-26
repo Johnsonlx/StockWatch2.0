@@ -14,12 +14,23 @@ export function ticks(min: number, max: number, count = 4): number[] {
   for (let v = Math.floor(min / step) * step; ; v += step) { out.push(Number(v.toPrecision(12))); if (v >= max) return out }
 }
 const axis = (v: number, all: number[]) => { const step = Math.abs((all[1] ?? 1) - (all[0] ?? 0)); return num(v, step < 1 ? 2 : step < 2.6 && step % 1 ? 1 : 0) }
+/** Mini-Kurve ohne Achsen, rein zur Orientierung; die Zahl darunter trägt die Aussage. */
+export function Spark({ values, tone }: { values?: number[] | undefined; tone: 'pos' | 'neg' }) {
+  if (!values || values.length < 2) return <svg className="spark" viewBox="0 0 100 30" aria-hidden="true" />
+  const step = Math.max(1, Math.floor(values.length / 60)), v = values.filter((_, i) => i % step === 0 || i === values.length - 1)
+  let lo = Infinity, hi = -Infinity
+  for (const x of v) { if (x < lo) lo = x; if (x > hi) hi = x }
+  const path = v.map((x, i) => `${i ? 'L' : 'M'}${((i / (v.length - 1)) * 100).toFixed(1)} ${(27 - ((x - lo) / (hi - lo || 1)) * 24).toFixed(1)}`).join('')
+  return <svg className={`spark ${tone}`} viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path className="fill" d={`${path}L100 30L0 30Z`} /><path className="stroke" d={path} /></svg>
+}
+const clock = (iso: string) => new Date(iso).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })
+const shortDay = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit' })
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
 export interface LinePoint { date: string; value: number; base?: number }
 export interface Mark { date: string; kind: 'buy' | 'sell'; text: string }
 /** Verlaufslinie; mit `base` wird die Fläche zwischen Wert und eingesetztem Kapital als Gewinn/Verlust getönt. */
-export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean }) {
+export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean }) {
   const [ref, w] = useWidth(), uid = useId().replace(/[^a-z0-9]/gi, ''), [hover, setHover] = useState<number | null>(null)
   const g = useMemo(() => {
     if (!w || points.length < 2) return null
@@ -27,22 +38,29 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
     if (level) vals.push(level.value)
     const lo = zero ? 0 : Math.min(...vals), hi = Math.max(...vals), ys = ticks(lo, hi)
     const box = { l: 2, r: w - Math.max(...ys.map(v => axis(v, ys).length)) * 7.2 - 10, t: 10, b: height - 24 }
-    const t0 = Date.parse(points[0]!.date), t1 = Date.parse(points.at(-1)!.date)
-    const x = (d: string) => box.l + ((Date.parse(d) - t0) / (t1 - t0 || 1)) * (box.r - box.l)
+    // Innerhalb eines Tages zählt die Reihenfolge, damit Nächte und Wochenenden keine Lücken reißen.
+    const order = new Map(points.map((p, i) => [p.date, i]))
+    const time = (d: string) => (intraday ? order.get(d)! : Date.parse(d))
+    const t0 = time(points[0]!.date), t1 = time(points.at(-1)!.date)
+    const x = (d: string) => box.l + ((time(d) - t0) / (t1 - t0 || 1)) * (box.r - box.l)
     const y = (v: number) => box.b - ((v - ys[0]!) / (ys.at(-1)! - ys[0]!)) * (box.b - box.t)
     const path = (f: (p: LinePoint) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)} ${y(f(p)).toFixed(1)}`).join('')
     // Einstand ändert sich sprunghaft an Buchungstagen
     const steps = points.map((p, i) => (i ? `H${x(p.date).toFixed(1)}V${y(p.base ?? 0).toFixed(1)}` : `M${x(p.date).toFixed(1)} ${y(p.base ?? 0).toFixed(1)}`)).join('')
     const days = (t1 - t0) / 86_400_000
     const xt: { x: number; text: string }[] = []
-    if (days <= 70) { const n = Math.max(2, Math.min(5, Math.floor(w / 90))); for (let i = 0; i < n; i++) { const d = new Date(t0 + ((t1 - t0) * i) / n).toISOString(); xt.push({ x: x(d.slice(0, 10)), text: `${d.slice(8, 10)}.${d.slice(5, 7)}.` }) } }
+    if (intraday) {
+      const starts = points.filter((p, i) => !i || shortDay(p.date) !== shortDay(points[i - 1]!.date))
+      if (starts.length > 1) for (const p of starts) xt.push({ x: x(p.date), text: shortDay(p.date) })
+      else { const n = Math.max(2, Math.min(5, Math.floor(w / 90))); for (let i = 0; i < n; i++) { const p = points[Math.floor((i * points.length) / n)]!; xt.push({ x: x(p.date), text: clock(p.date) }) } }
+    } else if (days <= 70) { const n = Math.max(2, Math.min(5, Math.floor(w / 90))); for (let i = 0; i < n; i++) { const d = new Date(t0 + ((t1 - t0) * i) / n).toISOString(); xt.push({ x: x(d.slice(0, 10)), text: `${d.slice(8, 10)}.${d.slice(5, 7)}.` }) } }
     else {
       const every = [1, 2, 3, 6, 12, 24, 60].find(m => ((days / 30.4) / m) * 58 < box.r - box.l) ?? 120
       const d = new Date(t0)
       for (let yy = d.getUTCFullYear(), mm = d.getUTCMonth() + 1; ; mm++) { if (mm > 11) { mm = 0; yy++ } const at = Date.UTC(yy, mm, 1); if (at > t1) break; if ((yy * 12 + mm) % every === 0) xt.push({ x: x(new Date(at).toISOString().slice(0, 10)), text: mm === 0 || every >= 12 ? String(yy) : MONTHS[mm]! }) }
     }
     return { box, ys, x, y, xt, line: path(p => p.value), steps }
-  }, [w, points, height, level, zero])
+  }, [w, points, height, level, zero, intraday])
   const at = hover == null ? null : points[Math.min(hover, points.length - 1)]
   const move = (clientX: number) => {
     if (!g || !ref.current) return
@@ -72,10 +90,10 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
           {at && <><line className="cross" x1={g.x(at.date)} x2={g.x(at.date)} y1={g.box.t} y2={g.box.b} /><circle className="dot" cx={g.x(at.date)} cy={g.y(at.value)} r={4.5} /></>}
         </svg>}
         {g && at && <div className="tip" style={g.x(at.date) > w / 2 ? { right: w - g.x(at.date) + 12 } : { left: g.x(at.date) + 12 }}>
-          <b>{day(at.date)}</b><span>{valueName}: {format(at.value)}</span>{at.base != null && <><span>{baseName}: {format(at.base)}</span><span>Unterschied: {at.value > at.base ? '+' : ''}{format(at.value - at.base)}</span></>}
+          <b>{intraday ? `${shortDay(at.date)} ${clock(at.date)} Uhr` : day(at.date)}</b><span>{valueName}: {format(at.value)}</span>{at.base != null && <><span>{baseName}: {format(at.base)}</span><span>Unterschied: {at.value > at.base ? '+' : ''}{format(at.value - at.base)}</span></>}
           {marks.filter(m => m.date === at.date).map((m, i) => <span key={i}>{m.text}</span>)}</div>}
       </div>
-      <AsTable head={['Datum', valueName, ...(hasBase ? [baseName!] : [])]} rows={() => monthEnds(points).map(p => [day(p.date), format(p.value), ...(hasBase ? [format(p.base ?? 0)] : [])])} note="Werte je Monatsende" />
+      {!intraday && <AsTable head={['Datum', valueName, ...(hasBase ? [baseName!] : [])]} rows={() => monthEnds(points).map(p => [day(p.date), format(p.value), ...(hasBase ? [format(p.base ?? 0)] : [])])} note="Werte je Monatsende" />}
     </figure>)
 }
 const monthEnds = (p: LinePoint[]) => p.filter((x, i) => p[i + 1]?.date.slice(0, 7) !== x.date.slice(0, 7)).reverse()

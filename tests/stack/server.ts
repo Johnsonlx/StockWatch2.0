@@ -37,6 +37,12 @@ createServer((req, res) => {
   if (u.pathname === '/v1/finance/search') { const q = u.searchParams.get('q')!.toLowerCase(); return send(200, { quotes: Object.entries(BOOK).filter(([s, b]) => (s + b.name).toLowerCase().includes(q)).map(([symbol, b]) => ({ symbol, longname: b.name, exchDisp: b.exch, quoteType: 'EQUITY', typeDisp: 'Equity' })) }) }
   const s = decodeURIComponent(u.pathname.split('/').at(-1)!), b = BOOK[s]
   if (!b) return send(404, { chart: { result: null, error: { code: 'Not Found' } } })
+  const iv = u.searchParams.get('interval')
+  if (iv === '5m' || iv === '15m') {
+    const end = Math.floor(Date.now() / 1000), days = u.searchParams.get('range') === '5d' ? 5 : 1, t: number[] = [], c: number[] = []
+    for (let k = days - 1; k >= 0; k--) for (let i = 0; i < 30; i++) { t.push(end - k * DAY - (29 - i) * 900); c.push(b.base * (1 + 0.01 * Math.sin(i / 4 + k))) }
+    return send(200, { chart: { result: [{ meta: { symbol: s, currency: b.cur, chartPreviousClose: b.base * (days === 5 ? 1.05 : 0.98) }, timestamp: t, indicators: { quote: [{ close: c }] } }] } })
+  }
   const now = Math.floor(Date.now() / 1000), from = Number(u.searchParams.get('period1') ?? now - 14 * DAY), ts: number[] = [], close: number[] = []
   const midnight = Math.floor(from / DAY) * DAY
   for (let t = midnight + 10 * 3600; t < now - DAY; t += DAY) if (new Date(t * 1000).getUTCDay() % 6) { ts.push(t); close.push(b.base * (1 + 0.1 * Math.sin(t / DAY / 25))) }
