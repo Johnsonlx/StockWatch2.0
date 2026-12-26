@@ -31,12 +31,19 @@ export function useDepot() {
     marketError: quotes.error ?? fx.error,
   }
 }
+/** Einstellungen, Freibeträge, Alarme. `data === null`: Datenbank noch nicht erweitert. */
+export function useExtras() {
+  const store = useStore()
+  return useQuery({ queryKey: ['extras'], queryFn: () => store.extras(), refetchInterval: 60_000, staleTime: 20_000 })
+}
 export type DepotState = ReturnType<typeof useDepot>
 
 export function useHistory(d: Pick<DepotState, 'securities' | 'transactions' | 'from'>) {
   const store = useStore()
   const symbols = useMemo(() => { const used = new Set(d.transactions.map(t => t.security_id)); return d.securities.filter(s => used.has(s.id)).map(s => s.symbol).sort() }, [d.securities, d.transactions])
-  return useQuery({ queryKey: ['history', symbols, d.from], queryFn: () => store.history(symbols, d.from), enabled: symbols.length > 0, staleTime: 3_600_000, placeholderData: keepPreviousData })
+  // mindestens 45 Tage, damit auch ein junges Depot Mini-Kurven zeigt
+  const early = todayIso(new Date(Date.now() - 45 * 86_400_000)), from = d.from < early ? d.from : early
+  return useQuery({ queryKey: ['history', symbols, from], queryFn: () => store.history(symbols, from), enabled: symbols.length > 0, staleTime: 3_600_000, placeholderData: keepPreviousData })
 }
 export function useSeries(d: DepotState) {
   const history = useHistory(d)
@@ -53,7 +60,7 @@ export function useSave<A>(run: (store: Store, a: A) => Promise<unknown>, done?:
   const store = useStore(), qc = useQueryClient()
   return useMutation({
     mutationFn: (a: A) => run(store, a),
-    onSuccess: async (_r, a) => { await qc.invalidateQueries({ queryKey: ['depot'] }); if (done) toast(typeof done === 'string' ? done : done(a)) },
+    onSuccess: async (_r, a) => { await Promise.all([qc.invalidateQueries({ queryKey: ['depot'] }), qc.invalidateQueries({ queryKey: ['extras'] })]); if (done) toast(typeof done === 'string' ? done : done(a)) },
     onError: e => { toast(explain(e), 'error'); void qc.invalidateQueries({ queryKey: ['depot'] }) },
   })
 }

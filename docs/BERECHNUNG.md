@@ -41,6 +41,30 @@ Stücke × Verhältnis, Einstand unverändert. Historische Kurse werden auf die 
 - **Gewinnquote** = Verkäufe mit Ergebnis über 0 ÷ alle Verkäufe. Jede Verkaufsbuchung ist ein Trade.
 - **Profitfaktor** = Summe Gewinne ÷ Summe Verluste
 
+## Aufteilung und Konzentration
+
+Anteil = Marktwert der Position in EUR ÷ Summe aller bewerteten Positionen, wahlweise nach Einstand. Die Währungsaufteilung nutzt dieselben Marktwerte und die Handelswährung des Kurses. Hinweise ab 15 % und 25 % je Aktie, 60 % für die drei größten (bei mehr als fünf Positionen) und 50 % für eine Fremdwährung. „So verteilt wie N gleich große“ ist der Kehrwert der Summe der quadrierten Anteile.
+
+## Tagesbewegungen
+
+Vergleich mit dem Schlusskurs davor. Berücksichtigt werden nur offene Positionen mit frischem Kurs desselben Handelstags; ausgelassene werden mit Grund genannt.
+
+## Marktvergleich
+
+Depot: zeitgewichtete Rendite wie oben. Vergleichswert: Schlusskurse in EUR, Ausschüttungen am Ex-Tag wieder angelegt. Beide starten am Schlusskurs desselben Tages bei 0 %, der Unterschied steht in Prozentpunkten. Bei „Gesamt“ ist das der Schlusskurs des ersten Kauftags, deshalb kann die Zahl leicht von der Rendite oben auf der Startseite abweichen. Liegt der nächste Kurs des Vergleichswerts mehr als zehn Tage vor dem Start- oder Endtag, gibt es keine Zahl.
+
+## Dividenden
+
+- Netto = brutto − Gebühr − Steuer
+- Dividende je Aktie = Bruttobetrag ÷ Stücke vor dem Ex-Tag (ohne bekannten Ex-Tag: vor dem Zahltag), auf heutigen Split-Stand umgerechnet
+- Rendite auf Einstand = Dividenden je Aktie im letzten Jahr ÷ aktueller Einstand je Aktie
+- Rendite am Kurs = Ausschüttungen des letzten Jahres laut Kursquelle ÷ aktueller Kurs; Werte über 25 % werden nicht angezeigt
+- „Letztes Jahr“ = 350 Tage, ersatzweise die letzte Zahlung innerhalb von 400 Tagen. So zählen bei leicht verschobenen Terminen nicht zwei Jahreszahlungen.
+
+## Sparer-Pauschbetrag (Orientierung)
+
+Erfasste Erträge = max(0, Verkaufsgewinne − Verkaufsverluste) + Dividenden brutto + eigene Angabe zu weiteren Erträgen. Ein Verlustüberhang mindert Dividenden nicht. Teilfreistellung, Vorabpauschale, Verlusttöpfe und Quellensteuer sind nicht berücksichtigt.
+
 ## Rundung
 
 Gerechnet wird mit 34 Stellen, gerundet nur in der Anzeige. Abweichungen von wenigen Cent zur Bankabrechnung sind möglich, weil Banken je Buchung runden und eigene Devisenkurse verwenden. Dies ist keine Steuerberechnung.

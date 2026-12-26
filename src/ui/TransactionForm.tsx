@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useId, useMemo, useState, type ReactNode } from 'react'
-import { day, eur, eurSigned, money, num, parseNumber, pctSigned, qty, toInput, todayIso, tone } from '../core/format'
+import { amount, day, eur, eurSigned, money, num, parseNumber, pctSigned, qty, toInput, todayIso, tone } from '../core/format'
+import { sharesBefore, similarDividend } from '../core/dividends'
 import { buildLedger, D, OversoldError, sortTx, eurValue } from '../core/ledger'
 import type { Kind, SecurityDraft, Transaction, TransactionDraft } from '../core/types'
 import { fxAt, lookup } from '../core/valuation'
@@ -29,7 +30,7 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
   const [f, setF] = useState({ quantity: toInput(e?.quantity), price: toInput(e?.price), amount: toInput(e?.amount), ratio: toInput(e?.ratio ?? preset.ratio), fee: e && e.fee !== '0' ? toInput(e.fee) : '', tax: e && e.tax !== '0' ? toInput(e.tax) : '', note: e?.note ?? '' })
   const [currency, setCurrency] = useState(e?.currency ?? preset.security?.currency ?? '')
   const [ownRate, setOwnRate] = useState<string | null>(e && e.currency !== 'EUR' ? toInput(e.fx_rate) : null)
-  const [tried, setTried] = useState(false), [loadingPrice, setLoadingPrice] = useState(false)
+  const [tried, setTried] = useState(false), [again, setAgain] = useState(false), [loadingPrice, setLoadingPrice] = useState(false)
   const put = (k: keyof typeof f) => (ev: { target: { value: string } }) => setF({ ...f, [k]: ev.target.value })
   const save = useSave<TransactionDraft>((s, t) => (e ? s.updateTransaction(e, t) : s.addTransaction({ symbol: security!.symbol, name: security!.name, exchange: security!.exchange, currency: security!.currency || currency }, t)),
     t => (e ? 'Buchung geändert' : `${KINDS[t.kind]} gebucht: ${security?.symbol}`))
@@ -71,6 +72,10 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
   }, [key, others, known, e])
   const available = useMemo(() => { try { return buildLedger(sortTx(others).filter(t => t.trade_date <= date)).quantity } catch { return new D(0) } }, [others, date])
   if (!Object.keys(err).length && outcome.problem) err.quantity = outcome.problem
+  // Dieselbe Dividende nicht versehentlich zweimal buchen, etwa von Hand und per Import.
+  const twin = kind === 'dividend' && !e && !err.amount && dateOk ? similarDividend(others, draft) : null
+  if (twin && !again) err.twin = 'Bitte bestätigen, dass es eine weitere Zahlung ist.'
+  const held = kind === 'dividend' && dateOk ? sharesBefore(others.filter(t => t.kind !== 'split' || t.trade_date <= date), date) : null
   const show = (k: string) => (tried || (k === 'quantity' && outcome.problem && f.quantity) ? err[k] : undefined)
 
   async function takeClose() {
@@ -97,31 +102,32 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
             ? <div className="picked"><div><b>{security.name}</b><small>{security.symbol}{security.exchange && `, ${security.exchange}`}</small></div>{!e && !preset.security && <button type="button" className="link" onClick={() => { setSecurity(null); setCurrency(''); setOwnRate(null) }}>Andere wählen</button>}</div>
             : <><SecuritySearch autoFocus onPick={s => { setSecurity(s); setCurrency(s.currency); setOwnRate(null) }} />{show('security') && <p className="hint error">{err.security}</p>}</>}
           <div className="cols">
-            <Field label="Datum" error={show('date')}>{p => <input {...p} type="date" max={todayIso()} value={date} onChange={x => { setDate(x.target.value); if (!e) setOwnRate(null) }} />}</Field>
-            {trade && <Field label="Stück" error={show('quantity')} hint={kind === 'sell' && security ? <>Verfügbar: {qty(available)}{available.gt(0) && <> <button type="button" className="link" onClick={() => setF({ ...f, quantity: toInput(available.toFixed()) })}>Alle verkaufen</button></>}</> : undefined}>{p => <input {...p} inputMode="decimal" value={f.quantity} onChange={put('quantity')} />}</Field>}
+            <Field label={kind === 'dividend' ? 'Zahlungsdatum' : 'Datum'} error={show('date')}>{p => <input {...p} type="date" max={todayIso()} value={date} onChange={x => { setDate(x.target.value); if (!e) setOwnRate(null) }} />}</Field>
+            {trade && <Field label="Stück" error={show('quantity')} hint={kind === 'sell' && security ? <>Verfügbar: {qty(available)}{available.gt(0) && <> <button type="button" className="link" onClick={() => setF({ ...f, quantity: toInput(available.toFixed()) })}>Alle verkaufen</button></>}</> : undefined}>{p => <input {...p} className="secret" inputMode="decimal" value={f.quantity} onChange={put('quantity')} />}</Field>}
             {kind === 'split' && <Field label="Neue Stücke je altem Stück" hint="4 bei einem Split 4:1, 0,1 bei einer Zusammenlegung 1:10" error={show('ratio')}>{p => <input {...p} inputMode="decimal" value={f.ratio} onChange={put('ratio')} />}</Field>}
           </div>
           {kind !== 'split' && <>
             <div className="cols">
               {trade ? <Field label="Kurs je Stück" error={show('price')} hint={security && <button type="button" className="link" disabled={loadingPrice || !dateOk} onClick={takeClose}>{loadingPrice ? 'Wird geladen …' : 'Schlusskurs des Tages übernehmen'}</button>}>{p => <input {...p} inputMode="decimal" value={f.price} onChange={put('price')} />}</Field>
-                : <Field label="Bruttobetrag gesamt" error={show('amount')}>{p => <input {...p} inputMode="decimal" value={f.amount} onChange={put('amount')} />}</Field>}
+                : <Field label="Bruttobetrag gesamt" error={show('amount')}>{p => <input {...p} className="secret" inputMode="decimal" value={f.amount} onChange={put('amount')} />}</Field>}
               <Field label="Währung" error={show('currency')}>{p => <select {...p} value={currency} onChange={x => { setCurrency(x.target.value); setOwnRate(null) }}><option value="">Bitte wählen</option>{[...new Set([...(currency ? [currency] : []), ...CURRENCIES])].map(c => <option key={c}>{c}</option>)}</select>}</Field>
             </div>
             {foreign && <Field label={`Umrechnung: 1 EUR in ${currency}`} error={rateText ? show('rate') : err.rate} hint={ownRate !== null ? <>Eigener Wert. {ecb && <button type="button" className="link" onClick={() => setOwnRate(null)}>EZB-Kurs {num(ecb, 4)} verwenden</button>}</> : 'Referenzkurs der EZB. Für centgenaue Werte den Kurs der Abrechnung eintragen.'}>{p => <input {...p} inputMode="decimal" value={rateText} onChange={x => setOwnRate(x.target.value)} />}</Field>}
             <div className="cols">
-              <Field label="Gebühren in EUR" error={show('fee')}>{p => <input {...p} inputMode="decimal" placeholder="0,00" value={f.fee} onChange={put('fee')} />}</Field>
-              {kind !== 'buy' && <Field label="Steuern in EUR" error={show('tax')}>{p => <input {...p} inputMode="decimal" placeholder="0,00" value={f.tax} onChange={put('tax')} />}</Field>}
+              <Field label="Gebühren in EUR" error={show('fee')}>{p => <input {...p} className="secret" inputMode="decimal" placeholder="0,00" value={f.fee} onChange={put('fee')} />}</Field>
+              {kind !== 'buy' && <Field label="Steuern in EUR" error={show('tax')}>{p => <input {...p} className="secret" inputMode="decimal" placeholder="0,00" value={f.tax} onChange={put('tax')} />}</Field>}
             </div></>}
+          {twin && <div className="notice"><p>Am {day(twin.trade_date)} ist schon eine Dividende von {amount(twin.amount, twin.currency)} für diese Aktie gebucht.</p><label className="check"><input type="checkbox" checked={again} onChange={x => setAgain(x.target.checked)} /> Das ist eine weitere Zahlung</label>{show('twin') && <p className="hint error">{err.twin}</p>}</div>}
           <details open={!!(e?.note || e?.trade_time)}><summary>Uhrzeit und Notiz</summary>
             <div className="cols">{trade && <Field label="Uhrzeit">{p => <input {...p} type="time" value={time} onChange={x => setTime(x.target.value)} />}</Field>}
               <Field label="Notiz">{p => <input {...p} maxLength={1000} value={f.note} onChange={put('note')} />}</Field></div></details>
           <div className="preview" aria-live="polite">
             {!valid ? 'Die Vorschau erscheint, sobald alle Angaben vollständig sind.' : kind === 'buy' ? <>Kosten inkl. Gebühren <b>{eur(eurValue(outcome.t))}</b></>
-              : kind === 'dividend' ? <>Gutschrift nach Gebühren und Steuern <b>{eur(eurValue(outcome.t).sub(draft.tax))}</b></>
+              : kind === 'dividend' ? <>Gutschrift nach Gebühren und Steuern <b>{eur(eurValue(outcome.t).sub(draft.tax))}</b>{held && (held.gt(0) ? <small>{money(new D(draft.amount!).div(held), currency)} brutto je Stück bei {qty(held)} Stück am Zahlungstag</small> : <small>Vor diesem Tag war keine Aktie im Bestand. Bitte das Datum prüfen, falls das nicht stimmt.</small>)}</>
                 : kind === 'split' ? <>Bestand danach <b>{qty(outcome.ledger?.quantity)} Stück</b>, der Einstand bleibt gleich</>
                   : trade1 && <>Erlös <b>{eur(trade1.proceeds)}</b>, Einstand nach FIFO <b>{eur(trade1.cost)}</b>, Ergebnis <b className={tone(trade1.profit)}>{eurSigned(trade1.profit)} ({pctSigned(trade1.roi)})</b>
                     {trade1.uses.length > 1 && <small>Verbraucht {trade1.uses.map(u => `${qty(u.quantity)} Stück vom ${day(u.buyDate)}`).join(', ')}</small>}</>}
-            {valid && foreign && trade && <small>{money(new D(draft.quantity!).mul(draft.price!), currency)} zu 1 EUR = {num(draft.fx_rate, 4, 6)} {currency}</small>}
+            {valid && foreign && trade && <small>{amount(new D(draft.quantity!).mul(draft.price!), currency)} zu 1 EUR = {num(draft.fx_rate, 4, 6)} {currency}</small>}
           </div>
         </div>
         <footer className="dialog-foot"><button type="button" onClick={onClose}>Abbrechen</button><button className="primary" disabled={save.isPending}>{save.isPending ? 'Wird gespeichert …' : e ? 'Änderung speichern' : `${KINDS[kind]} buchen`}</button></footer>

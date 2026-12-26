@@ -3,6 +3,14 @@ type N = Dec | number | string | null | undefined
 const MINUS = '\u2212'
 export const DASH = '\u2013'
 
+/** Privatmodus: Beträge und Stückzahlen werden nur in der Anzeige ersetzt, nie in den Daten. */
+export const MASK = '••••••'
+let hidden = false
+const watchers = new Set<() => void>()
+export const isPrivate = () => hidden
+export function setPrivate(v: boolean) { hidden = v; watchers.forEach(f => f()) }
+export const onPrivate = (f: () => void) => { watchers.add(f); return () => { watchers.delete(f) } }
+
 export function num(v: N, digits = 2, max = digits): string {
   if (v == null || v === '') return DASH
   const n = Number(v)
@@ -11,15 +19,17 @@ export function num(v: N, digits = 2, max = digits): string {
   return n < 0 && /[1-9]/.test(s) ? MINUS + s : s
 }
 const plus = (v: N, s: string) => (v != null && Number(v) > 0 && /[1-9]/.test(s) ? '+' + s : s)
-export const eur = (v: N, digits = 2) => (v == null ? DASH : num(v, digits) + '\u00a0€')
+export const eur = (v: N, digits = 2) => (v == null ? DASH : (hidden ? MASK : num(v, digits)) + '\u00a0€')
 export const eurSigned = (v: N) => plus(v, eur(v))
 export const pct = (v: N, digits = 2) => (v == null ? DASH : num(v, digits) + '\u00a0%')
 export const pctSigned = (v: N) => plus(v, pct(v))
-export const qty = (v: N) => num(v, 0, 6)
+export const qty = (v: N) => (hidden && v != null ? MASK : num(v, 0, 6))
 export const money = (v: N, currency: string) => {
   if (v == null) return DASH
   return num(v, 2, Math.abs(Number(v)) < 10 ? 4 : 2) + '\u00a0' + (currency === 'EUR' ? '€' : currency)
 }
+/** Eigener Betrag in beliebiger Währung. Börsenkurse je Stück sind öffentlich und nutzen `money`. */
+export const amount = (v: N, currency: string) => (hidden && v != null ? `${MASK}\u00a0${currency === 'EUR' ? '€' : currency}` : money(v, currency))
 export const day = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.')
 export const moment = (iso: string) => new Date(iso).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 export const todayIso = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`

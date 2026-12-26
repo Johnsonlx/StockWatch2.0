@@ -4,9 +4,13 @@ import type { Security, SecurityDraft } from '../core/types'
 import { useDepot, useSave } from '../data/hooks'
 import { Dialog, Loading, Percent, QuoteAge, Value } from '../ui/basics'
 import { SecuritySearch } from '../ui/SecuritySearch'
+import { Alerts } from './Alerts'
 import { TransactionForm } from '../ui/TransactionForm'
 
-export function Watchlist() {
+export function Watchlist({ tab = '' }: { tab?: string }) {
+  return <><nav className="subnav" aria-label="Watchlist und Alarme">{[['', 'Beobachtete Aktien'], ['alarme', 'Kursalarme']].map(([k, l]) => <a key={k} href={`#/watchlist${k && '/' + k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>{tab === 'alarme' ? <Alerts /> : <Watched />}</>
+}
+function Watched() {
   const d = useDepot(), [adding, setAdding] = useState(false), [buying, setBuying] = useState<Security | null>(null), [pending, setPending] = useState<SecurityDraft | null>(null)
   const add = useSave<SecurityDraft>((s, x) => s.addSecurity({ ...x, watched: true }), x => `${x.symbol} beobachtet`)
   const remove = useSave<{ s: Security; booked: boolean }>((st, x) => (x.booked || x.s.note || x.s.sell_target ? st.updateSecurity(x.s.id, { watched: false }) : st.deleteSecurity(x.s.id)), x => `${x.s.symbol} von der Watchlist entfernt`)

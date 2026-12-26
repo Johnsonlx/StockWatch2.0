@@ -68,7 +68,33 @@ export interface History {
   /** tatsächlich gehandelte Schlusskurse (nicht nachträglich split-bereinigt) */
   closes: Series
   splits: Series
+  /** Ausschüttung je heutiger Aktie am Ex-Tag; fehlt, solange der Kursdienst noch nicht aktualisiert ist */
+  dividends?: Series
 }
 export type FxTable = Record<string, Series>
 export interface SearchHit { symbol: string; name: string; exchange: string; type: string }
 export interface Intraday { symbol: string; currency: string; previous: number | null; points: Series; stale: boolean }
+
+export type AlertKind = 'buy' | 'sell' | 'below' | 'above'
+export interface Alert {
+  id: string
+  security_id: string
+  kind: AlertKind
+  /** eigene Grenze; bei buy/sell gilt Kauflimit bzw. Verkaufsziel der Aktie */
+  price: Num | null
+  enabled: boolean
+  waiting: boolean
+  triggered_at: string | null
+  triggered_price: Num | null
+  quote_at: string | null
+  mail_state: 'pending' | 'sent' | 'failed' | 'no_address' | null
+  mail_error: string | null
+  created_at: string
+}
+export interface TaxYear { year: number; allowance: Num; external: Num; bank_used: Num | null; note: string }
+export interface Prefs {
+  benchmark?: { symbol: string; name: string }
+  /** beim CSV-Import bestätigte Zuordnung ISIN/WKN/Name -> Börsensymbol */
+  assigned?: Record<string, SecurityDraft>
+}
+export interface Extras { prefs: Prefs; alertEmail: string | null; taxYears: TaxYear[]; alerts: Alert[]; lastRun: string | null; lastResult: string | null }

@@ -1,6 +1,7 @@
+import { isPrivate, MASK } from '../core/format'
 import type { LegacyDump } from '../core/legacy'
-import type { ImportPayload, ImportResult } from '../core/transfer'
-import type { FxTable, History, Intraday, Quote, SearchHit, Security, SecurityDraft, Transaction, TransactionDraft } from '../core/types'
+import type { ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
+import type { Alert, AlertKind, Extras, FxTable, History, Intraday, Prefs, Quote, SearchHit, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
 export interface Depot { securities: Security[]; transactions: Transaction[] }
 export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note'>>
@@ -20,6 +21,16 @@ export interface Store {
   importData(p: ImportPayload): Promise<ImportResult>
   deleteAll(): Promise<void>
   loadLegacyCloud(): Promise<LegacyDump | null>
+  /** Einstellungen, Freibeträge und Alarme; null, solange die Datenbank dafür noch nicht erweitert ist */
+  extras(): Promise<Extras | null>
+  savePrefs(patch: Prefs): Promise<void>
+  saveAlertEmail(email: string): Promise<void>
+  saveTaxYear(y: TaxYear): Promise<void>
+  addAlert(a: { security_id: string; kind: AlertKind; price: string | null }): Promise<void>
+  updateAlert(id: string, patch: Partial<Pick<Alert, 'enabled' | 'price' | 'waiting' | 'triggered_at' | 'mail_state' | 'mail_error'>> & { mail_tries?: number }): Promise<void>
+  deleteAlert(id: string): Promise<void>
+  testAlertMail(): Promise<{ ok: boolean; reason?: string }>
+  restoreExtras(x: ExtrasBackup): Promise<void>
   quotes(symbols: string[]): Promise<{ quotes: Record<string, Quote>; errors: Errors }>
   history(symbols: string[], from: string): Promise<{ history: Record<string, History>; errors: Errors }>
   fx(currencies: string[], from: string): Promise<{ rates: FxTable; errors: Errors }>
@@ -29,6 +40,7 @@ export interface Store {
 }
 
 export class AppError extends Error {}
+export const NOT_EXTENDED = 'Dafür muss die Datenbank einmal erweitert werden (Datei „erweiterungen.sql“ im SQL-Editor ausführen).'
 
 /** technische Fehler -> verständliche Meldung mit nächstem Schritt */
 export function explain(e: unknown): string {
@@ -37,7 +49,7 @@ export function explain(e: unknown): string {
   const m = x?.message ?? String(e)
   if (m.includes('OVERSOLD')) {
     const [d, want, had] = (x.details ?? '').split('|')
-    const de = (s = '') => s.replace('.', ',')
+    const de = (s = '') => (isPrivate() ? MASK : s.replace('.', ','))
     return d ? `Nicht gespeichert: Am ${d.split('-').reverse().join('.')} würden ${de(want)} Stück verkauft, vorhanden waren ${de(had)}.` : 'Nicht gespeichert: Es würden mehr Stücke verkauft als vorhanden.'
   }
   if (/fetch|network|load failed|timeout/i.test(m) || x?.name === 'FunctionsFetchError' || x?.name === 'AuthRetryableFetchError') return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
@@ -49,6 +61,7 @@ export function explain(e: unknown): string {
   if (/signups? not allowed|signup.*disabled/i.test(m)) return 'Neue Konten sind in diesem Projekt abgeschaltet.'
   if (/jwt|not authenticated/i.test(m) || x?.code === '42501') return 'Die Anmeldung ist abgelaufen. Bitte neu anmelden.'
   if (x?.code === '23514' || x?.code === '22P02') return 'Nicht gespeichert: Mindestens ein Wert ist unzulässig.'
+  if (x?.code === 'PGRST202' || (/user_settings|tax_years|alerts/.test(m) && (x?.code === '42P01' || x?.code === 'PGRST205'))) return NOT_EXTENDED
   if (x?.code === '42P01' || x?.code === 'PGRST205') return 'Die Datenbank ist noch nicht eingerichtet. Bitte die Migration ausführen (siehe docs/EINRICHTUNG.md).'
   return `Fehler: ${m}`
 }

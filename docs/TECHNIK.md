@@ -22,6 +22,10 @@ tools/          Sicherung der Altdaten
 |---|---|
 | `securities` | Aktie je Konto: Symbol, Name, Währung, Watchlist, Verkaufsziel, Kauflimit, Notiz |
 | `transactions` | Buchungsjournal: Art, Datum, Stück, Kurs, Betrag, Verhältnis, Währung, Umrechnungskurs, Gebühr, Steuer |
+| `user_settings` | Vergleichswert, gemerkte Import-Zuordnungen, E-Mail für Alarme |
+| `tax_years` | Freibetrag, weitere Erträge und Angabe der Bank je Jahr |
+| `alerts` | Kursalarme mit Auslösezeitpunkt und Versandstatus |
+| `alert_config` | geheimer Schlüssel des Zeitplans und letzter Lauf, nur für den Server |
 | `market_cache` | Zwischenspeicher des Kursdienstes, nur für den Server |
 
 | Funktion | Zweck |
@@ -34,7 +38,7 @@ tools/          Sicherung der Altdaten
 
 ## Kursdienst
 
-`POST /functions/v1/market` mit Anmeldung, Aktionen `quotes`, `history`, `fx`, `search`.
+`POST /functions/v1/market` mit Anmeldung, Aktionen `quotes`, `history`, `intraday`, `fx`, `search`, `test-alert-mail`. Mit dem Schlüssel des Zeitplans (`x-alarm-key`) zusätzlich `check-alerts`.
 
 | Anbieter | Verwendung | Zwischenspeicher | Hinweis |
 |---|---|---|---|
@@ -44,6 +48,16 @@ tools/          Sicherung der Altdaten
 | Frankfurter `v1` | EZB-Referenzkurse | 3 h | kostenlos, ohne Schlüssel, täglich |
 
 Bei Ausfall wird der letzte bekannte Kurs geliefert und in der Oberfläche als veraltet gekennzeichnet. Ein anderer Anbieter lässt sich in `providers.ts` ergänzen, die Anwendung merkt davon nichts.
+
+## Kursalarme
+
+`pg_cron` ruft den Kursdienst werktags von 6 bis 21:59 Uhr UTC alle 15 Minuten auf. Jedes Symbol wird je Lauf höchstens einmal abgefragt. Ein Alarm löst nur mit frischem Kurs in der Währung der Aktie aus. `trigger_alert` setzt den Auslösezeitpunkt in einem Schritt, deshalb kann derselbe Alarm nicht zweimal auslösen. Fehlgeschlagene E-Mails werden bis zu fünfmal wiederholt, `Idempotency-Key` verhindert dabei doppelten Versand. Nach „Erneut aktivieren“ wird der Alarm erst scharf, wenn der Kurs die Grenze wieder verlassen hat.
+
+Geheimnisse der Funktion: `RESEND_API_KEY`, optional `ALERT_FROM` (Absender mit eigener, bei Resend bestätigter Domain).
+
+## CSV-Import
+
+`src/core/csvImport.ts` liest, erkennt und prüft, `src/pages/Import.tsx` zeigt. Ein neuer Broker ist ein Eintrag in `PROFILES`. Jede Zeile erhält eine Kennung aus ihrem unveränderten Inhalt (`import_ref`), die je Konto eindeutig ist. Geschrieben wird über `import_data`, ganz oder gar nicht.
 
 ## Sicherheit
 

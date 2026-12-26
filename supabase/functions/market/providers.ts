@@ -3,7 +3,7 @@ export type Series = [string, number][]
 export interface ChartData {
   symbol: string; name: string; exchange: string; currency: string
   price: number; previousClose: number | null; asOf: string
-  closes: Series; splits: Series; source: string
+  closes: Series; splits: Series; dividends: Series; source: string
 }
 /** Kurse in Untereinheiten (Pence, Agorot, Cent) werden immer in die Hauptwährung umgerechnet. */
 const MINOR: Record<string, [string, number]> = { GBp: ['GBP', 100], GBX: ['GBP', 100], ILA: ['ILS', 100], ZAc: ['ZAR', 100] }
@@ -23,6 +23,9 @@ export function parseYahooChart(json: any, wanted: string): ChartData {
   const splits: Series = Object.values(r.events?.splits ?? {})
     .map((s: any): [string, number] => [day(s.date), s.numerator / s.denominator])
     .filter(s => Number.isFinite(s[1]) && s[1] > 0).sort((a, b) => (a[0] < b[0] ? -1 : 1))
+  // Ausschüttungen je Aktie am Ex-Tag, von Yahoo auf den heutigen Split-Stand umgerechnet
+  const dividends: Series = Object.values(r.events?.dividends ?? {})
+    .map((d: any): [string, number] => [day(d.date), round(d.amount / factor)]).filter(d => isPrice(d[1])).sort((a, b) => (a[0] < b[0] ? -1 : 1))
   const byDay = new Map<string, number>()
   const close: unknown[] = r.indicators?.quote?.[0]?.close ?? []
   ;(r.timestamp ?? []).forEach((ts: number, i: number) => { const c = close[i]; if (isPrice(c)) byDay.set(day(ts), c) })
@@ -36,7 +39,7 @@ export function parseYahooChart(json: any, wanted: string): ChartData {
     price: round(m.regularMarketPrice / factor),
     // Vortag im heutigen Split-Stand
     previousClose: before ? round(before[1] / splits.filter(s => s[0] > before[0] && s[0] <= marketDay).reduce((f, s) => f * s[1], 1)) : null,
-    asOf: new Date(m.regularMarketTime * 1000).toISOString(), closes, splits, source: 'Yahoo Finance',
+    asOf: new Date(m.regularMarketTime * 1000).toISOString(), closes, splits, dividends, source: 'Yahoo Finance',
   }
 }
 /** Kurse innerhalb eines Tages für die Zeiträume 1T und 1W. `previous` ist der Schluss vor dem ersten Punkt. */
@@ -55,7 +58,7 @@ export function parseYahooIntraday(json: any, wanted: string): Intraday {
 export function parseFinnhubQuote(json: any, symbol: string): ChartData {
   // Finnhub meldet unbekannte Symbole als c = 0 mit HTTP 200
   if (!isPrice(json?.c) || !json.t) throw new Error(`Finnhub: kein Kurs für ${symbol}`)
-  return { symbol, name: symbol, exchange: 'US', currency: 'USD', price: json.c, previousClose: isPrice(json.pc) ? json.pc : null, asOf: new Date(json.t * 1000).toISOString(), closes: [], splits: [], source: 'Finnhub' }
+  return { symbol, name: symbol, exchange: 'US', currency: 'USD', price: json.c, previousClose: isPrice(json.pc) ? json.pc : null, asOf: new Date(json.t * 1000).toISOString(), closes: [], splits: [], dividends: [], source: 'Finnhub' }
 }
 export function parseSearch(json: any): { symbol: string; name: string; exchange: string; type: string }[] {
   const kinds = new Set(['EQUITY', 'ETF', 'MUTUALFUND', 'CRYPTOCURRENCY'])
@@ -69,4 +72,22 @@ export function parseFx(json: any, currency: string): Series {
     .map(([d, r]): [string, number] => [d, r[currency]!]).filter(r => isPrice(r[1])).sort((a, b) => (a[0] < b[0] ? -1 : 1))
   if (!s.length) throw new Error(`Frankfurter: keine Kurse für ${currency}`)
   return s
+}
+
+// ---------- Kursalarme ----------
+export interface OpenAlert {
+  id: string; kind: 'buy' | 'sell' | 'below' | 'above'; waiting: boolean; triggered_at: string | null; triggered_price: number | null; quote_at: string | null
+  mail_state: string | null; symbol: string; name: string; currency: string; email: string | null; price_limit: number | null
+}
+export const reached = (kind: OpenAlert['kind'], price: number, limit: number) => (kind === 'buy' || kind === 'below' ? price <= limit : price >= limit)
+export function alertMail(a: OpenAlert, price: number, quoteAt: string): { subject: string; text: string } {
+  const de = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${a.currency === 'EUR' ? '€' : a.currency}`
+  const when = new Date(quoteAt).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' })
+  const what = { buy: 'Kauflimit erreicht', sell: 'Verkaufsziel erreicht', below: 'Kurs auf oder unter deiner Grenze', above: 'Kurs auf oder über deiner Grenze' }[a.kind]
+  return {
+    subject: `${a.symbol}: ${what}`.replace(/[\r\n]+/g, ' '),
+    text: `${a.name} (${a.symbol})\n${what}\n\nBeobachteter Kurs: ${de(price)}\nDeine Grenze: ${de(Number(a.price_limit ?? price))}\nKurs vom: ${when} Uhr (deutsche Zeit)\n\n` +
+      'Kurse können je nach Börse etwa 15 Minuten verzögert sein. Diese Nachricht meldet nur den beobachteten Kurs. Sie ist keine Garantie, dass ein Kauf oder Verkauf zu diesem Kurs ausgeführt wird, und keine Anlageempfehlung.\n\n' +
+      'Der Alarm meldet sich erst wieder, wenn du ihn in StockWatch erneut aktivierst.',
+  }
 }

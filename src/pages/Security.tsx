@@ -1,20 +1,21 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
+import { amount, day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
 import { dec, eurValue, sortTx } from '../core/ledger'
 import { unbookedSplits } from '../core/performance'
 import type { Kind, Security as Sec, Transaction } from '../core/types'
-import { useDepot, useSave, useStore } from '../data/hooks'
+import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
 import type { SecurityPatch } from '../data/store'
 import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '../ui/basics'
 import type { Mark } from '../ui/charts'
 import { PriceChart } from '../ui/PriceChart'
+import { ALERT_KINDS, AlertForm } from './Alerts'
 import { go } from '../ui/route'
 import { Field, KINDS, TransactionForm } from '../ui/TransactionForm'
 
 export function describe(t: Transaction): string {
   if (t.kind === 'split') return `1 zu ${num(t.ratio, 0, 6)}`
-  if (t.kind === 'dividend') return money(t.amount, t.currency)
+  if (t.kind === 'dividend') return amount(t.amount, t.currency)
   return `${qty(t.quantity)} × ${money(t.price, t.currency)}`
 }
 export function Security({ id }: { id: string }) {
@@ -66,6 +67,7 @@ export function Security({ id }: { id: string }) {
             <div><b>{KINDS[t.kind]}</b> <span className="quiet">{day(t.trade_date)}{t.trade_time && `, ${t.trade_time.slice(0, 5)} Uhr`}</span><p>{describe(t)}{t.currency !== 'EUR' && t.kind !== 'split' && <span className="quiet"> zu {num(t.fx_rate, 4)}</span>}</p>{t.note && <p className="hint">{t.note}</p>}</div>
             <div className="r">{t.kind !== 'split' && <b>{eur(eurValue(t))}</b>}{tr && <p><Gain v={tr.profit} p={tr.roi} /></p>}{(dec(t.fee).gt(0) || dec(t.tax).gt(0)) && <p className="hint">{[dec(t.fee).gt(0) && `Gebühr ${eur(t.fee)}`, dec(t.tax).gt(0) && `Steuer ${eur(t.tax)}`].filter(Boolean).join(', ')}</p>}</div>
             <div className="row-actions"><button className="link" onClick={() => setForm({ edit: t })}>Ändern</button><button className="link" onClick={() => setGone(t)}>Löschen</button></div></li> })}</ul>}</section>
+      <SecurityAlerts id={s.id} />
       <Notes key={s.updated_at} s={s} price={p.quote?.price ?? null} />
       <section><button className="link danger-text" onClick={() => setGone('all')}>Aktie mit allen Buchungen löschen</button></section>
       {form && <TransactionForm preset={{ ...form, security: s }} onClose={() => setForm(null)} />}
@@ -74,6 +76,13 @@ export function Security({ id }: { id: string }) {
     </>)
 }
 
+function SecurityAlerts({ id }: { id: string }) {
+  const x = useExtras(), [form, setForm] = useState(false)
+  if (!x.data) return null
+  const list = x.data.alerts.filter(a => a.security_id === id)
+  return <section aria-labelledby="alarme"><h2 id="alarme">Kursalarme</h2>{list.length > 0 && <ul>{list.map(a => <li key={a.id}>{ALERT_KINDS[a.kind]}<span className="quiet">, {!a.enabled ? 'ausgeschaltet' : a.triggered_at ? 'ausgelöst' : 'aktiv'}</span></li>)}</ul>}
+    <p className="actions"><button onClick={() => setForm(true)}>Alarm anlegen</button>{list.length > 0 && <a className="button" href="#/watchlist/alarme">Alle Alarme</a>}</p>{form && <AlertForm security={id} onClose={() => setForm(false)} />}</section>
+}
 function Notes({ s, price }: { s: Sec; price: number | null }) {
   const [sell, setSell] = useState(toInput(s.sell_target)), [buy, setBuy] = useState(toInput(s.buy_target)), [note, setNote] = useState(s.note), [watched, setWatched] = useState(s.watched)
   const save = useSave<SecurityPatch>((x, v) => x.updateSecurity(s.id, v), 'Ziele und Notiz gespeichert')

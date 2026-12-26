@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { readLegacyCloud } from '../core/legacy'
-import type { Intraday, Security, Transaction } from '../core/types'
+import type { Alert, Extras, Intraday, Prefs, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -11,6 +11,7 @@ export const client: SupabaseClient | null = configured ? createClient(URL!, KEY
 // Dezimalzahlen als Text laden, damit unterwegs keine Stelle verloren geht.
 const SEC = 'id,symbol,name,currency,exchange,watched,sell_target::text,buy_target::text,note,created_at,updated_at'
 const TX = 'id,security_id,kind,trade_date,trade_time,quantity::text,price::text,amount::text,ratio::text,currency,fx_rate::text,fee::text,tax::text,note,import_ref,created_at,updated_at'
+const ALERT = 'id,security_id,kind,price::text,enabled,waiting,triggered_at,triggered_price::text,quote_at,mail_state,mail_error,created_at'
 const PAGE = 1000
 
 export function supabaseStore(sb: SupabaseClient): Store {
@@ -63,6 +64,25 @@ export function supabaseStore(sb: SupabaseClient): Store {
       if (p.error) return null // Tabellen der Vorversion gibt es in diesem Projekt nicht
       return p.data.length || u.data ? readLegacyCloud(p.data, u.data) : null
     },
+    async extras(): Promise<Extras | null> {
+      const missing = (e: { code?: string } | null) => e?.code === '42P01' || e?.code === 'PGRST205' || e?.code === 'PGRST202'
+      const [s, y, a, r] = await Promise.all([sb.from('user_settings').select('prefs,alert_email').maybeSingle(), sb.from('tax_years').select('year,allowance::text,external::text,bank_used::text,note').order('year'), sb.from('alerts').select(ALERT).order('created_at'), sb.rpc('alert_status')])
+      for (const x of [s, y, a, r]) { if (missing(x.error)) return null; if (x.error) throw x.error }
+      const run = r.data as { last_run: string | null; last_result: string | null } | null
+      return { prefs: (s.data?.prefs ?? {}) as Prefs, alertEmail: s.data?.alert_email ?? null, taxYears: (y.data ?? []) as unknown as TaxYear[], alerts: (a.data ?? []) as unknown as Alert[], lastRun: run?.last_run ?? null, lastResult: run?.last_result ?? null }
+    },
+    async savePrefs(p) { check(await sb.rpc('save_prefs', { p_prefs: p })) },
+    async saveAlertEmail(e) { check(await sb.rpc('save_alert_email', { p_email: e })) },
+    async saveTaxYear(y) { check(await sb.from('tax_years').upsert(y, { onConflict: 'user_id,year' })) },
+    async addAlert(a) {
+      const { error } = await sb.from('alerts').insert(a)
+      if (error?.code === '23505') throw new AppError('Für dieses Ziel gibt es schon einen Alarm.')
+      if (error) throw error
+    },
+    async updateAlert(id, p) { check(await sb.from('alerts').update(p).eq('id', id)) },
+    async deleteAlert(id) { check(await sb.from('alerts').delete().eq('id', id)) },
+    testAlertMail: () => market({ action: 'test-alert-mail' }),
+    async restoreExtras(x) { check(await sb.rpc('restore_extras', { p_extras: x })) },
     quotes: symbols => market({ action: 'quotes', symbols }),
     history: (symbols, from) => market({ action: 'history', symbols, from }),
     fx: (currencies, from) => market({ action: 'fx', currencies, from }),

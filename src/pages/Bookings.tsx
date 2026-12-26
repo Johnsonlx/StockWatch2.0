@@ -8,8 +8,8 @@ import { Confirm, download, Loading } from '../ui/basics'
 import { KINDS, TransactionForm } from '../ui/TransactionForm'
 import { describe } from './Security'
 
-export function Bookings() {
-  const d = useDepot(), [kind, setKind] = useState('all'), [q, setQ] = useState(''), [shown, setShown] = useState(100), [edit, setEdit] = useState<Transaction | null>(null), [gone, setGone] = useState<Transaction | null>(null)
+export function Bookings({ find = '' }: { find?: string }) {
+  const d = useDepot(), [kind, setKind] = useState('all'), [q, setQ] = useState(find), [shown, setShown] = useState(100), [edit, setEdit] = useState<Transaction | null>(null), [gone, setGone] = useState<Transaction | null>(null)
   const del = useSave<string>((s, x) => s.deleteTransaction(x), 'Buchung gelöscht')
   const sec = useMemo(() => new Map(d.securities.map(s => [s.id, s])), [d.securities])
   const rows = useMemo(() => { const x = q.trim().toLowerCase(); return sortTx(d.transactions).reverse().filter(t => (kind === 'all' || t.kind === kind) && (!x || `${sec.get(t.security_id)?.name} ${sec.get(t.security_id)?.symbol} ${t.note}`.toLowerCase().includes(x))) }, [d.transactions, kind, q, sec])
@@ -19,7 +19,7 @@ export function Bookings() {
   return (
     <>
       <div className="bar-head"><h1>Buchungen</h1><div className="filters"><input type="search" aria-label="Buchungen durchsuchen" placeholder="Aktie oder Notiz" value={q} onChange={e => setQ(e.target.value)} />
-        <select aria-label="Art" value={kind} onChange={e => setKind(e.target.value)}><option value="all">Alle Arten</option>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><button onClick={csv} disabled={!rows.length}>CSV herunterladen</button></div></div>
+        <select aria-label="Art" value={kind} onChange={e => setKind(e.target.value)}><option value="all">Alle Arten</option>{Object.entries(KINDS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select><a className="button" href="#/import">CSV importieren</a><button onClick={csv} disabled={!rows.length}>CSV herunterladen</button></div></div>
       {rows.length === 0 ? <p className="placeholder">{d.transactions.length ? 'Keine Buchung passt zu dieser Auswahl.' : 'Noch keine Buchungen.'}</p> :
         <ul className="entries">{rows.slice(0, shown).map(t => <li key={t.id}><div><a href={`#/aktie/${t.security_id}`}><b>{sec.get(t.security_id)?.name}</b></a> <span className="quiet">{day(t.trade_date)}</span><p>{KINDS[t.kind]}: {describe(t)}</p>{t.note && <p className="hint">{t.note}</p>}</div>
           <div className="r">{t.kind !== 'split' && <b>{eur(t.kind === 'buy' ? eurValue(t).neg() : eurValue(t))}</b>}</div>

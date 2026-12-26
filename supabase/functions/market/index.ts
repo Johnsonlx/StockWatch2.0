@@ -3,7 +3,7 @@
  * Hält Anbieterschlüssel vom Browser fern, umgeht fremde CORS-Proxys, speichert zwischen und
  * liefert bei Ausfällen den letzten bekannten Kurs - ausdrücklich als veraltet gekennzeichnet.
  */
-import { type ChartData, parseFinnhubQuote, parseFx, parseSearch, parseYahooChart, parseYahooIntraday, type Series, SYMBOL } from './providers.ts'
+import { alertMail, type ChartData, type OpenAlert, parseFinnhubQuote, parseFx, parseSearch, parseYahooChart, parseYahooIntraday, reached, type Series, SYMBOL } from './providers.ts'
 
 const env = (k: string, d = '') => Deno.env.get(k) || d
 const BASE = env('SUPABASE_URL')
@@ -76,15 +76,15 @@ async function pool<T>(items: T[], size: number, run: (x: T) => Promise<void>) {
 
 const yahooRaw = (symbol: string, query: string) =>
   getJson(`${YAHOO}/v8/finance/chart/${encodeURIComponent(symbol)}?${query}`, { 'User-Agent': 'Mozilla/5.0' })
-const yahoo = (symbol: string, query: string) => yahooRaw(symbol, `interval=1d&events=split&${query}`).then(j => parseYahooChart(j, symbol))
+const yahoo = (symbol: string, query: string) => yahooRaw(symbol, `interval=1d&events=div%2Csplit&${query}`).then(j => parseYahooChart(j, symbol))
 
-async function loadQuote(symbol: string): Promise<Omit<ChartData, 'closes' | 'splits'>> {
+async function loadQuote(symbol: string): Promise<Omit<ChartData, 'closes' | 'splits' | 'dividends'>> {
   let d: ChartData
   try { d = await yahoo(symbol, 'range=10d') } catch (e) {
     if (!FINNHUB_KEY || /[.^=-]/.test(symbol)) throw e
     d = parseFinnhubQuote(await getJson(`${FINNHUB}/api/v1/quote?symbol=${symbol}`, { 'X-Finnhub-Token': FINNHUB_KEY }), symbol)
   }
-  const { closes: _c, splits: _s, ...quote } = d
+  const { closes: _c, splits: _s, dividends: _d, ...quote } = d
   return quote
 }
 
@@ -120,8 +120,8 @@ async function handle(b: any) {
           // 14 Tage Vorlauf, damit auch am ersten Tag (Wochenende, Feiertag) ein Kurs vorliegt
           const start = Math.floor(Date.parse(from) / 1000) - 14 * 86400
           const d = await yahoo(s, `period1=${start}&period2=${Math.floor(Date.now() / 1000) + 86400}`)
-          return { symbol: s, currency: d.currency, closes: d.closes, splits: d.splits, from }
-        }, hits.get(`history:${s}`), p => p.from <= from)
+          return { symbol: s, currency: d.currency, closes: d.closes, splits: d.splits, dividends: d.dividends, from }
+        }, hits.get(`history:${s}`), p => p.from <= from && Array.isArray(p.dividends))
         const first = new Date(Date.parse(from) - 14 * 86_400_000).toISOString().slice(0, 10)
         history[s] = { ...data, closes: data.closes.filter(c => c[0] >= first) }
       } catch { errors[s] = 'Keine Kurshistorie verfügbar' }
@@ -163,15 +163,85 @@ async function handle(b: any) {
   throw new RangeError('Unbekannte Aktion')
 }
 
+// ---------- Kursalarme ----------
+const RESEND = env('RESEND_BASE', 'https://api.resend.com')
+const RESEND_KEY = env('RESEND_API_KEY')
+const MAIL_FROM = env('ALERT_FROM', 'StockWatch <onboarding@resend.dev>')
+
+async function rpc(name: string, args: object = {}): Promise<any> {
+  const r = await fetch(`${BASE}/rest/v1/rpc/${name}`, { method: 'POST', headers: { ...admin(), 'Content-Type': 'application/json' }, body: JSON.stringify(args) })
+  if (!r.ok) throw new Error(`${name}: HTTP ${r.status} ${await r.text()}`)
+  const t = await r.text()
+  return t ? JSON.parse(t) : null
+}
+async function adminRows(query: string): Promise<any[]> {
+  const r = await fetch(`${BASE}/rest/v1/${query}`, { headers: admin() })
+  if (!r.ok) throw new Error(`HTTP ${r.status} ${await r.text()}`)
+  return await r.json()
+}
+/** null = angenommen, sonst Fehlertext. `once` verhindert beim Anbieter doppelten Versand nach einem Abbruch. */
+async function sendMail(to: string, mail: { subject: string; text: string }, once: string): Promise<string | null> {
+  if (!RESEND_KEY) return 'Im Kursdienst fehlt der Schlüssel RESEND_API_KEY.'
+  try {
+    const r = await fetch(`${RESEND}/emails`, { method: 'POST', headers: { Authorization: `Bearer ${RESEND_KEY}`, 'Content-Type': 'application/json', 'Idempotency-Key': once }, body: JSON.stringify({ from: MAIL_FROM, to: [to], ...mail }), signal: AbortSignal.timeout(10_000) })
+    if (r.ok) { await r.body?.cancel(); return null }
+    const why = await r.json().then(j => String(j?.message ?? ''), () => '')
+    if (/own email address/i.test(why)) return 'Resend sendet ohne eigene Domain nur an die Adresse deines Resend-Kontos. Bitte genau diese Adresse eintragen.'
+    return `Der E-Mail-Dienst hat abgelehnt (${r.status}). ${why}`.trim()
+  } catch { return 'Der E-Mail-Dienst ist nicht erreichbar.' }
+}
+async function checkAlerts() {
+  const list: OpenAlert[] = await rpc('open_alerts')
+  const symbols = [...new Set(list.filter(a => !a.triggered_at).map(a => a.symbol))]
+  const { quotes, errors } = symbols.length ? await handle({ action: 'quotes', symbols }) as { quotes: Record<string, { price: number; currency: string; asOf: string; stale: boolean }>; errors: Record<string, string> } : { quotes: {}, errors: {} }
+  let fired = 0, sent = 0, failed = 0
+  await pool(list, 4, async a => {
+    try {
+      let price = Number(a.triggered_price), at = a.quote_at ?? ''
+      if (!a.triggered_at) {
+        const q = quotes[a.symbol]
+        // Veraltete Kurse und fremde Währungen lösen nie aus.
+        if (!q || q.stale || q.currency !== a.currency) return
+        const hit = reached(a.kind, q.price, Number(a.price_limit))
+        if (a.waiting) { if (!hit) await rpc('arm_alert', { p_id: a.id }); return }
+        if (!hit || !(await rpc('trigger_alert', { p_id: a.id, p_price: q.price, p_quote_at: q.asOf }))) return
+        fired++; price = q.price; at = q.asOf
+      }
+      if (!a.email) return void await rpc('alert_mail_result', { p_id: a.id, p_state: 'no_address', p_error: '' })
+      const problem = await sendMail(a.email, alertMail(a, price, at), `alarm-${a.id}-${at}`)
+      if (problem) failed++; else sent++
+      await rpc('alert_mail_result', { p_id: a.id, p_state: problem ? 'failed' : 'sent', p_error: problem ?? '' })
+    } catch (e) { failed++; console.error(`Alarm ${a.id}:`, (e as Error).message) }
+  })
+  const missing = Object.keys(errors).length
+  await rpc('alert_run_done', { p_result: `${list.length} geprüft, ${fired} ausgelöst, ${sent} E-Mails gesendet${failed ? `, ${failed} fehlgeschlagen` : ''}${missing ? `, ${missing} ohne Kurs` : ''}` })
+  return { checked: list.length, fired, sent, failed }
+}
+async function testMail(uid: string) {
+  const key = `mailtest:${uid}`, last = (await readCache([key])).get(key)
+  if (last && Date.now() - last.at < 60_000) return { ok: false, reason: 'Bitte eine Minute warten, bevor du noch eine Testmail sendest.' }
+  const to = (await adminRows(`user_settings?select=alert_email&user_id=eq.${uid}`))[0]?.alert_email
+  if (!to) return { ok: false, reason: 'Es ist noch keine E-Mail-Adresse gespeichert.' }
+  const now = new Date().toISOString()
+  const problem = await sendMail(to, { subject: 'StockWatch: Testnachricht', text: 'Der E-Mail-Versand für deine Kursalarme funktioniert.' }, `test-${uid}-${now}`)
+  if (!problem) await writeCache(key, {})
+  return problem ? { ok: false, reason: problem } : { ok: true }
+}
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return reply({ error: 'Nur POST' }, 405)
   const auth = req.headers.get('Authorization') ?? ''
   try {
+    const key = req.headers.get('x-alarm-key')
+    if (key) {
+      if ((await adminRows('alert_config?select=key'))[0]?.key !== key) return reply({ error: 'Falscher Schlüssel' }, 401)
+      return reply(await checkAlerts())
+    }
     const user = await fetch(`${BASE}/auth/v1/user`, { headers: { apikey: SECRET, Authorization: auth } })
-    await user.body?.cancel()
-    if (!user.ok) return reply({ error: 'Nicht angemeldet' }, 401)
-    return reply(await handle(await req.json()))
+    if (!user.ok) { await user.body?.cancel(); return reply({ error: 'Nicht angemeldet' }, 401) }
+    const uid = (await user.json()).id, body = await req.json()
+    return reply(body?.action === 'test-alert-mail' ? await testMail(uid) : await handle(body))
   } catch (e) {
     if (e instanceof RangeError || e instanceof SyntaxError) return reply({ error: e.message }, 400)
     console.error(e)

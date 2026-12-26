@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
-import { day, num } from '../core/format'
+import { day, isPrivate, num } from '../core/format'
 
 function useWidth() {
   const ref = useRef<HTMLDivElement>(null), [w, setW] = useState(0)
@@ -30,7 +30,7 @@ const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 
 export interface LinePoint { date: string; value: number; base?: number }
 export interface Mark { date: string; kind: 'buy' | 'sell'; text: string }
 /** Verlaufslinie; mit `base` wird die Fläche zwischen Wert und eingesetztem Kapital als Gewinn/Verlust getönt. */
-export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean }) {
+export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday, sensitive, second, formatDiff = format }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean; /** Achse zeigt eigene Beträge und wird im Privatmodus leer */ sensitive?: boolean; /** `base` ist eine zweite Kurve statt des Einstands */ second?: boolean; formatDiff?: (v: number) => string }) {
   const [ref, w] = useWidth(), uid = useId().replace(/[^a-z0-9]/gi, ''), [hover, setHover] = useState<number | null>(null)
   const g = useMemo(() => {
     if (!w || points.length < 2) return null
@@ -59,8 +59,8 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
       const d = new Date(t0)
       for (let yy = d.getUTCFullYear(), mm = d.getUTCMonth() + 1; ; mm++) { if (mm > 11) { mm = 0; yy++ } const at = Date.UTC(yy, mm, 1); if (at > t1) break; if ((yy * 12 + mm) % every === 0) xt.push({ x: x(new Date(at).toISOString().slice(0, 10)), text: mm === 0 || every >= 12 ? String(yy) : MONTHS[mm]! }) }
     }
-    return { box, ys, x, y, xt, line: path(p => p.value), steps }
-  }, [w, points, height, level, zero, intraday])
+    return { box, ys, x, y, xt, line: path(p => p.value), steps, other: second ? path(p => p.base ?? 0) : '' }
+  }, [w, points, height, level, zero, intraday, second])
   const at = hover == null ? null : points[Math.min(hover, points.length - 1)]
   const move = (clientX: number) => {
     if (!g || !ref.current) return
@@ -69,20 +69,21 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
     points.forEach((p, i) => { if (Math.abs(g.x(p.date) - px) < Math.abs(g.x(points[best]!.date) - px)) best = i })
     setHover(best)
   }
-  const hasBase = points.some(p => p.base != null)
+  const hasBase = points.some(p => p.base != null), area = hasBase && !second
   return (
     <figure className="chart">
-      <div className="legend" aria-hidden="true"><span><i className="k-line" />{valueName}</span>{hasBase && <span><i className="k-base" />{baseName}</span>}{level && <span><i className="k-base" />{level.name}</span>}{marks.some(m => m.kind === 'buy') && <span><i className="k-buy" />Kauf</span>}{marks.some(m => m.kind === 'sell') && <span><i className="k-sell" />Verkauf</span>}</div>
+      <div className="legend" aria-hidden="true"><span><i className="k-line" />{valueName}</span>{hasBase && <span><i className={second ? 'k-second' : 'k-base'} />{baseName}</span>}{level && <span><i className="k-base" />{level.name}</span>}{marks.some(m => m.kind === 'buy') && <span><i className="k-buy" />Kauf</span>}{marks.some(m => m.kind === 'sell') && <span><i className="k-sell" />Verkauf</span>}</div>
       <div ref={ref} className="plot" style={{ height }} role="img" aria-label={label} tabIndex={0}
         onPointerMove={e => move(e.clientX)} onPointerDown={e => move(e.clientX)} onPointerLeave={() => setHover(null)} onBlur={() => setHover(null)}
         onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setHover(h => Math.max(0, Math.min(points.length - 1, (h ?? points.length - 1) + (e.key === 'ArrowLeft' ? -1 : 1)))) } }}>
         {g && <svg width={w} height={height} aria-hidden="true">
-          {hasBase && <defs>
+          {area && <defs>
             <clipPath id={uid + 'u'}><path d={`${g.steps}L${g.box.r} 0L${g.box.l} 0Z`} /></clipPath>
             <clipPath id={uid + 'd'}><path d={`${g.steps}L${g.box.r} ${height}L${g.box.l} ${height}Z`} /></clipPath></defs>}
-          {g.ys.map(v => <g key={v}><line className="grid" x1={g.box.l} x2={g.box.r} y1={g.y(v)} y2={g.y(v)} /><text className="tick" x={w - 2} y={g.y(v) + 4} textAnchor="end">{axis(v, g.ys)}</text></g>)}
+          {g.ys.map(v => <g key={v}><line className="grid" x1={g.box.l} x2={g.box.r} y1={g.y(v)} y2={g.y(v)} /><text className="tick" x={w - 2} y={g.y(v) + 4} textAnchor="end">{sensitive && isPrivate() ? '•••' : axis(v, g.ys)}</text></g>)}
           {g.xt.filter(t => t.x < g.box.r - 16).map(t => <text key={t.x} className="tick" x={t.x} y={height - 5}>{t.text}</text>)}
-          {hasBase && <><path className="gain-area" clipPath={`url(#${uid}u)`} d={`${g.line}L${g.box.r} ${g.box.b}L${g.box.l} ${g.box.b}Z`} />
+          {second && <path className="second-line" d={g.other} />}
+          {area && <><path className="gain-area" clipPath={`url(#${uid}u)`} d={`${g.line}L${g.box.r} ${g.box.b}L${g.box.l} ${g.box.b}Z`} />
             <path className="loss-area" clipPath={`url(#${uid}d)`} d={`${g.line}L${g.box.r} 0L${g.box.l} 0Z`} /><path className="base-line" d={g.steps} /></>}
           {level && <line className="base-line" x1={g.box.l} x2={g.box.r} y1={g.y(level.value)} y2={g.y(level.value)} />}
           <path className="value-line" d={g.line} />
@@ -90,7 +91,7 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
           {at && <><line className="cross" x1={g.x(at.date)} x2={g.x(at.date)} y1={g.box.t} y2={g.box.b} /><circle className="dot" cx={g.x(at.date)} cy={g.y(at.value)} r={4.5} /></>}
         </svg>}
         {g && at && <div className="tip" style={g.x(at.date) > w / 2 ? { right: w - g.x(at.date) + 12 } : { left: g.x(at.date) + 12 }}>
-          <b>{intraday ? `${shortDay(at.date)} ${clock(at.date)} Uhr` : day(at.date)}</b><span>{valueName}: {format(at.value)}</span>{at.base != null && <><span>{baseName}: {format(at.base)}</span><span>Unterschied: {at.value > at.base ? '+' : ''}{format(at.value - at.base)}</span></>}
+          <b>{intraday ? `${shortDay(at.date)} ${clock(at.date)} Uhr` : day(at.date)}</b><span>{valueName}: {format(at.value)}</span>{at.base != null && <><span>{baseName}: {format(at.base)}</span><span>Unterschied: {at.value > at.base ? '+' : ''}{formatDiff(at.value - at.base)}</span></>}
           {marks.filter(m => m.date === at.date).map((m, i) => <span key={i}>{m.text}</span>)}</div>}
       </div>
       {!intraday && <AsTable head={['Datum', valueName, ...(hasBase ? [baseName!] : [])]} rows={() => monthEnds(points).map(p => [day(p.date), format(p.value), ...(hasBase ? [format(p.base ?? 0)] : [])])} note="Werte je Monatsende" />}
@@ -104,7 +105,7 @@ function AsTable({ head, rows, note }: { head: string[]; rows: () => string[][];
 }
 
 export interface Bar { key: string; label: string; value: number; detail: ReactNode; row: string[] }
-export function BarChart({ bars, label, head, height = 220 }: { bars: Bar[]; label: string; head: string[]; height?: number }) {
+export function BarChart({ bars, label, head, height = 220, sensitive }: { bars: Bar[]; label: string; head: string[]; height?: number; sensitive?: boolean }) {
   const [ref, w] = useWidth(), [hover, setHover] = useState<number | null>(null)
   const ys = ticks(Math.min(0, ...bars.map(b => b.value)), Math.max(0, ...bars.map(b => b.value)), 4)
   const r = w - Math.max(...ys.map(v => axis(v, ys).length)) * 7.2 - 10, b = height - 24
@@ -116,7 +117,7 @@ export function BarChart({ bars, label, head, height = 220 }: { bars: Bar[]; lab
         onPointerMove={e => setHover(Math.max(0, Math.min(bars.length - 1, Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left) / slot))))}
         onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setHover(h => Math.max(0, Math.min(bars.length - 1, (h ?? bars.length) + (e.key === 'ArrowLeft' ? -1 : 1)))) } }}>
         {w > 0 && <svg width={w} height={height} aria-hidden="true">
-          {ys.map(v => <g key={v}><line className={v === 0 ? 'zero' : 'grid'} x1={0} x2={r} y1={y(v)} y2={y(v)} /><text className="tick" x={w - 2} y={y(v) + 4} textAnchor="end">{axis(v, ys)}</text></g>)}
+          {ys.map(v => <g key={v}><line className={v === 0 ? 'zero' : 'grid'} x1={0} x2={r} y1={y(v)} y2={y(v)} /><text className="tick" x={w - 2} y={y(v) + 4} textAnchor="end">{sensitive && isPrivate() ? '•••' : axis(v, ys)}</text></g>)}
           {bars.map((d, i) => {
             const x = i * slot + (slot - bw) / 2, h = Math.abs(y(d.value) - y(0)), k = Math.min(4, h, bw / 2), up = d.value >= 0
             return <g key={d.key}>{h > 0 && <path className={`bar ${up ? 'pos' : 'neg'}${hover === i ? ' on' : ''}`} d={up ? `M${x} ${y(0)}v${-h + k}q0 ${-k} ${k} ${-k}h${bw - 2 * k}q${k} 0 ${k} ${k}v${h - k}z` : `M${x} ${y(0)}v${h - k}q0 ${k} ${k} ${k}h${bw - 2 * k}q${k} 0 ${k} ${-k}v${-h + k}z`} />}

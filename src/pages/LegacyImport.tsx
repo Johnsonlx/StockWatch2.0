@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { num, qty, todayIso } from '../core/format'
+import { amount, qty, todayIso } from '../core/format'
 import { analyseLegacy, checkLegacy, finishLegacy, readLegacy, type LegacyChoice, type LegacyDump } from '../core/legacy'
 import type { ImportPayload } from '../core/transfer'
 import { useSave, useStore } from '../data/hooks'
@@ -51,7 +51,7 @@ function Review({ dump, onClose }: { dump: LegacyDump; onClose: () => void }) {
         {ch.currency !== 'EUR' && s.raw.length > 0 && !s.symbol.includes('.') && <p className="hint">Die alte Version hat hier immer USD angenommen. Hast du über einen deutschen Broker in Euro gekauft, trage EUR ein.</p>}
         {c.error && <p className="hint error">Nicht übernehmbar: {c.error}</p>}
         {!c.error && !c.quantityMatches && <p className="hint error">Die alte Anzeige nannte {qty(s.oldQuantity)} Stück.</p>}
-        {!c.error && !c.realizedMatches && <p className="hint">Realisiert nach FIFO {num(c.realized)} statt bisher {num(s.oldRealized)} {s.minor ? 'Pence' : s.currency}.</p>}
+        {!c.error && !c.realizedMatches && <p className="hint">Realisiert nach FIFO {amount(c.realized, s.currency)} statt bisher {amount(s.oldRealized, s.minor ? 'Pence' : s.currency)}.</p>}
         {s.problems.map(x => <p key={x} className="hint error">{x}</p>)}</li> })}</ul></div>
       <footer className="dialog-foot"><button onClick={onClose}>Abbrechen</button><button className="primary" disabled={!ready || working} onClick={run}>{working ? 'Wird übernommen …' : `${chosen.length} ${chosen.length === 1 ? 'Aktie' : 'Aktien'} übernehmen`}</button></footer></Dialog>)
 }

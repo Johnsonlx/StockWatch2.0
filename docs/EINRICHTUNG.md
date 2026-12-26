@@ -19,6 +19,8 @@ npx supabase db push
 
 Ohne Kommandozeile: Inhalt von `supabase/migrations/20261226120000_stockwatch.sql` im SQL-Editor ausführen. Die alten Tabellen `sw_portfolio` und `sw_userdata` bleiben unberührt.
 
+Danach ebenso `supabase/migrations/20261226200000_erweiterungen.sql` ausführen. Sie legt nur neue Tabellen an und darf mehrfach laufen.
+
 ## 3. Kursdienst bereitstellen
 
 ```bash
@@ -70,3 +72,10 @@ Der Import lässt sich gefahrlos wiederholen, bekannte Buchungen werden überspr
 | „Der Kursdienst ist noch nicht eingerichtet“ | Schritt 3 fehlt |
 | „Die Kursquelle ist gerade nicht erreichbar“ | Protokoll der Funktion `market` im Dashboard ansehen |
 | Keine Verbindung, obwohl Internet da ist | Projekt im Dashboard pausiert, oder `ALLOWED_ORIGIN` passt nicht |
+
+## 8. Kursalarme per E-Mail (freiwillig)
+
+1. Bei resend.com ein Konto anlegen und einen API-Schlüssel erzeugen. Ohne eigene Domain sendet Resend nur an die Adresse dieses Kontos.
+2. In Supabase unter Edge Functions, Secrets den Schlüssel als `RESEND_API_KEY` speichern.
+3. In `supabase/alarme-einschalten.sql` die Projektkennung eintragen und die Datei im SQL-Editor ausführen.
+4. In StockWatch unter Watchlist, Kursalarme die Adresse speichern und eine Testmail senden.

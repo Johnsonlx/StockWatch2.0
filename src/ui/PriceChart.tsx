@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { day, money, pctSigned } from '../core/format'
-import { change, RANGES, windowOf, type Range, type Window } from '../core/ranges'
-import type { History, Intraday, Quote, Series } from '../core/types'
+import { adjusted, change, RANGES, windowOf, type Range, type Window } from '../core/ranges'
+import type { History, Intraday, Quote } from '../core/types'
 import { useStore } from '../data/hooks'
 import { LineChart, Spark, type Mark } from './charts'
 
@@ -17,17 +17,7 @@ export function PriceChart({ symbol, name, today, quote, marks, cost }: Props) {
   const d5 = useQuery({ queryKey: ['intraday', symbol, '5d'], queryFn: () => store.intraday(symbol, '5d'), staleTime: 300_000, retry: false })
   const hist: History | undefined = h.data?.history[symbol]
 
-  // Alles auf den heutigen Split-Stand umrechnen, sonst springt die Linie am Split-Tag.
-  const closes = useMemo<Series>(() => {
-    const out: Series = (hist?.closes ?? []).map(([date, v]) => [date, v / hist!.splits.filter(s => s[0] > date).reduce((f, s) => f * s[1], 1)])
-    // aktuellen Kurs anhängen, damit die Prozentzahl bis jetzt reicht
-    const now = quote?.asOf.slice(0, 10)
-    if (quote && now && out.length && quote.currency === hist!.currency) {
-      if (out.at(-1)![0] < now) out.push([now, quote.price])
-      else if (out.at(-1)![0] === now) out[out.length - 1] = [now, quote.price]
-    }
-    return out
-  }, [hist, quote])
+  const closes = useMemo(() => adjusted(hist, quote), [hist, quote])
 
   const windows = useMemo(() => {
     const intra = (x: Intraday | null | undefined): Window | null => (x && x.points.length > 1 ? { points: x.points, base: x.previous ?? x.points[0]![1] } : null)

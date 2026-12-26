@@ -6,6 +6,7 @@ import { StoreContext } from './data/hooks'
 import { client, supabaseStore } from './data/supabase'
 import { Analysis } from './pages/Analysis'
 import { Auth, NewPassword, Setup } from './pages/Auth'
+import { Import } from './pages/Import'
 import { Bookings } from './pages/Bookings'
 import { Overview } from './pages/Overview'
 import { Security } from './pages/Security'
@@ -13,6 +14,7 @@ import { Settings } from './pages/Settings'
 import { Watchlist } from './pages/Watchlist'
 import { Shell } from './ui/Shell'
 import { Toasts } from './ui/basics'
+import { usePrivate } from './ui/privacy'
 import { useRoute } from './ui/route'
 
 const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: true } } })
@@ -47,9 +49,10 @@ export function App() {
 
 function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => void }) {
   const [page = '', id] = useRoute()
+  usePrivate() // zeichnet beim Umschalten alles neu, ohne Eingaben zu verlieren
   return (
     <Shell page={page} leaveDemo={leaveDemo}>
-      {page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis /> : page === 'watchlist' ? <Watchlist /> :
-        page === 'buchungen' ? <Bookings /> : page === 'einstellungen' ? <Settings email={email} /> : <Overview />}
+      {page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'import' ? <Import /> :
+        page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'einstellungen' ? <Settings email={email} /> : <Overview />}
     </Shell>)
 }

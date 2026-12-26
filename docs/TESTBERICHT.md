@@ -6,12 +6,12 @@ Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chro
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 78 | 0 |
-| Datenbank auf echtem PostgreSQL | 24 | 0 |
-| Browser (Chromium) | 27 | 0 |
-| **Summe** | **129** | **0** |
+| Rechenkern, Import, Anbieterformate | 116 | 0 |
+| Datenbank auf echtem PostgreSQL | 31 | 0 |
+| Browser (Chromium) | 36 | 0 |
+| **Summe** | **183** | **0** |
 
-Der Browserlauf umfasst 22 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 31 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -69,3 +69,13 @@ Nach jeder Korrektur liefen die betroffenen Tests erneut, am Ende alle.
 ## Nachtrag: Zeiträume im Kursverlauf
 
 Geprüft mit erfundenen Kursen: alle acht Zeiträume, Prozentrechnung, Darstellung auf schmalem Bildschirm, auch mit der Einfügedatei `market-einfuegen.ts`. **Nicht geprüft:** die Tageskurse (1T, 1W) und die lange Historie der echten Kursquelle.
+
+## Nachtrag: Erweiterungen 4.1
+
+Geprüft: Aufteilung, Tagesbewegungen, Marktvergleich, Dividenden, Freibetrag, CSV-Import, Alarmlauf mit nachgebildetem Mailanbieter, Privatmodus in allen Ansichten, Betrieb ohne erweiterte Datenbank, Darstellung ab 320 px. Das Antwortformat von Yahoo Finance (Kurse, Dividenden, Tageskurse, ISIN-Suche) und der EZB-Quelle wurde am 26. Dezember 2026 von Hand im Browser angesehen und stimmt mit dem erwarteten überein.
+
+**Nicht geprüft:**
+
+- echter E-Mail-Versand über Resend und der Zeitplan in Supabase (`pg_cron`, `pg_net`)
+- Exportdateien echter Broker. Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen.
+- Safari und Firefox

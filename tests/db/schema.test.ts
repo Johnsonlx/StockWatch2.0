@@ -127,3 +127,57 @@ describe('Import', () => {
     expect(Date.now() - start).toBeLessThan(20_000)
   })
 })
+
+describe('Erweiterungen 4.1', () => {
+  beforeEach(async () => { await db.pool.query('truncate public.alerts') })
+  const add = async (uid: string, o: object = {}) => { const sid = await record(uid, {}); return as(uid, async c => (await c.query('insert into public.alerts (security_id, kind, price) values ($1, $2, $3) returning id', [sid, (o as { kind?: string }).kind ?? 'below', (o as { price?: number | null }).price === undefined ? 100 : (o as { price: number | null }).price])).rows[0].id as string) }
+  const srv = (q: string, p: unknown[] = []) => asRole(db.pool, 'service_role', null, async c => (await c.query(q, p)).rows)
+  const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
+  it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
+    const id = await add(a), { readFileSync } = await import('node:fs')
+    await db.pool.query(readFileSync('supabase/migrations/20261226200000_erweiterungen.sql', 'utf8'))
+    expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
+  })
+  it('fremde Alarme, Einstellungen und Freibeträge sind unsichtbar; Serverfunktionen gesperrt', async () => {
+    const id = await add(a)
+    await as(a, c => c.query(`select public.save_prefs('{"x":1}')`)); await as(a, c => c.query('insert into public.tax_years (year) values (2026)'))
+    for (const t of ['alerts', 'user_settings', 'tax_years']) expect((await as(b, c => c.query(`select * from public.${t}`))).rowCount, t).toBe(0)
+    expect((await as(b, c => c.query('delete from public.alerts'))).rowCount).toBe(0)
+    for (const q of ['select public.open_alerts()', `select public.trigger_alert('${id}', 1, now())`, 'select * from public.alert_config', `select public.alert_run_done('x')`]) await expect(as(a, c => c.query(q)), q).rejects.toThrow('permission denied')
+    await expect(asRole(db.pool, 'anon', null, c => c.query('select public.alert_status()'))).rejects.toThrow('permission denied')
+    expect(Object.keys((await as(a, c => c.query('select public.alert_status() r'))).rows[0].r).sort()).toEqual(['last_result', 'last_run'])
+  })
+  it('löst genau einmal aus und wird nach dem Aktivieren erst nach Verlassen der Grenze scharf', async () => {
+    const id = await add(a), fire = async () => (await srv('select public.trigger_alert($1, 99, now()) r', [id]))[0].r
+    expect(await Promise.all([fire(), fire(), fire()])).toEqual(expect.arrayContaining([true, false, false]))
+    await srv(`select public.alert_mail_result($1, 'sent', '')`, [id]); expect(await open()).toEqual([])
+    await as(a, c => c.query('update public.alerts set triggered_at = null, waiting = true, mail_state = null, mail_tries = 0'))
+    expect(await fire()).toBe(false); await srv('select public.arm_alert($1)', [id]); expect(await fire()).toBe(true)
+  })
+  it('fehlgeschlagene Mail wird höchstens fünfmal versucht', async () => {
+    const id = await add(a); await srv('select public.trigger_alert($1, 99, now())', [id])
+    for (let i = 0; i < 5; i++) { expect(await open()).toHaveLength(1); await srv(`select public.alert_mail_result($1, 'failed', 'x')`, [id]) }
+    expect(await open()).toEqual([])
+  })
+  it('Alarm für das Kauflimit folgt der Aktie und ist nach Änderung wieder scharf', async () => {
+    const id = await add(a, { kind: 'buy', price: null }); expect(await open()).toEqual([])
+    await as(a, c => c.query('update public.securities set buy_target = 90')); expect((await open())[0]!.price_limit).toBe(90)
+    await srv('select public.trigger_alert($1, 89, now())', [id]); await srv(`select public.alert_mail_result($1, 'sent', '')`, [id]); expect(await open()).toEqual([])
+    await as(a, c => c.query('update public.securities set buy_target = 80')); expect((await open())[0]!.price_limit).toBe(80)
+    await expect(add(a, { kind: 'buy', price: null })).rejects.toThrow('alerts_one_per_target')
+  })
+  it('Einstellungen zweier Geräte ergänzen sich; ungültige Adresse abgelehnt', async () => {
+    await as(a, c => c.query(`select public.save_prefs('{"benchmark":1}')`)); await as(a, c => c.query(`select public.save_prefs('{"assigned":2}')`))
+    expect((await as(a, c => c.query('select prefs from public.user_settings'))).rows[0].prefs).toEqual({ benchmark: 1, assigned: 2 })
+    await expect(as(a, c => c.query(`select public.save_alert_email('a@b.de, c@d.de')`))).rejects.toThrow()
+  })
+  it('Wiederherstellung ergänzt, überschreibt nichts und verdoppelt nichts; Löschen entfernt alles', async () => {
+    await record(a, {}); await as(a, c => c.query('insert into public.tax_years (year, allowance) values (2026, 2000)'))
+    const x = JSON.stringify({ prefs: { k: 1 }, alert_email: 'a@b.de', tax_years: [{ year: 2026, allowance: '1000', external: '0' }, { year: 2025, allowance: '1000', external: '5' }], alerts: [{ symbol: 'SAP.DE', kind: 'above', price: '300', enabled: true }] })
+    for (let i = 0; i < 2; i++) await as(a, c => c.query('select public.restore_extras($1::jsonb)', [x]))
+    expect((await as(a, c => c.query('select year, allowance::int a from public.tax_years order by year'))).rows).toEqual([{ year: 2025, a: 1000 }, { year: 2026, a: 2000 }])
+    expect((await as(a, c => c.query('select 1 from public.alerts'))).rowCount).toBe(1)
+    await as(a, c => c.query('select public.delete_all_data()'))
+    for (const t of ['alerts', 'user_settings', 'tax_years', 'securities']) expect((await as(a, c => c.query(`select 1 from public.${t}`))).rowCount, t).toBe(0)
+  })
+})

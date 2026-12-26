@@ -1,7 +1,8 @@
 /** Demobetrieb: erfundene Firmen, erfundene Kurse, nichts wird gespeichert. Die Oberfläche weist dauerhaft darauf hin. */
 import { todayIso } from '../core/format'
+import { BENCHMARKS } from '../core/benchmark'
 import { buildLedger } from '../core/ledger'
-import type { FxTable, History, Quote, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
+import type { Extras, FxTable, History, Quote, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
 import { lookup } from '../core/valuation'
 import { AppError, type Store } from './store'
 
@@ -28,8 +29,10 @@ export function demoStore(now = new Date()): Store {
   }
   const prices = new Map(FIRMS.map(f => [f.symbol, walk(f.start, f.end, f.vol)]))
   const usd: Series = walk(1.07, 1.13, 0.003).map(([d, v]) => [d, Number(v.toFixed(4))])
+  const market = new Map(BENCHMARKS.map((b, i) => [b.symbol, walk(100, 118 + i * 4, 0.008)]))
   const rate = (c: string, d: string) => (c === 'EUR' ? 1 : lookup(usd, d)!)
 
+  const extras: Extras = { prefs: {}, alertEmail: 'demo@example.org', taxYears: [], alerts: [], lastRun: now.toISOString(), lastResult: 'Demobetrieb' }
   let n = 0
   const stamp = () => new Date(now.getTime() + ++n).toISOString()
   let securities: Security[] = FIRMS.map(f => ({ id: f.symbol, symbol: f.symbol, name: f.name, currency: f.currency, exchange: 'Demobörse', watched: false, sell_target: null, buy_target: null, note: '', created_at: stamp(), updated_at: stamp() }))
@@ -45,6 +48,10 @@ export function demoStore(now = new Date()): Store {
   book(1, 'dividend', 390, 62.5); book(2, 'sell', 300, 12); book(3, 'buy', 280, 60); book(4, 'sell', 220, 8); book(5, 'buy', 210, 15)
   book(3, 'sell', 150, 60); book(5, 'sell', 95, 15); book(0, 'dividend', 80, 48); book(2, 'buy', 60, 6); book(1, 'sell', 30, 10)
 
+  extras.alerts = [
+    { id: 'a1', security_id: 'MOOS.DEMO', kind: 'buy', price: null, enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: stamp() },
+    { id: 'a2', security_id: 'FJRB.DEMO', kind: 'above', price: '150', enabled: true, waiting: false, triggered_at: new Date(now.getTime() - 2 * DAY).toISOString(), triggered_price: '150.4', quote_at: new Date(now.getTime() - 2 * DAY).toISOString(), mail_state: 'sent', mail_error: null, created_at: stamp() },
+  ]
   const verify = (list: Transaction[]) => { for (const s of securities) { try { buildLedger(list.filter(t => t.security_id === s.id)) } catch (e) { throw new AppError(`Nicht gespeichert: ${(e as Error).message}`) } } transactions = list }
   const ensure = (s: SecurityDraft): Security => {
     let x = securities.find(y => y.symbol === s.symbol)
@@ -70,6 +77,18 @@ export function demoStore(now = new Date()): Store {
     },
     async deleteAll() { securities = []; transactions = [] },
     loadLegacyCloud: async () => null,
+    extras: async () => structuredClone(extras),
+    async savePrefs(p) { Object.assign(extras.prefs, p) },
+    async saveAlertEmail(e) { extras.alertEmail = e.trim() || null },
+    async saveTaxYear(y) { extras.taxYears = [...extras.taxYears.filter(x => x.year !== y.year), y] },
+    async addAlert(a) {
+      if (a.price === null && extras.alerts.some(x => x.security_id === a.security_id && x.kind === a.kind)) throw new AppError('Für dieses Ziel gibt es schon einen Alarm.')
+      extras.alerts.push({ ...a, id: crypto.randomUUID(), enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: stamp() })
+    },
+    async updateAlert(id, p) { extras.alerts = extras.alerts.map(a => (a.id === id ? { ...a, ...p } : a)) },
+    async deleteAlert(id) { extras.alerts = extras.alerts.filter(a => a.id !== id) },
+    testAlertMail: async () => ({ ok: false, reason: 'Im Demobetrieb werden keine E-Mails gesendet.' }),
+    restoreExtras: async () => {},
     async quotes(symbols) {
       const quotes: Record<string, Quote> = {}, errors: Record<string, string> = {}
       for (const s of symbols) {
@@ -82,7 +101,7 @@ export function demoStore(now = new Date()): Store {
     async history(symbols, from) {
       const history: Record<string, History> = {}, errors: Record<string, string> = {}
       const start = todayIso(new Date(Date.parse(from) - 14 * DAY))
-      for (const s of symbols) { const f = FIRMS.find(x => x.symbol === s); if (f) history[s] = { symbol: s, currency: f.currency, closes: prices.get(s)!.filter(c => c[0] >= start), splits: [] }; else errors[s] = 'Keine Kurshistorie' }
+      for (const s of symbols) { const f = FIRMS.find(x => x.symbol === s); if (!f && market.has(s)) history[s] = { symbol: s, currency: 'EUR', closes: market.get(s)!.filter(c => c[0] >= start), splits: [], dividends: [] }; else if (f) history[s] = { symbol: s, currency: f.currency, closes: prices.get(s)!.filter(c => c[0] >= start), splits: [], dividends: s === 'NLE.DEMO' ? [[ago(445), 0.72], [ago(83), 0.8]] : s === 'KWS.DEMO' ? [[ago(393), 2.5], [ago(28), 2.6]] : [] }; else errors[s] = 'Keine Kurshistorie' }
       return { history, errors }
     },
     async fx(currencies) { const rates: FxTable = {}; if (currencies.includes('USD')) rates.USD = usd; return { rates, errors: Object.fromEntries(currencies.filter(c => c !== 'USD').map(c => [c, 'Kein Umrechnungskurs'])) } },
