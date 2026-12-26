@@ -129,7 +129,7 @@ create or replace function public.alert_mail_result(p_id uuid, p_state text, p_e
   update public.alerts set mail_state = p_state, mail_error = nullif(left(p_error, 300), ''), mail_tries = mail_tries + 1 where id = p_id;
 $$;
 create or replace function public.alert_run_done(p_result text) returns void language sql security invoker set search_path = '' as $$
-  update public.alert_config set last_run = clock_timestamp(), last_result = left(p_result, 300);
+  update public.alert_config set last_run = clock_timestamp(), last_result = left(p_result, 300) where only_row; -- Supabase lehnt UPDATE ohne WHERE ab
 $$;
 -- Zeigt der Oberfläche, ob die Überwachung läuft. Der Schlüssel bleibt geheim.
 create or replace function public.alert_status() returns jsonb language sql stable security definer set search_path = '' as $$

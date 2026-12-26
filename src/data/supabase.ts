@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { readLegacyCloud } from '../core/legacy'
-import type { Alert, Extras, Intraday, Prefs, TaxYear, Security, Transaction } from '../core/types'
-import { AppError, type Store } from './store'
+import type { Alert, Extras, Intraday, LogEntry, Prefs, TaxYear, Security, Transaction } from '../core/types'
+import { AppError, type Depot, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined
@@ -15,6 +15,7 @@ const ALERT = 'id,security_id,kind,price::text,enabled,waiting,triggered_at,trig
 const PAGE = 1000
 
 export function supabaseStore(sb: SupabaseClient): Store {
+  let last: { version: string; depot: Depot } | null = null
   /** Supabase liefert höchstens 1000 Zeilen je Abruf; ohne Blättern fehlten Buchungen unbemerkt. */
   async function all<T>(table: string, columns: string): Promise<T[]> {
     const out: T[] = []
@@ -39,8 +40,21 @@ export function supabaseStore(sb: SupabaseClient): Store {
   return {
     demo: false,
     async load() {
+      // Erst die kleine Kennung abfragen und nur bei Änderungen alles laden. Sie wird VOR den Daten gelesen:
+      // Kommt dazwischen eine Buchung hinzu, weicht die nächste Kennung ab und es wird erneut geladen.
+      const v = await sb.rpc('depot_version')
+      const version = v.error ? null : (v.data as string) // Datenbank ohne diese Funktion: wie bisher immer alles laden
+      if (version && last?.version === version) return last.depot
       const [securities, transactions] = await Promise.all([all<Security>('securities', SEC), all<Transaction>('transactions', TX)])
-      return { securities, transactions }
+      const depot = { securities, transactions }
+      last = version ? { version, depot } : null
+      return depot
+    },
+    async log() {
+      const { data, error } = await sb.from('transaction_log').select('id,transaction_id,action,security,before,after,at').order('id', { ascending: false }).limit(200)
+      if (error?.code === '42P01' || error?.code === 'PGRST205') return null
+      if (error) throw error
+      return data as unknown as LogEntry[]
     },
     async addTransaction(s, t) { check(await sb.rpc('record_transaction', { p_security: s, p_transaction: t })) },
     async updateTransaction(old, t) {

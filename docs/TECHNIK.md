@@ -25,6 +25,7 @@ tools/          Sicherung der Altdaten
 | `user_settings` | Vergleichswert, gemerkte Import-Zuordnungen, E-Mail für Alarme |
 | `tax_years` | Freibetrag, weitere Erträge und Angabe der Bank je Jahr |
 | `alerts` | Kursalarme mit Auslösezeitpunkt und Versandstatus |
+| `transaction_log` | geänderte und gelöschte Buchungen mit alten Werten, schreibt nur die Datenbank |
 | `alert_config` | geheimer Schlüssel des Zeitplans und letzter Lauf, nur für den Server |
 | `market_cache` | Zwischenspeicher des Kursdienstes, nur für den Server |
 
@@ -33,6 +34,8 @@ tools/          Sicherung der Altdaten
 | `record_transaction` | Aktie und Buchung in einem Schritt; dieselbe Kennung bucht nie doppelt |
 | `import_data` | Import ganz oder gar nicht, wiederholbar |
 | `delete_all_data` | löscht die Daten des angemeldeten Kontos |
+| `depot_version` | Kennung des Datenstands für den Abgleich |
+| `log_transaction`, `log_security_delete` (Trigger) | füllen den Änderungsverlauf |
 | `check_holdings` (Trigger) | Bestand darf an keinem Tag negativ werden |
 | `lock_security` (Trigger) | verhindert gleichzeitigen Verkauf desselben Bestands |
 

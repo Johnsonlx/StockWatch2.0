@@ -7,11 +7,11 @@ Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chro
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
 | Rechenkern, Import, Anbieterformate | 116 | 0 |
-| Datenbank auf echtem PostgreSQL | 31 | 0 |
-| Browser (Chromium) | 36 | 0 |
-| **Summe** | **183** | **0** |
+| Datenbank auf echtem PostgreSQL | 37 | 0 |
+| Browser (Chromium) | 38 | 0 |
+| **Summe** | **191** | **0** |
 
-Der Browserlauf umfasst 31 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 33 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -20,7 +20,7 @@ Der Browserlauf umfasst 31 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Anwendung, Rechenkern, Migration, Zugriffsregeln, Kursdienst | **echt**, unverändert ausgeliefert |
 | PostgreSQL | **echt**, lokal |
 | Supabase Auth und REST-Schnittstelle | **nachgebildet** (`tests/stack/server.ts`) |
-| Yahoo, Finnhub, Frankfurter | **simuliert** |
+| Yahoo, Finnhub, Frankfurter, Resend | **simuliert** |
 
 ## Nach Bereich
 
@@ -32,7 +32,7 @@ Der Browserlauf umfasst 31 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Datenbank | erfolgreich getestet | Speichern, Laden, Regeln, 2.300 Buchungen vollständig, 5.000 Buchungen importiert |
 | Portfolio | erfolgreich getestet | mehrere Käufe, Teil- und Komplettverkauf, Neukauf, Gebühren, Splits, 300 Zufallsläufe |
 | Performance | erfolgreich getestet | realisiert, nicht realisiert, Dividenden, Rendite, Zinsfuß |
-| API mit echten Anbietern | **nicht getestet** | aus der Testumgebung gesperrt |
+| API mit echten Anbietern | Format angesehen | Antworten von Yahoo und Frankfurter im Browser geprüft, automatische Tests laufen gegen Nachbildungen |
 | Synchronisierung | gegen Nachbau getestet | zwei Geräte, Änderungskonflikt, gleichzeitiger Verkauf (20 Läufe), abgebrochene Verbindung |
 | Sicherheit | erfolgreich getestet | fremde Daten unsichtbar, ohne Anmeldung kein Zugriff, Skript-Einschleusung in einer Notiz, keine Geheimnisse in der Auslieferung, `npm audit` ohne Fund |
 | Mobile Ansicht | in Chromium getestet | 320, 390, 768 und 1280 Pixel, hell und dunkel angesehen |
@@ -46,36 +46,32 @@ Der Browserlauf umfasst 31 verschiedene Tests. Fünf davon laufen zweimal, mit D
 
 Nach jeder Korrektur liefen die betroffenen Tests erneut, am Ende alle.
 
+## Im echten Betrieb bestätigt
+
+Vom Nutzer am 26. Dezember 2026 in seinem Supabase-Projekt: Anmeldung, erweiterte Datenbank, Kursdienst, Testmail über Resend, von Hand gestarteter Alarmlauf. Die Seite wird über GitHub Actions veröffentlicht.
+
+Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der Alarmprüfung wurde deshalb nicht vermerkt. Behoben, ein Test verhindert die Wiederholung.
+
 ## Nicht getestet
 
-- **Echtes Supabase-Projekt**: Anmeldung, E-Mail-Bestätigung, Passwort zurücksetzen, Bereitstellung des Kursdienstes
-- **Echte Kurse**: Das Yahoo-Format ist nach Dokumentation Dritter umgesetzt. Für Frankfurter wurde die Struktur einer echten Antwort geprüft.
+- **Alarm mit echtem Kurs** von der Auslösung bis zur E-Mail und der Zeitplan an einem Werktag
+- **Exportdateien echter Broker**: Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen
+- **Marktvergleich, Dividendenrendite und Tageskurse in der App mit echten Kursen**: Das Antwortformat der Quelle wurde angesehen und stimmt, die Anzeige nicht geprüft
+- **Zwei echte Geräte** gegen das echte Projekt, Passwort zurücksetzen
 - **Safari, Firefox, echte Smartphones**, Screenreader
-- **Übernahme deiner tatsächlichen Altdaten**: geprüft nur mit nachgebauten Beispielen
-- Veröffentlichung über GitHub Actions
+- **Übernahme deiner tatsächlichen Altdaten**
 
-## Abnahmekriterien
+## Abnahme der zehn Erweiterungen
 
-| Nr. | Kriterium | Status |
-|---|---|---|
-| 1 bis 4 | Portfolio, Käufe und Verkäufe, Gewinne, Trennung | erfüllt |
-| 5 | Kursversorgung mit Fehlerbehandlung | implementiert, mit echten Anbietern offen |
-| 6 | dauerhaft gespeichert, synchronisiert | implementiert, mit echtem Supabase offen |
-| 7 | Desktop und Smartphone | in Chromium erfüllt, echte Geräte offen |
-| 8 | gemeinsame Datenbasis | erfüllt |
-| 9 | keine bekannten kritischen Fehler | keine bekannt |
-| 10 bis 12 | Dokumentation, Testbericht, Quellcode | erfüllt |
-
-## Nachtrag: Zeiträume im Kursverlauf
-
-Geprüft mit erfundenen Kursen: alle acht Zeiträume, Prozentrechnung, Darstellung auf schmalem Bildschirm, auch mit der Einfügedatei `market-einfuegen.ts`. **Nicht geprüft:** die Tageskurse (1T, 1W) und die lange Historie der echten Kursquelle.
-
-## Nachtrag: Erweiterungen 4.1
-
-Geprüft: Aufteilung, Tagesbewegungen, Marktvergleich, Dividenden, Freibetrag, CSV-Import, Alarmlauf mit nachgebildetem Mailanbieter, Privatmodus in allen Ansichten, Betrieb ohne erweiterte Datenbank, Darstellung ab 320 px. Das Antwortformat von Yahoo Finance (Kurse, Dividenden, Tageskurse, ISIN-Suche) und der EZB-Quelle wurde am 26. Dezember 2026 von Hand im Browser angesehen und stimmt mit dem erwarteten überein.
-
-**Nicht geprüft:**
-
-- echter E-Mail-Versand über Resend und der Zeitplan in Supabase (`pg_cron`, `pg_net`)
-- Exportdateien echter Broker. Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen.
-- Safari und Firefox
+| Funktion | Umgesetzt | Automatisch geprüft | Mit echten Daten offen |
+|---|---|---|---|
+| Depot-Aufteilung | ja | Gewichtung, Umrechnung, fehlende Kurse, Schwellen | nein, rechnet mit vorhandenen Werten |
+| Startseite | ja | Kennzahlen, Aufklappen, 320 bis 1280 Pixel | echte Smartphones |
+| Tagesbewegungen | ja | Trennung, Sortierung, veraltete und alte Kurse ausgeschlossen | nein |
+| Privatmodus | ja | Suche nach Beträgen in sechs Ansichten und im Formular | nein |
+| Marktvergleich | ja | gleicher Start, Einzahlung ohne Einfluss, Dividenden, Währung, fehlende Daten | Anzeige mit echten Kursen |
+| Dividenden | ja | Renditen, Teilverkauf, Split, Doppelschutz | Anzeige mit echten Kursen |
+| Sparer-Pauschbetrag | ja | Verrechnung, Jahre, Überschreitung | nein |
+| CSV-Import | ja | fünf Formate, Korrektur, Abwahl, Wiederholung, ungedeckter Verkauf | echte Exportdateien |
+| Kursalarme | ja | einmalige Auslösung, erneutes Aktivieren, Mailausfall, veraltete Kurse | Alarm am Werktag |
+| Mini-Kurven | ja | Zeitraum, fehlende Historie | nein |

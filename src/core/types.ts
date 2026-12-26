@@ -98,3 +98,6 @@ export interface Prefs {
   assigned?: Record<string, SecurityDraft>
 }
 export interface Extras { prefs: Prefs; alertEmail: string | null; taxYears: TaxYear[]; alerts: Alert[]; lastRun: string | null; lastResult: string | null }
+
+/** Eintrag im Änderungsverlauf. Werte als Text, wie sie vor bzw. nach der Änderung gespeichert waren. */
+export interface LogEntry { id: number; transaction_id: string; action: 'update' | 'delete'; security: SecurityDraft; before: Transaction; after: Transaction | null; at: string }

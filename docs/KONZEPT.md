@@ -25,18 +25,19 @@ Browser (React)                       Supabase-Projekt
 | Oberfläche | React, TypeScript, Vite | verbreitet, typgeprüft, Ergebnis sind statische Dateien |
 | Zahlen | Dezimalrechnung statt Gleitkomma | 0,1 + 0,2 muss 0,3 ergeben, sonst scheitern Komplettverkäufe |
 | Rechenort | Browser, Schutzregeln zusätzlich in der Datenbank | testbar ohne Server; Überverkauf auch bei zwei Geräten unmöglich |
-| Abgleich | Neuladen bei Rückkehr in die App und alle 30 Sekunden | robuster als Echtzeit-Kanäle; Änderungskonflikte werden erkannt |
+| Abgleich | alle 30 Sekunden und bei Rückkehr in die App prüfen, nur bei Änderungen neu laden | robuster als Echtzeit-Kanäle; Änderungskonflikte werden erkannt |
 | Kurse | eigener Kursdienst | Schlüssel bleiben geheim, kein fremder Proxy, gemeinsamer Zwischenspeicher |
 | Währung | EUR, Umrechnung je Buchungstag | realisierte Ergebnisse bleiben unverändert, wenn sich der Kurs später ändert |
 | Diagramme | zwei eigene, kleine Diagramme | keine Bibliothek nötig |
 
 ## Bewusst weggelassen
 
-Eigenständiges Chart-Modul, fünf Farbthemen (jetzt hell und dunkel), Marktzeiten-Anzeige (der Zeitpunkt des Kurses ist aussagekräftiger), Offline-Bearbeitung (Konfliktgefahr), Kursalarme, Steuerberechnung.
+Eigenständiges Chart-Modul, fünf Farbthemen (jetzt hell und dunkel), Marktzeiten-Anzeige (der Zeitpunkt des Kurses ist aussagekräftiger), Offline-Bearbeitung (Konfliktgefahr), Steuerberechnung.
 
 ## Priorisierung
 
 1. Richtige Berechnung und Datensicherheit
 2. Buchen, Depot, Auswertung
 3. Watchlist, Altdatenübernahme, Sicherung
-4. Denkbar später: Kursalarme per E-Mail, Import von Broker-Dateien, Sparpläne
+4. Erweiterungen 4.1 und 4.2: siehe [ERWEITERUNGEN](ERWEITERUNGEN.md)
+5. Denkbar später: Sparpläne

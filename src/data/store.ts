@@ -1,7 +1,7 @@
 import { isPrivate, MASK } from '../core/format'
 import type { LegacyDump } from '../core/legacy'
 import type { ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
-import type { Alert, AlertKind, Extras, FxTable, History, Intraday, Prefs, Quote, SearchHit, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from '../core/types'
+import type { Alert, AlertKind, Extras, FxTable, History, Intraday, LogEntry, Prefs, Quote, SearchHit, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
 export interface Depot { securities: Security[]; transactions: Transaction[] }
 export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note'>>
@@ -21,6 +21,8 @@ export interface Store {
   importData(p: ImportPayload): Promise<ImportResult>
   deleteAll(): Promise<void>
   loadLegacyCloud(): Promise<LegacyDump | null>
+  /** geänderte und gelöschte Buchungen, neueste zuerst; null, solange die Datenbank dafür noch nicht erweitert ist */
+  log(): Promise<LogEntry[] | null>
   /** Einstellungen, Freibeträge und Alarme; null, solange die Datenbank dafür noch nicht erweitert ist */
   extras(): Promise<Extras | null>
   savePrefs(patch: Prefs): Promise<void>

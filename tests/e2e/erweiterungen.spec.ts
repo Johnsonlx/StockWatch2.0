@@ -171,7 +171,8 @@ test('Privatmodus: keine Beträge in keiner Ansicht, Prozente bleiben, Daten unv
 })
 
 test('Datenbank noch nicht erweitert: alles Bisherige läuft, neue Bereiche erklären den nächsten Schritt', async ({ page }) => {
-  for (const t of ['user_settings*', 'tax_years*', 'alerts*']) await page.route(`**/rest/v1/${t}`, r => r.fulfill({ status: 404, json: { code: 'PGRST205', message: `Could not find the table 'public.${t}' in the schema cache` } }))
+  for (const t of ['user_settings*', 'tax_years*', 'alerts*', 'transaction_log*']) await page.route(`**/rest/v1/${t}`, r => r.fulfill({ status: 404, json: { code: 'PGRST205', message: `Could not find the table 'public.${t}' in the schema cache` } }))
+  await page.route('**/rpc/depot_version', r => r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Could not find the function' } }))
   const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 2, 100]])
   await expect(page.locator('.big')).toHaveText('400,00 €'); await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible()
   await goto(page, 'watchlist/alarme'); await expect(page.locator('main')).toContainText('Datenbank einmal erweitert')
@@ -188,4 +189,26 @@ test('Neue Seiten auf 320 und 390 px ohne Überlauf', async ({ page }) => {
     await goto(page, '')
     await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible(); await noOverflow(page); await page.reload(); await page.getByRole('button', { name: 'Demo ansehen' }).click()
   }
+})
+
+test('Änderungsverlauf: geänderte und gelöschte Buchungen bleiben sichtbar und lassen sich zurückholen', async ({ page }) => {
+  const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 2, 100.123456789], ['SAP.DE', 'EUR', 'sell', '2025-02-03', 1, 120], ['BMW.DE', 'EUR', 'buy', '2025-01-06', 3, 50]])
+  await goto(page, 'buchungen'); const li = (t: string) => page.locator('.entries').first().locator('li', { hasText: t })
+  await li('SAP.DE').filter({ hasText: 'Verkauf' }).getByRole('button', { name: 'Ändern' }).click(); await page.getByLabel('Kurs je Stück').fill('125'); await page.getByRole('button', { name: 'Änderung speichern' }).click(); await done(page)
+  await li('SAP.DE').filter({ hasText: 'Verkauf' }).getByRole('button', { name: 'Löschen' }).click(); await page.getByRole('button', { name: 'Buchung löschen' }).click(); await done(page)
+  await page.getByText('Geänderte und gelöschte Buchungen').click(); const log = page.locator('.log li')
+  await expect(log).toHaveCount(2); await expect(log.first()).toContainText('Gelöscht'); await expect(log.last()).toContainText('120,00 €'); await expect(log.last()).toContainText('125,00 €')
+  await log.first().getByRole('button', { name: 'Wiederherstellen' }).click(); await expect(page.getByRole('status')).toContainText('wiederhergestellt'); await expect(li('125,00 €')).toHaveCount(1); await expect(log.first()).toContainText('Wieder vorhanden')
+  // ganze Aktie löschen: ihre Buchungen stehen einzeln im Verlauf, Wiederherstellen legt die Aktie neu an, ohne Rundung
+  await sql(page, `delete from public.securities s using auth.users u where u.id=s.user_id and u.email='${email}' and s.symbol='SAP.DE'`); await page.reload(); await page.getByText('Geänderte und gelöschte Buchungen').click()
+  await expect(log).toHaveCount(4); await log.filter({ hasText: /Kauf vom/ }).getByRole('button', { name: 'Wiederherstellen' }).click(); await expect(page.getByRole('status')).toContainText('wiederhergestellt')
+  expect(await sql(page, `select t.price::text p from public.transactions t join auth.users u on u.id=t.user_id join public.securities s on s.id=t.security_id where u.email='${email}' and s.symbol='SAP.DE'`)).toEqual([{ p: '100.123456789' }])
+})
+test('Abgleich lädt Buchungen nur bei Änderungen neu', async ({ page }) => {
+  test.setTimeout(110_000)
+  const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 2, 100]]); await expect(page.locator('.big')).toHaveText('400,00 €')
+  let versions = 0, loads = 0; page.on('request', r => { if (r.url().includes('/rpc/depot_version')) versions++; if (r.url().includes('/rest/v1/transactions?')) loads++ })
+  await expect.poll(() => versions, { timeout: 40_000 }).toBeGreaterThan(0); await page.waitForTimeout(500); expect(loads).toBe(0)
+  await sql(page, `update public.transactions t set quantity=3 from auth.users u where u.id=t.user_id and u.email='${email}'`)
+  await expect(page.locator('.big')).toHaveText('600,00 €', { timeout: 40_000 }); expect(loads).toBe(1)
 })

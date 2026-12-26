@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
-import { amount, day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
+import { day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
 import { dec, eurValue, sortTx } from '../core/ledger'
 import { unbookedSplits } from '../core/performance'
 import type { Kind, Security as Sec, Transaction } from '../core/types'
@@ -10,14 +10,10 @@ import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '.
 import type { Mark } from '../ui/charts'
 import { PriceChart } from '../ui/PriceChart'
 import { ALERT_KINDS, AlertForm } from './Alerts'
+import { describe } from '../ui/describe'
 import { go } from '../ui/route'
 import { Field, KINDS, TransactionForm } from '../ui/TransactionForm'
 
-export function describe(t: Transaction): string {
-  if (t.kind === 'split') return `1 zu ${num(t.ratio, 0, 6)}`
-  if (t.kind === 'dividend') return amount(t.amount, t.currency)
-  return `${qty(t.quantity)} × ${money(t.price, t.currency)}`
-}
 export function Security({ id }: { id: string }) {
   const d = useDepot(), store = useStore()
   const p = d.positions.find(x => x.security.id === id)

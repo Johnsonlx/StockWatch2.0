@@ -60,7 +60,7 @@ export function useSave<A>(run: (store: Store, a: A) => Promise<unknown>, done?:
   const store = useStore(), qc = useQueryClient()
   return useMutation({
     mutationFn: (a: A) => run(store, a),
-    onSuccess: async (_r, a) => { await Promise.all([qc.invalidateQueries({ queryKey: ['depot'] }), qc.invalidateQueries({ queryKey: ['extras'] })]); if (done) toast(typeof done === 'string' ? done : done(a)) },
+    onSuccess: async (_r, a) => { await Promise.all([qc.invalidateQueries({ queryKey: ['depot'] }), qc.invalidateQueries({ queryKey: ['extras'] }), qc.invalidateQueries({ queryKey: ['log'] })]); if (done) toast(typeof done === 'string' ? done : done(a)) },
     onError: e => { toast(explain(e), 'error'); void qc.invalidateQueries({ queryKey: ['depot'] }) },
   })
 }

@@ -2,7 +2,7 @@
 import { todayIso } from '../core/format'
 import { BENCHMARKS } from '../core/benchmark'
 import { buildLedger } from '../core/ledger'
-import type { Extras, FxTable, History, Quote, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
+import type { Extras, FxTable, History, LogEntry, Quote, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
 import { lookup } from '../core/valuation'
 import { AppError, type Store } from './store'
 
@@ -52,6 +52,8 @@ export function demoStore(now = new Date()): Store {
     { id: 'a1', security_id: 'MOOS.DEMO', kind: 'buy', price: null, enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: stamp() },
     { id: 'a2', security_id: 'FJRB.DEMO', kind: 'above', price: '150', enabled: true, waiting: false, triggered_at: new Date(now.getTime() - 2 * DAY).toISOString(), triggered_price: '150.4', quote_at: new Date(now.getTime() - 2 * DAY).toISOString(), mail_state: 'sent', mail_error: null, created_at: stamp() },
   ]
+  const log: LogEntry[] = []
+  const note = (t: Transaction | undefined, after: Transaction | null = null) => { const s = t && securities.find(x => x.id === t.security_id); if (t && s) log.unshift({ id: log.length + 1, transaction_id: t.id, action: after ? 'update' : 'delete', security: { symbol: s.symbol, name: s.name, currency: s.currency, exchange: s.exchange }, before: t, after, at: stamp() }) }
   const verify = (list: Transaction[]) => { for (const s of securities) { try { buildLedger(list.filter(t => t.security_id === s.id)) } catch (e) { throw new AppError(`Nicht gespeichert: ${(e as Error).message}`) } } transactions = list }
   const ensure = (s: SecurityDraft): Security => {
     let x = securities.find(y => y.symbol === s.symbol)
@@ -63,11 +65,11 @@ export function demoStore(now = new Date()): Store {
     demo: true,
     load: async () => ({ securities: [...securities], transactions: [...transactions] }),
     async addTransaction(s, t) { if (!transactions.some(x => x.id === t.id)) verify([...transactions, full(t, ensure(s).id)]) },
-    async updateTransaction(old, t) { verify(transactions.map(x => (x.id === old.id ? { ...x, ...t, updated_at: stamp() } : x))) },
-    async deleteTransaction(id) { verify(transactions.filter(t => t.id !== id)) },
+    async updateTransaction(old, t) { verify(transactions.map(x => (x.id === old.id ? { ...x, ...t, updated_at: stamp() } : x))); note(old, transactions.find(x => x.id === old.id)) },
+    async deleteTransaction(id) { const t = transactions.find(x => x.id === id); verify(transactions.filter(x => x.id !== id)); note(t) },
     async addSecurity(s) { const x = ensure(s); securities = securities.map(y => (y.id === x.id ? { ...y, watched: true } : y)) },
     async updateSecurity(id, patch) { securities = securities.map(s => (s.id === id ? { ...s, ...patch } : s)) },
-    async deleteSecurity(id) { securities = securities.filter(s => s.id !== id); transactions = transactions.filter(t => t.security_id !== id) },
+    async deleteSecurity(id) { transactions.filter(t => t.security_id === id).forEach(t => note(t)); securities = securities.filter(s => s.id !== id); transactions = transactions.filter(t => t.security_id !== id) },
     async importData(p) {
       const before = securities.length
       p.securities.forEach(ensure)
@@ -75,7 +77,8 @@ export function demoStore(now = new Date()): Store {
       verify([...transactions, ...fresh.map(({ symbol, ...t }) => full({ ...t, id: crypto.randomUUID() }, securities.find(s => s.symbol === symbol)!.id))])
       return { securities: securities.length - before, transactions: fresh.length, skipped: p.transactions.length - fresh.length }
     },
-    async deleteAll() { securities = []; transactions = [] },
+    async deleteAll() { securities = []; transactions = []; log.length = 0 },
+    log: async () => [...log],
     loadLegacyCloud: async () => null,
     extras: async () => structuredClone(extras),
     async savePrefs(p) { Object.assign(extras.prefs, p) },

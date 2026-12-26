@@ -5,6 +5,10 @@ Private Anwendung zur Verwaltung, Beobachtung und Auswertung des eigenen Aktienp
 - **Depot**: Wert, eingesetztes Kapital, nicht realisiertes und realisiertes Ergebnis, Dividenden, Verlauf, zeitgewichtete Rendite
 - **Buchungen**: Käufe, Verkäufe, Dividenden, Aktiensplits mit Gebühren, Steuern und Fremdwährung
 - **Auswertung**: Gewinnquote, Rendite, Profitfaktor, Haltedauer, Ergebnis je Monat, Jahr und Aktie, nachvollziehbare Rechnung je Verkauf
+- **Marktvergleich**, Aufteilung nach Aktien und Währungen, Tagesbewegungen, 30-Tage-Kurven
+- **Dividenden** mit Rendite auf den Einstand, Orientierung zum **Sparer-Pauschbetrag**
+- **CSV-Import** von Banken und Brokern mit Vorschau und Doppelschutz
+- **Kursalarme** per E-Mail, **Privatmodus**, Änderungsverlauf der Buchungen
 - **Watchlist** mit Kauflimit und Notiz, Übernahme ins Depot
 - **Sicherung**, Wiederherstellung, CSV-Export und Übernahme der Daten aus StockWatch 1 bis 3
 
@@ -21,6 +25,7 @@ Für den echten Betrieb: [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md)
 |---|---|
 | [ANALYSE](docs/ANALYSE.md) | Bestandsaufnahme und Fehler der Vorversion |
 | [KONZEPT](docs/KONZEPT.md) | Architektur, Technikentscheidungen, Prioritäten |
+| [ERWEITERUNGEN](docs/ERWEITERUNGEN.md) | Konzept, Datenbankänderungen, Kosten und Grenzen der Versionen 4.1 und 4.2 |
 | [EINRICHTUNG](docs/EINRICHTUNG.md) | Installation, Konfiguration, Veröffentlichung, Altdaten |
 | [BERECHNUNG](docs/BERECHNUNG.md) | verbindliche Rechenregeln mit Beispielen |
 | [TECHNIK](docs/TECHNIK.md) | Datenbank, Kursdienst, Sicherheit, Weiterentwicklung |

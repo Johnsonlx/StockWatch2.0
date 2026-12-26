@@ -135,8 +135,16 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    await db.pool.query(readFileSync('supabase/migrations/20261226200000_erweiterungen.sql', 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
+  })
+  it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
+    const { readdirSync, readFileSync } = await import('node:fs')
+    for (const f of readdirSync('supabase/migrations')) for (const m of readFileSync(`supabase/migrations/${f}`, 'utf8').replace(/--.*$/gm, '').matchAll(/(?:^|\n|;)\s*(update public\.|delete from public\.)[^;]*;/g)) expect(m[0], f).toMatch(/\bwhere\b/)
+  })
+  it('Lauf wird vermerkt', async () => {
+    await srv(`select public.alert_run_done('0 geprüft')`)
+    const r = (await as(a, c => c.query('select public.alert_status() r'))).rows[0].r; expect(r.last_result).toBe('0 geprüft'); expect(r.last_run).toBeTruthy()
   })
   it('fremde Alarme, Einstellungen und Freibeträge sind unsichtbar; Serverfunktionen gesperrt', async () => {
     const id = await add(a)
@@ -179,5 +187,31 @@ describe('Erweiterungen 4.1', () => {
     expect((await as(a, c => c.query('select 1 from public.alerts'))).rowCount).toBe(1)
     await as(a, c => c.query('select public.delete_all_data()'))
     for (const t of ['alerts', 'user_settings', 'tax_years', 'securities']) expect((await as(a, c => c.query(`select 1 from public.${t}`))).rowCount, t).toBe(0)
+  })
+})
+
+describe('Änderungsverlauf 4.2', () => {
+  const log = async (uid: string) => (await as(uid, c => c.query('select action, security, before, after from public.transaction_log order by id'))).rows
+  it('hält Änderung und Löschung mit exakten Werten fest, Speichern ohne Änderung nicht', async () => {
+    await record(a, { price: '1.123456789012' }); await as(a, c => c.query(`update public.transactions set note = note`)); expect(await log(a)).toHaveLength(0)
+    await as(a, c => c.query(`update public.transactions set price = 2`)); await as(a, c => c.query('delete from public.transactions'))
+    const l = await log(a); expect(l.map(x => x.action)).toEqual(['update', 'delete']); expect(l[0].before.price).toBe('1.123456789012'); expect(l[0].after.price).toBe('2'); expect(l[1].security.symbol).toBe('SAP.DE')
+  })
+  it('Aktie löschen hält jede Buchung einmal fest; Konto löschen hinterlässt nichts und scheitert nicht', async () => {
+    await record(a, {}); await record(a, {}); await as(a, c => c.query('delete from public.securities')); expect(await log(a)).toHaveLength(2)
+    await record(a, {}); await db.pool.query('delete from auth.users where id = $1', [a]); expect((await db.pool.query('select 1 from public.transaction_log where user_id = $1', [a])).rowCount).toBe(0)
+  })
+  it('fremd unsichtbar, nicht fälschbar, abgelehnte Änderung ohne Eintrag, „Alles löschen“ leert ihn', async () => {
+    await record(a, {}); await record(a, { kind: 'sell', trade_date: '2026-01-03' })
+    await expect(as(a, c => c.query(`delete from public.transactions where kind = 'buy'`))).rejects.toThrow('OVERSOLD'); expect(await log(a)).toHaveLength(0)
+    await as(a, c => c.query(`delete from public.transactions where kind = 'sell'`)); expect(await log(a)).toHaveLength(1); expect(await log(b)).toHaveLength(0)
+    await expect(as(a, c => c.query(`update public.transaction_log set action = 'update'`))).rejects.toThrow('permission denied')
+    await expect(as(a, c => c.query(`insert into public.transaction_log (user_id, transaction_id, action, security, before) values ($1, $1, 'delete', '{}', '{}')`, [a]))).rejects.toThrow('permission denied')
+    await as(a, c => c.query('select public.delete_all_data()')); expect(await log(a)).toHaveLength(0)
+  })
+  it('Kennung ändert sich bei jeder Änderung und nur dann', async () => {
+    const v = async () => (await as(a, c => c.query('select public.depot_version() v'))).rows[0].v
+    const seen = [await v()]; await record(a, {}); seen.push(await v()); expect(await v()).toBe(seen[1]); await as(a, c => c.query(`update public.transactions set note = 'x'`)); seen.push(await v()); await as(a, c => c.query('update public.securities set watched = true')); seen.push(await v()); await as(a, c => c.query('delete from public.transactions')); seen.push(await v())
+    expect(new Set(seen).size).toBe(5); const mine = await v(); await record(b, {}); expect(await v()).toBe(mine)
   })
 })

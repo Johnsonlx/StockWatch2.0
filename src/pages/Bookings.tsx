@@ -1,3 +1,4 @@
+import { ChangeLog } from '../ui/ChangeLog'
 import { useMemo, useState } from 'react'
 import { csvNum, toCsv } from '../core/csv'
 import { day, eur } from '../core/format'
@@ -6,7 +7,7 @@ import type { Transaction } from '../core/types'
 import { useDepot, useSave } from '../data/hooks'
 import { Confirm, download, Loading } from '../ui/basics'
 import { KINDS, TransactionForm } from '../ui/TransactionForm'
-import { describe } from './Security'
+import { describe } from '../ui/describe'
 
 export function Bookings({ find = '' }: { find?: string }) {
   const d = useDepot(), [kind, setKind] = useState('all'), [q, setQ] = useState(find), [shown, setShown] = useState(100), [edit, setEdit] = useState<Transaction | null>(null), [gone, setGone] = useState<Transaction | null>(null)
@@ -25,6 +26,7 @@ export function Bookings({ find = '' }: { find?: string }) {
           <div className="r">{t.kind !== 'split' && <b>{eur(t.kind === 'buy' ? eurValue(t).neg() : eurValue(t))}</b>}</div>
           <div className="row-actions"><button className="link" onClick={() => setEdit(t)}>Ändern</button><button className="link" onClick={() => setGone(t)}>Löschen</button></div></li>)}</ul>}
       {rows.length > shown && <p className="center"><button onClick={() => setShown(shown + 200)}>Weitere {Math.min(200, rows.length - shown)} von {rows.length} anzeigen</button></p>}
+      <ChangeLog />
       {edit && <TransactionForm preset={{ security: sec.get(edit.security_id)!, edit }} onClose={() => setEdit(null)} />}
       {gone && <Confirm title="Buchung löschen?" action="Buchung löschen" busy={del.isPending} onClose={() => setGone(null)} onYes={() => del.mutate(gone.id, { onSettled: () => setGone(null) })} text={`${KINDS[gone.kind]} ${sec.get(gone.security_id)?.name} vom ${day(gone.trade_date)}: ${describe(gone)}. Bestand und Ergebnisse werden neu berechnet.`} />}
     </>)
