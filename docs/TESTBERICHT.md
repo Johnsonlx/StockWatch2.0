@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 27. Dezember 2026, Version 5.0, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
+Stand 27. Dezember 2026, Version 5.1, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 116 | 0 |
+| Rechenkern, Import, Anbieterformate | 106 | 0 |
 | Datenbank auf echtem PostgreSQL | 39 | 0 |
-| Browser (Chromium) | 51 | 0 |
-| **Summe** | **206** | **0** |
+| Browser (Chromium) | 52 | 0 |
+| **Summe** | **197** | **0** |
 
-Der Browserlauf umfasst 46 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 47 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -36,7 +36,7 @@ Der Browserlauf umfasst 46 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Synchronisierung | gegen Nachbau getestet | zwei Geräte, Änderungskonflikt, gleichzeitiger Verkauf (20 Läufe), abgebrochene Verbindung |
 | Sicherheit | erfolgreich getestet | fremde Daten unsichtbar, ohne Anmeldung kein Zugriff, Skript-Einschleusung in einer Notiz, keine Geheimnisse in der Auslieferung, `npm audit` ohne Fund |
 | Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
-| Design | erfolgreich getestet | Kontrast aller Texte nach WCAG AA in beiden Designs, Umschalten und Speichern, Folgen der Geräteeinstellung, Einblenden nur einmal, keine Animation bei „Bewegung reduzieren“, Chartwechsel im Mittel 40 ms |
+| Design | erfolgreich getestet | Kontrast aller Texte nach WCAG AA in allen drei Designs, Helligkeitsstufen, eigene Dashboard-Farbe je Design, Umschalten und Speichern, Folgen der Geräteeinstellung, Einblenden nur einmal, keine Animation bei „Bewegung reduzieren“, Chartwechsel im Mittel rund 50 ms |
 
 ## Beim Testen gefunden und behoben
 
@@ -60,7 +60,6 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 - **Marktvergleich, Dividendenrendite und Tageskurse in der App mit echten Kursen**: Das Antwortformat der Quelle wurde angesehen und stimmt, die Anzeige nicht geprüft
 - **Zwei echte Geräte** gegen das echte Projekt, Passwort zurücksetzen
 - **Firefox**: in der Testumgebung nicht verfügbar. **Echte Smartphones und Safari unter iOS**: nur über WebKit angenähert. Screenreader.
-- **Übernahme deiner tatsächlichen Altdaten**
 
 ## Geräte und Auflösungen (4.4, in 5.0 mit 11 Seiten wiederholt)
 

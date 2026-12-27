@@ -221,23 +221,14 @@ test('Sicherung, alles löschen, Wiederherstellen ohne Doppelungen', async ({ pa
   await expect(fact(page, 'Realisiert')).toHaveText('+15,00 €')
 })
 
-const OLD = { sw_p: JSON.stringify([{ id: '1', symbol: 'AAPL', name: 'Apple', currency: 'USD', targetPrice: 300, purchases: [{ id: 'b1', buyPrice: 110, shares: 10, buyDate: '2025-01-06', buyTime: '' }], sales: [{ id: 'v1', shares: 4, sellPrice: 165, sellDate: '2025-02-03', avgBuyPrice: 110, realizedPL: 220, adjustments: [] }] }]), sw_trades: JSON.stringify([{ id: 'v1', type: 'sell', symbol: 'AAPL', currency: 'USD', shares: 4, price: 165, avgBuyPrice: 110, date: '2025-02-03', realizedPL: 220 }, { id: 'v2', type: 'sell', symbol: 'SAP.DE', name: 'SAP', currency: 'EUR', shares: 2, price: 150, avgBuyPrice: 120, date: '2025-03-03', realizedPL: 60 }]), sw_wl: JSON.stringify([{ sym: 'BMW.DE', name: 'BMW' }]) }
-test('Altdaten aus Datei und alter Cloud', async ({ page }) => {
+test('Altdaten-Übernahme ist entfernt, früher übernommene Buchungen bleiben erhalten', async ({ page }) => {
   const email = await login(page)
-  await page.getByRole('link', { name: 'Einstellungen' }).click()
-  await page.locator('label', { hasText: 'Datei auswählen' }).locator('input').setInputFiles({ name: 'alt.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(OLD)) })
-  const d = page.getByRole('dialog')
-  await expect(d).toContainText('Bestand 6 Stück'); await expect(d).toContainText('1 Kauf rekonstruiert')
-  await d.getByRole('button', { name: '3 Aktien übernehmen' }).click(); await done(page)
-  await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
-  await expect(fact(page, 'Realisiert')).toHaveText('+260,00 €') // 4*(165-110)/1,1 + 60
-  await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('600,00 €')
-  // dieselben Daten aus der alten Cloud: alles schon vorhanden
-  await sql(page, `insert into sw_portfolio (id, user_id, symbol, target_price, name, currency, purchases) select 'x' || id, id, 'AAPL', 300, 'Apple', 'USD', '${JSON.stringify({ buys: JSON.parse(OLD.sw_p)[0].purchases, sales: JSON.parse(OLD.sw_p)[0].sales })}' from auth.users where email = '${email}'`)
-  await page.getByRole('link', { name: 'Einstellungen' }).click()
-  await page.getByRole('button', { name: 'Aus der alten Cloud laden' }).click()
-  await page.getByRole('button', { name: '1 Aktie übernehmen' }).click()
-  await expect(page.getByRole('status')).toContainText('0 Buchungen übernommen, 2 waren schon vorhanden')
+  await sql(page, `with u as (select id from auth.users where email = '${email}'), o as (insert into sw_portfolio (id, user_id, symbol, target_price, name, currency, purchases) select 'x' || id, id, 'AAPL', 300, 'Apple', 'USD', '[]' from u), s as (insert into public.securities (user_id, symbol, name, currency) select id, 'SAP.DE', 'SAP SE', 'EUR' from u returning id, user_id) insert into public.transactions (id, user_id, security_id, kind, trade_date, quantity, price, currency, fx_rate, import_ref) select gen_random_uuid(), user_id, id, 'buy', '2025-01-06', 10, 100, 'EUR', 1, 'legacy:SAP.DE:b1' from s`)
+  await page.reload(); await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('1.000,00 €')
+  await page.getByRole('link', { name: 'Einstellungen' }).click(); await expect(page.getByRole('heading', { name: 'Buchungen importieren' })).toBeVisible()
+  await expect(page.locator('main')).not.toContainText(/Altdaten|StockWatch 1 bis 3/)
+  const left = await page.request.post('/__sql', { data: { sql: `select (select count(*)::int from sw_portfolio p join auth.users u on u.id = p.user_id where u.email = '${email}') alt, (select count(*)::int from public.transactions t join auth.users u on u.id = t.user_id where u.email = '${email}') neu` } })
+  expect(await left.json()).toEqual([{ alt: 1, neu: 1 }])
 })
 
 test('Mehr als 1000 Buchungen werden vollständig geladen', async ({ page }) => {
@@ -261,20 +252,6 @@ test('Auslieferung enthält keine Geheimnisse und keine fremden Server', async (
   const js = await page.request.get('/').then(r => r.text()).then(h => page.request.get('/' + /assets\/index-[^"]+\.js/.exec(h)![0])).then(r => r.text())
   for (const s of ['sb_secret_test', 'service_role', 'FINNHUB', 'finnhub.io', 'allorigins', 'corsproxy', 'query1.finance']) expect(js.includes(s), s).toBe(false)
 
-})
-
-test('Werkzeug altdaten-sichern.html liefert eine importierbare Datei', async ({ page }) => {
-  await login(page)
-  await page.route('**/altdaten-sichern.html', r => r.fulfill({ path: 'tools/altdaten-sichern.html' }))
-  await page.evaluate(o => { for (const [k, v] of Object.entries(o)) localStorage.setItem(k, v) }, OLD)
-  await page.goto('/altdaten-sichern.html')
-  await expect(page.locator('#info')).toHaveText('Gefunden: 1 Positionen, 2 protokollierte Verkäufe, 1 Watchlist-Einträge.')
-  const dl = page.waitForEvent('download'); await page.getByRole('button').click()
-  const path = await (await dl).path()
-  await page.goto('/#/einstellungen')
-  await expect(page.getByRole('button', { name: 'Aus diesem Browser laden' })).toBeVisible()
-  await page.locator('label', { hasText: 'Datei auswählen' }).locator('input').setInputFiles(path)
-  await expect(page.getByRole('button', { name: '3 Aktien übernehmen' })).toBeEnabled()
 })
 
 test('Konto anlegen: Passwort-Vorgaben sind sichtbar und werden geprüft', async ({ page }) => {

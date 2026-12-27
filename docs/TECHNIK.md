@@ -13,7 +13,6 @@ tests/db        Datenbankregeln auf echtem PostgreSQL
 tests/e2e       Bedienung im Browser
 tests/stack     lokaler Nachbau der Supabase-Umgebung für die Browsertests
 tests/altsystem Nachweis der Altfehler
-tools/          Sicherung der Altdaten
 ```
 
 ## Datenbank

@@ -28,7 +28,7 @@ Für den echten Betrieb: [docs/EINRICHTUNG.md](docs/EINRICHTUNG.md)
 | [KONZEPT](docs/KONZEPT.md) | Architektur, Technikentscheidungen, Prioritäten |
 | [ERWEITERUNGEN](docs/ERWEITERUNGEN.md) | Konzept, Datenbankänderungen, Kosten und Grenzen der Versionen 4.1 und 4.2 |
 | [ABSCHLUSSBERICHT](docs/ABSCHLUSSBERICHT.md) | Ergebnis je Bereich, Schlüssel, offene Punkte |
-| [EINRICHTUNG](docs/EINRICHTUNG.md) | Installation, Konfiguration, Veröffentlichung, Altdaten |
+| [EINRICHTUNG](docs/EINRICHTUNG.md) | Installation, Konfiguration, Veröffentlichung |
 | [BERECHNUNG](docs/BERECHNUNG.md) | verbindliche Rechenregeln mit Beispielen |
 | [TECHNIK](docs/TECHNIK.md) | Datenbank, Kursdienst, Sicherheit, Weiterentwicklung |
 | [TESTBERICHT](docs/TESTBERICHT.md) | ausgeführte Tests, Ergebnisse, offene Prüfungen |

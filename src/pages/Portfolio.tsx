@@ -68,7 +68,7 @@ export function Portfolio() {
 /** Leerer Zustand für Dashboard und Portfolio */
 export function NoBookings() {
   const [form, setForm] = useState(false)
-  return <><div className="empty"><span className="empty-mark"><Icon name="line" /></span><h1>Noch keine Buchungen</h1><p>Erfasse deinen ersten Kauf. Depotwert, Ergebnis und Verlauf entstehen daraus automatisch.</p><button className="primary" onClick={() => setForm(true)}>Ersten Kauf erfassen</button><p>Du hast schon eine CSV-Datei deines Brokers? <a href="#/import">CSV importieren</a></p><p>Du hast schon Daten in der alten StockWatch-Version? <a href="#/einstellungen">Altdaten übernehmen</a></p></div>
+  return <><div className="empty"><span className="empty-mark"><Icon name="line" /></span><h1>Noch keine Buchungen</h1><p>Erfasse deinen ersten Kauf. Depotwert, Ergebnis und Verlauf entstehen daraus automatisch.</p><button className="primary" onClick={() => setForm(true)}>Ersten Kauf erfassen</button><p>Du hast schon eine CSV-Datei deines Brokers? <a href="#/import">CSV importieren</a></p></div>
     {form && <TransactionForm onClose={() => setForm(false)} />}</>
 }
 /** Nutzt die ohnehin geladene Kurshistorie, es entsteht kein zusätzlicher Abruf. */

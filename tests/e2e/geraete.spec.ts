@@ -56,10 +56,10 @@ test('Reiter führen im Hochformat zur richtigen Seite, auch nach Eingabe und Dr
   await goto(page, 'charts'); await page.getByRole('main').getByRole('combobox').fill('Apple'); await tabsUsable(page, 'nach Eingabe')
   await page.setViewportSize({ width: 844, height: 390 }); await tabsUsable(page, 'quer'); await page.setViewportSize({ width: 390, height: 844 }); await tabsUsable(page, 'wieder hoch')
 })
-test('Kauflimit und Verkaufsziel haben im Chart und an der Aktie verschiedene Farben, hell und dunkel', async ({ page }) => {
+test('Kauflimit und Verkaufsziel haben im Chart und an der Aktie verschiedene Farben, in allen drei Designs', async ({ page }) => {
   await depot(page)
-  for (const scheme of ['light', 'dark'] as const) {
-    await page.emulateMedia({ colorScheme: scheme }); await goto(page, 'charts/SAP.DE'); await expect(page.locator('.price-line.buy')).toHaveCount(1); await expect(page.locator('.price-line.sell')).toHaveCount(1)
+  for (const scheme of ['Hell', 'Mittel', 'Dunkel'] as const) {
+    await page.getByRole('radio', { name: scheme }).click(); await goto(page, 'charts/SAP.DE'); await expect(page.locator('.price-line.buy')).toHaveCount(1); await expect(page.locator('.price-line.sell')).toHaveCount(1)
     const c = (s: string, prop: string) => page.locator(s).first().evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop), buy = await c('.price-line.buy line', 'stroke'), sell = await c('.price-line.sell line', 'stroke'), price = await c('.value-line', 'stroke')
     expect(new Set([buy, sell, price]).size).toBe(3); await page.screenshot({ path: `/tmp/farben-${scheme}.png` })
     await page.getByRole('link', { name: 'Bestand und Buchungen' }).click(); expect(await page.locator('.goal.sell').first().evaluate(e => getComputedStyle(e, '::before').backgroundColor)).toBe(sell); expect(await page.locator('.goal:not(.sell)').first().evaluate(e => getComputedStyle(e, '::before').backgroundColor)).toBe(buy)

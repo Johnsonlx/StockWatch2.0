@@ -1,5 +1,4 @@
 import { isPrivate, MASK } from '../core/format'
-import type { LegacyDump } from '../core/legacy'
 import type { ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
 import type { Alert, AlertKind, AlertLogData, Extras, FxTable, History, Intraday, LogEntry, Prefs, Quote, SearchHit, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
@@ -20,7 +19,6 @@ export interface Store {
   deleteSecurity(id: string): Promise<void>
   importData(p: ImportPayload): Promise<ImportResult>
   deleteAll(): Promise<void>
-  loadLegacyCloud(): Promise<LegacyDump | null>
   /** geänderte und gelöschte Buchungen, neueste zuerst; null, solange die Datenbank dafür noch nicht erweitert ist */
   log(): Promise<LogEntry[] | null>
   /** Einstellungen, Freibeträge und Alarme; null, solange die Datenbank dafür noch nicht erweitert ist */

@@ -38,6 +38,6 @@ Eigenständiges Chart-Modul, fünf Farbthemen (jetzt hell und dunkel), Marktzeit
 
 1. Richtige Berechnung und Datensicherheit
 2. Buchen, Depot, Auswertung
-3. Watchlist, Altdatenübernahme, Sicherung
+3. Watchlist, Sicherung
 4. Erweiterungen 4.1 und 4.2: siehe [ERWEITERUNGEN](ERWEITERUNGEN.md)
 5. Denkbar später: Sparpläne

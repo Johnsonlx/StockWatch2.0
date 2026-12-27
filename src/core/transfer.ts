@@ -1,4 +1,4 @@
-/** Sicherung/Wiederherstellung und das gemeinsame Importformat (auch für Altdaten). */
+/** Sicherung/Wiederherstellung und das gemeinsame Importformat. */
 import { sortTx } from './ledger'
 import type { AlertKind, Extras, Prefs, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from './types'
 

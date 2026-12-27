@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Dialog, Icon, type IconName } from './basics'
 import { togglePrivate, usePrivate } from './privacy'
-import { setTheme, useDark } from './theme'
+import { LOOKS, setTheme, useLook } from './theme'
 import { TransactionForm } from './TransactionForm'
 
 type Item = { path: string; label: string; icon: IconName; /** auf kleinen Geräten unter „Mehr“ */ extra?: true }
@@ -21,7 +21,7 @@ function currentPath(page: string, id?: string) {
 export const Logo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#0d1c42" /><path d="M10 45 24 32l10 7 20-23v31H10z" fill="#9cd5ff" opacity=".25" /><path d="M10 45 24 32l10 7 20-23" fill="none" stroke="#9cd5ff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
 
 export function Shell({ page, id, children, leaveDemo }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined }) {
-  const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), dark = useDark()
+  const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), look = useLook()
   const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo, here = currentPath(page, id)
   // Auf kleinen Geräten steht „Kursalarme“ als Unterreiter unter „Watchlist“; der Reiter bleibt dort markiert.
   const inMore = ITEMS.find(i => i.path === here)?.extra
@@ -35,7 +35,7 @@ export function Shell({ page, id, children, leaveDemo }: { page: string; id?: st
         <nav aria-label="Hauptnavigation">{NAV.map((g, n) => <div key={n} className="nav-group" role={g.title ? 'group' : undefined} aria-label={g.title}>{g.title && <span aria-hidden="true">{g.title}</span>}{g.items.map(i => link(i))}</div>)}
           <button className="more-tab" aria-haspopup="dialog" aria-current={inMore ? 'true' : undefined} onClick={() => setMenu(true)}>Mehr</button></nav>
         <div className="tools">
-          <button className="icon" aria-label={dark ? 'Helles Design einschalten' : 'Dunkles Design einschalten'} title={dark ? 'Helles Design' : 'Dunkles Design'} onClick={() => setTheme(dark ? 'light' : 'dark')}><Icon name={dark ? 'sun' : 'moon'} /></button>
+          <div className="themes" role="radiogroup" aria-label="Design">{LOOKS.map(([k, l]) => <button key={k} className="icon" role="radio" aria-checked={look === k} aria-label={l} title={`Design: ${l}`} onClick={() => setTheme(k)}><Icon name={k} /></button>)}</div>
           <button className="icon" aria-pressed={hidden} aria-label="Beträge ausblenden" title={hidden ? 'Beträge wieder anzeigen' : 'Beträge ausblenden'} onClick={togglePrivate}><Icon name={hidden ? 'hide' : 'eye'} /></button>
         </div>
       </header>

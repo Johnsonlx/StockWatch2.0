@@ -79,7 +79,6 @@ export function demoStore(now = new Date()): Store {
     },
     async deleteAll() { securities = []; transactions = []; log.length = 0 },
     log: async () => [...log],
-    loadLegacyCloud: async () => null,
     extras: async () => structuredClone(extras),
     async savePrefs(p) { Object.assign(extras.prefs, p) },
     async saveAlertEmail(e) { extras.alertEmail = e.trim() || null },

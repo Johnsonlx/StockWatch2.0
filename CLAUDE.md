@@ -22,7 +22,7 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Rechenregeln: erst der Test in `tests/unit`, dann `src/core`. Betrifft es die Reihenfolge von Buchungen, auch `check_holdings` in der Datenbank anpassen.
 - Datenbank: immer eine neue Datei in `supabase/migrations`, bestehende nie ändern. Supabase lehnt UPDATE und DELETE ohne WHERE ab.
 - Nach Änderungen an `supabase/functions/market` auch `supabase/market-einfuegen.ts` angleichen. Das ist dieselbe Funktion in einer Datei zum Einfügen im Supabase-Dashboard.
-- Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Hell und dunkel immer beide prüfen.
+- Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Alle drei Designs (Hell, Mittel, Dunkel) und das Hauptfeld im Dashboard prüfen.
 
 ## Prüfen
 
@@ -46,9 +46,9 @@ Die Kursanbieter sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 27. Dezember 2026, Version 5.0)
+## Noch offen (Stand 27. Dezember 2026, Version 5.1)
 
 - Alarm mit einem echten Kurs an einem Handelstag
 - CSV-Export des eigenen Brokers
 - Charts, Marktvergleich und Dividendenrendite mit echten Kursen
-- Firefox, echte Smartphones, Übernahme der Altdaten
+- Firefox, echte Smartphones

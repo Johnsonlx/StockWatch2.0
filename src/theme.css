@@ -1,22 +1,25 @@
 /* Zentrales Designsystem. Farben, Größen und Bewegung werden nur hier festgelegt.
-   Hell: Papier und Tiefblau. Dunkel: Nachtblau mit warmem Creme als Schrift.
-   `.night` zeigt die dunkle Palette auch im hellen Design (Hauptfeld im Dashboard). */
+   Vier Farbsätze mit denselben Namen: Hell, Mittel, Dunkel und das Hauptfeld im Dashboard (`.night`).
+   Eine Farbe ändern heißt: hier den Wert ändern. Die Kontraste prüft tests/e2e/design.spec.ts. */
+
+/* ---------- Hell: warmes Papier und Tiefblau ---------- */
 :root{
   color-scheme:light;
-  /* Flächen */
-  --bg:#f5f6f1; --surface:#fff; --soft:#eaf0f4; --line:#d8dee5; --field-line:#8190a6;
+  /* Flächen; --dash ist der eigene Hintergrund des Dashboards */
+  --bg:#eceae2; --dash:#dbe5ea; --surface:#fbfaf5; --soft:#e7e8e2; --pick:#fbfaf5; --line:#d1d1c7; --field-line:#7c879a;
   /* Schrift */
-  --ink:#0e1b3d; --sub:#4d5d78;
-  /* Akzent */
-  --accent:#22498f; --accent-hover:#183770; --on-accent:#fff; --accent-soft:#e0ecf8;
+  --ink:#0f1c3b; --sub:#47546b;
+  /* Akzent, Hover und aktiver Zustand */
+  --accent:#22498f; --accent-hover:#183770; --on-accent:#fff; --accent-soft:#d8e4f0;
   /* Finanzdaten: immer zusammen mit Vorzeichen verwenden */
-  --pos:#0a6b47; --neg:#a8322a; --c-pos:#0f8a5c; --c-neg:#c54a3f;
+  --pos:#08623f; --neg:#a02c24; --c-pos:#0f8a5c; --c-neg:#c04a3f;
   /* Diagramme */
-  --c-line:#1f6fb5; --second:#a65b00; --base:#75839a; --buy:#0f8a5c; --sell:#7a4fb5; --grid:#e2e7ec;
+  --c-line:#1f6fb5; --on-line:#fff; --second:#985200; --base:#707d92; --buy:#0f8558; --sell:#7a4fb5; --grid:#dfdfd6;
   /* Hinweise */
-  --warn-bg:#fff3cf; --warn-ink:#5c4400; --shade:rgba(8,15,38,.45);
+  --warn-bg:#fbecc0; --warn-ink:#5a4200; --shade:rgba(15,28,59,.45);
   /* Tiefe */
-  --shadow-1:0 1px 2px rgba(14,27,61,.05); --shadow-2:0 2px 6px rgba(14,27,61,.08),0 12px 32px rgba(14,27,61,.14);
+  --shadow-1:0 1px 2px rgba(40,38,24,.07); --shadow-2:0 2px 6px rgba(40,38,24,.1),0 12px 32px rgba(40,38,24,.18);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235b6880' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   /* Schrift */
   --font:'Hanken Grotesk Variable',system-ui,sans-serif;
   --t-xs:.8rem; --t-s:.875rem; --t-m:1rem; --t-l:1.15rem; --t-xl:1.6rem; --t-xxl:clamp(2.2rem,4.6vw,3.4rem);
@@ -28,15 +31,43 @@
   --fast:.12s; --normal:.2s; --ease:cubic-bezier(.2,.7,.3,1);
   --rail:15.5rem;
 }
-:root[data-theme=dark],.night{
-  color-scheme:dark;
-  --bg:#080f26; --surface:#101b3e; --soft:#1a274f; --line:#2a3a69; --field-line:#6678ab;
-  --ink:#f6f0dc; --sub:#aab6d6;
-  --accent:#9cd5ff; --accent-hover:#c3e6ff; --on-accent:#08142f; --accent-soft:#1b3363;
-  --pos:#6adba8; --neg:#ffa59b; --c-pos:#2fa877; --c-neg:#e06c60;
-  --c-line:#4a9fe3; --second:#c98a1e; --base:#8795bd; --buy:#2fa877; --sell:#a080ec; --grid:#223058;
-  --warn-bg:#3d3214; --warn-ink:#ffe3a0; --shade:rgba(2,5,16,.68);
-  --shadow-1:none; --shadow-2:0 2px 6px rgba(0,0,0,.3),0 14px 36px rgba(0,0,0,.45);
+
+/* ---------- Mittel: Sandstein und Schiefer ---------- */
+:root[data-theme=mid]{
+  --bg:#aaa9a5; --dash:#9eabb1; --surface:#c9c8c3; --soft:#bab8b3; --pick:#d3d2cd; --line:#a5a4a0; --field-line:#5b6270;
+  --ink:#141b29; --sub:#30394a;
+  --accent:#143566; --accent-hover:#0c274e; --on-accent:#f3f0e6; --accent-soft:#a9b8c6;
+  --pos:#053f29; --neg:#74160f; --c-pos:#08663f; --c-neg:#9a2f26;
+  --c-line:#185082; --on-line:#f3f0e6; --second:#7a4000; --base:#5a6270; --buy:#08663f; --sell:#5f3b96; --grid:#b7b5b0;
+  --warn-bg:#d9c48a; --warn-ink:#3d2c00; --shade:rgba(20,24,34,.5);
+  --shadow-1:0 1px 2px rgba(30,28,20,.14); --shadow-2:0 2px 6px rgba(30,28,20,.16),0 12px 32px rgba(30,28,20,.28);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2330394a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
-.night{--surface:#0d1c42;--soft:#1b2d5e;--line:#2c4076;--grid:#22356a}
+
+/* ---------- Dunkel: Anthrazit mit warmer Schrift ---------- */
+:root[data-theme=dark]{
+  color-scheme:dark;
+  --bg:#242b36; --dash:#223042; --surface:#313a47; --soft:#3c4655; --pick:#55647a; --line:#4b5768; --field-line:#8f9bad;
+  --ink:#f3eee0; --sub:#c1cad6;
+  --accent:#a3d0f0; --accent-hover:#c4e2f7; --on-accent:#10202f; --accent-soft:#38506a;
+  --pos:#87dab0; --neg:#f8b3ab; --c-pos:#3fae80; --c-neg:#de7b72;
+  --c-line:#64a9e0; --on-line:#10202f; --second:#d19a42; --base:#9da9b9; --buy:#3fae80; --sell:#b29aef; --grid:#424d5c;
+  --warn-bg:#4a4024; --warn-ink:#f7dea2; --shade:rgba(10,13,18,.62);
+  --shadow-1:none; --shadow-2:0 2px 6px rgba(0,0,0,.22),0 14px 36px rgba(0,0,0,.34);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b9c3d0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+
+/* ---------- Hauptfeld im Dashboard: gleicher Aufbau, je Design ein eigenes Blau ---------- */
+.night{
+  color-scheme:dark;
+  --bg:#1b3460; --surface:#1b3460; --soft:#27447a; --line:#35528a; --field-line:#8ba1c7; --grid:#2c487c;
+  --ink:#f8f3e3; --sub:#c0cde4;
+  --accent:#a9d6f5; --accent-hover:#c9e6fa; --on-accent:#0f2142; --accent-soft:#2c4b80;
+  --pos:#83dfb3; --neg:#ffb4ab; --c-pos:#3bab7c; --c-neg:#dd756b;
+  --c-line:#6db2e8; --on-line:#0f2142; --second:#dba548; --base:#a5b4cf; --buy:#3bab7c; --sell:#ab90ee;
+  --warn-bg:#4a4024; --warn-ink:#f7dea2;
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c0cde4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+[data-theme=mid] .night{--bg:#33455a;--surface:#33455a;--soft:#40546b;--line:#546a84;--field-line:#9fb0c3;--grid:#435871;--on-accent:#1a2838;--on-line:#142232;--accent-soft:#40546b}
+[data-theme=dark] .night{--bg:#324a6e;--surface:#324a6e;--soft:#3d567c;--line:#506b94;--field-line:#9db0d0;--grid:#415b82;--on-line:#10203a;--accent-soft:#3d567c;--neg:#ffc2ba}
 @media (prefers-reduced-motion:reduce){:root{--fast:0s;--normal:0s}}

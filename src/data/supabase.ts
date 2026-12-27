@@ -1,5 +1,4 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import { readLegacyCloud } from '../core/legacy'
 import type { Alert, AlertEvent, AlertLogData, Extras, Intraday, LogEntry, Prefs, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Depot, type Store } from './store'
 
@@ -77,11 +76,6 @@ export function supabaseStore(sb: SupabaseClient): Store {
     async deleteSecurity(id) { check(await sb.from('securities').delete().eq('id', id)) },
     async importData(p) { return check(await sb.rpc('import_data', { p_securities: p.securities, p_transactions: p.transactions })) },
     async deleteAll() { check(await sb.rpc('delete_all_data')) },
-    async loadLegacyCloud() {
-      const [p, u] = await Promise.all([sb.from('sw_portfolio').select('*'), sb.from('sw_userdata').select('*').maybeSingle()])
-      if (p.error) return null // Tabellen der Vorversion gibt es in diesem Projekt nicht
-      return p.data.length || u.data ? readLegacyCloud(p.data, u.data) : null
-    },
     async extras(): Promise<Extras | null> {
       const missing = (e: { code?: string } | null) => e?.code === '42P01' || e?.code === 'PGRST205' || e?.code === 'PGRST202'
       const [s, y, a, r] = await Promise.all([sb.from('user_settings').select('prefs,alert_email').maybeSingle(), sb.from('tax_years').select('*').order('year'), sb.from('alerts').select(ALERT).order('created_at'), sb.rpc('alert_status')])
