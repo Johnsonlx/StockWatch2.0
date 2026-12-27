@@ -10,7 +10,7 @@ async function login(page: Page) {
   const email = `x${Date.now()}${n++}@test.de`
   await page.goto('/'); await page.getByRole('button', { name: 'Konto anlegen' }).click()
   await page.getByLabel('E-Mail').fill(email); await page.getByRole('textbox', { name: /^Passwort/ }).fill('ein-langes-passwort')
-  await page.getByRole('button', { name: 'Konto anlegen' }).click(); await expect(page.getByRole('navigation')).toBeVisible()
+  await page.getByRole('button', { name: 'Konto anlegen' }).click(); await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible()
   return email
 }
 /** Buchungen direkt in die Datenbank, die Eingabe selbst prüft app.spec.ts */
@@ -41,6 +41,7 @@ test('Startseite: Kennzahlen, Tagesbewegungen, Mini-Kurven, Aufteilung nach Akti
   await page.reload(); await expect(fact(page, 'Eingesetztes Kapital')).toBeVisible()
   const moves = page.locator('section[aria-labelledby=bewegung]')
   await expect(moves.locator('.moves').first()).toContainText('SAP.DE AG'); await expect(moves.locator('.moves').last()).toContainText('BMW.DE AG')
+  await expect(page.locator('section[aria-labelledby=groesste] li')).toHaveCount(3); await goto(page, 'portfolio')
   await expect(page.locator('.c-spark .spark.pos, .c-spark .spark.neg')).toHaveCount(3)
   const a = page.locator('section[aria-labelledby=aufteilung]')
   await expect(a.locator('li .share-num').first()).toHaveText('60,0 % 600,00 €'); await expect(a.locator('.risk')).toContainText('SAP.DE AG (60 %)')
@@ -148,9 +149,9 @@ test('Privatmodus: keine Beträge in keiner Ansicht, Prozente bleiben, Daten unv
   const before = await page.locator('.big').textContent()
   await page.getByRole('button', { name: 'Beträge ausblenden' }).click()
   await expect(page.locator('.big')).toHaveText('•••••• €'); await page.getByText('Weitere Kennzahlen').click()
-  const id = await page.locator('.positions a').first().getAttribute('href')
+  const id = await page.locator('section[aria-labelledby=groesste] li a').first().getAttribute('href')
   // Geldbeträge in Euro dürfen nur noch als Börsenkurs vorkommen
-  for (const h of ['', id!.slice(2), 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'buchungen']) {
+  for (const h of ['', 'portfolio', id!.slice(2), 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'buchungen']) {
     await goto(page, h); await page.waitForTimeout(400)
     for (const s of await page.locator('details').all()) await s.evaluate(e => { (e as HTMLDetailsElement).open = true })
     const leaks = await page.evaluate(() => {
@@ -184,7 +185,7 @@ test('Neue Seiten auf 320 und 390 px ohne Überlauf', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click()
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const h of ['', 'charts', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'watchlist/alarme', 'import']) { await goto(page, h); await page.waitForTimeout(300); await noOverflow(page); if (width === 390) await page.screenshot({ path: `/tmp/m-${h.replace('/', '-') || 'start'}.png`, fullPage: true }) }
+    for (const h of ['', 'portfolio', 'charts', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'watchlist/alarme', 'import']) { await goto(page, h); await page.waitForTimeout(300); await noOverflow(page); if (width === 390) await page.screenshot({ path: `/tmp/m-${h.replace('/', '-') || 'start'}.png`, fullPage: true }) }
     await goto(page, 'import'); await csv(page, 'scalable.csv', SCALABLE.replaceAll('DE0007164600', 'NLE.DEMO').replaceAll('\nSAP', '')); await page.waitForTimeout(500); await noOverflow(page); if (width === 390) await page.screenshot({ path: '/tmp/m-import2.png', fullPage: true })
     await goto(page, '')
     await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible(); await noOverflow(page); await page.reload(); await page.getByRole('button', { name: 'Demo ansehen' }).click()
@@ -216,8 +217,9 @@ test('Abgleich lädt Buchungen nur bei Änderungen neu', async ({ page }) => {
 test('Fehlender Aktiensplit ist auf der Startseite sichtbar, lässt sich dort buchen oder bestätigen', async ({ page }) => {
   const email = await login(page); await seed(page, email, [['NVDA', 'USD', 'buy', '2024-05-06', 2, 900], ['SAP.DE', 'EUR', 'buy', '2025-01-06', 1, 100]])
   const row = page.locator('.positions tbody tr', { hasText: 'NVDA' }), note = page.locator('.splits')
+  await expect(page.locator('.headline')).toContainText('ein Aktiensplit fehlt'); await expect(note).toContainText('NVDA AG'); await goto(page, 'portfolio')
   await expect(row).toContainText('Split 1 zu 10 fehlt'); await expect(row).toContainText('vorläufig'); await expect(row).toHaveClass('attention'); await expect(row.locator('.c-gain .neg')).toHaveCount(0)
-  await expect(page.locator('.positions tbody tr', { hasText: 'SAP.DE' })).not.toHaveClass('attention'); await expect(page.locator('.headline')).toContainText('ein Aktiensplit fehlt')
+  await expect(page.locator('.positions tbody tr', { hasText: 'SAP.DE' })).not.toHaveClass('attention')
   await expect(note).toContainText('NVDA AG: Aktiensplit 1 zu 10 am 10.06.2024'); await page.screenshot({ path: '/tmp/split.png' })
   for (const width of [320, 390]) { await page.setViewportSize({ width, height: 844 }); await noOverflow(page) } await page.screenshot({ path: '/tmp/split-m.png', fullPage: true })
   // bestätigen blendet dauerhaft aus

@@ -1,0 +1,42 @@
+/* Zentrales Designsystem. Farben, Größen und Bewegung werden nur hier festgelegt.
+   Hell: Papier und Tiefblau. Dunkel: Nachtblau mit warmem Creme als Schrift.
+   `.night` zeigt die dunkle Palette auch im hellen Design (Hauptfeld im Dashboard). */
+:root{
+  color-scheme:light;
+  /* Flächen */
+  --bg:#f5f6f1; --surface:#fff; --soft:#eaf0f4; --line:#d8dee5; --field-line:#8190a6;
+  /* Schrift */
+  --ink:#0e1b3d; --sub:#4d5d78;
+  /* Akzent */
+  --accent:#22498f; --accent-hover:#183770; --on-accent:#fff; --accent-soft:#e0ecf8;
+  /* Finanzdaten: immer zusammen mit Vorzeichen verwenden */
+  --pos:#0a6b47; --neg:#a8322a; --c-pos:#0f8a5c; --c-neg:#c54a3f;
+  /* Diagramme */
+  --c-line:#1f6fb5; --second:#a65b00; --base:#75839a; --buy:#0f8a5c; --sell:#7a4fb5; --grid:#e2e7ec;
+  /* Hinweise */
+  --warn-bg:#fff3cf; --warn-ink:#5c4400; --shade:rgba(8,15,38,.45);
+  /* Tiefe */
+  --shadow-1:0 1px 2px rgba(14,27,61,.05); --shadow-2:0 2px 6px rgba(14,27,61,.08),0 12px 32px rgba(14,27,61,.14);
+  /* Schrift */
+  --font:'Hanken Grotesk Variable',system-ui,sans-serif;
+  --t-xs:.8rem; --t-s:.875rem; --t-m:1rem; --t-l:1.15rem; --t-xl:1.6rem; --t-xxl:clamp(2.2rem,4.6vw,3.4rem);
+  /* Abstände */
+  --s1:.25rem; --s2:.5rem; --s3:.75rem; --s4:1rem; --s5:1.5rem; --s6:2rem;
+  /* Rundungen: je größer das Element, desto größer der Radius */
+  --r-s:5px; --r-m:9px; --r-l:16px;
+  /* Bewegung */
+  --fast:.12s; --normal:.2s; --ease:cubic-bezier(.2,.7,.3,1);
+  --rail:15.5rem;
+}
+:root[data-theme=dark],.night{
+  color-scheme:dark;
+  --bg:#080f26; --surface:#101b3e; --soft:#1a274f; --line:#2a3a69; --field-line:#6678ab;
+  --ink:#f6f0dc; --sub:#aab6d6;
+  --accent:#9cd5ff; --accent-hover:#c3e6ff; --on-accent:#08142f; --accent-soft:#1b3363;
+  --pos:#6adba8; --neg:#ffa59b; --c-pos:#2fa877; --c-neg:#e06c60;
+  --c-line:#4a9fe3; --second:#c98a1e; --base:#8795bd; --buy:#2fa877; --sell:#a080ec; --grid:#223058;
+  --warn-bg:#3d3214; --warn-ink:#ffe3a0; --shade:rgba(2,5,16,.68);
+  --shadow-1:none; --shadow-2:0 2px 6px rgba(0,0,0,.3),0 14px 36px rgba(0,0,0,.45);
+}
+.night{--surface:#0d1c42;--soft:#1b2d5e;--line:#2c4076;--grid:#22356a}
+@media (prefers-reduced-motion:reduce){:root{--fast:0s;--normal:0s}}

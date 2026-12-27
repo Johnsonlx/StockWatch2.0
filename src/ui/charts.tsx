@@ -14,6 +14,8 @@ export function ticks(min: number, max: number, count = 4): number[] {
   for (let v = Math.floor(min / step) * step; ; v += step) { out.push(Number(v.toPrecision(12))); if (v >= max) return out }
 }
 const axis = (v: number, all: number[]) => { const step = Math.abs((all[1] ?? 1) - (all[0] ?? 0)); return num(v, step < 1 ? 2 : step < 2.6 && step % 1 ? 1 : 0) }
+/** Letzter Wert als Schild an der Achse: Depotwert in ganzen Euro, Kurse mit Cent */
+const now = (v: number, sensitive?: boolean) => num(v, sensitive ? 0 : 2)
 /** Mini-Kurve ohne Achsen, rein zur Orientierung; die Zahl darunter trägt die Aussage. */
 export function Spark({ values, tone }: { values?: number[] | undefined; tone: 'pos' | 'neg' }) {
   if (!values || values.length < 2) return <svg className="spark" viewBox="0 0 100 30" aria-hidden="true" />
@@ -38,7 +40,7 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
     const vals = points.flatMap(p => (p.base == null ? [p.value] : [p.value, p.base]))
     if (level) vals.push(level.value)
     const lo = zero ? 0 : Math.min(...vals), hi = Math.max(...vals), ys = ticks(lo, hi)
-    const box = { l: 2, r: w - Math.max(...ys.map(v => axis(v, ys).length)) * 7.2 - 10, t: 10, b: height - 24 }
+    const box = { l: 2, r: w - Math.max(...ys.map(v => axis(v, ys).length), (second ? '' : now(points.at(-1)!.value, sensitive)).length) * 7.4 - 14, t: 10, b: height - 24 }
     // Innerhalb eines Tages zählt die Reihenfolge, damit Nächte und Wochenenden keine Lücken reißen.
     const order = new Map(points.map((p, i) => [p.date, i]))
     const time = (d: string) => (intraday ? order.get(d)! : Date.parse(d))
@@ -61,7 +63,7 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
       for (let yy = d.getUTCFullYear(), mm = d.getUTCMonth() + 1; ; mm++) { if (mm > 11) { mm = 0; yy++ } const at = Date.UTC(yy, mm, 1); if (at > t1) break; if ((yy * 12 + mm) % every === 0) xt.push({ x: x(new Date(at).toISOString().slice(0, 10)), text: mm === 0 || every >= 12 ? String(yy) : MONTHS[mm]! }) }
     }
     return { box, ys, x, y, xt, line: path(p => p.value), steps, other: second ? path(p => p.base ?? 0) : '' }
-  }, [w, points, height, level, zero, intraday, second])
+  }, [w, points, height, level, zero, intraday, second, sensitive])
   const at = hover == null ? null : points[Math.min(hover, points.length - 1)]
   const move = (clientX: number) => {
     if (!g || !ref.current) return
@@ -78,7 +80,7 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
     return v > 0 ? Number((Math.round(v / step) * step).toPrecision(8)) : null
   }
   const inside = g ? lines.filter(l => l.value >= g.ys[0]! && l.value <= g.ys.at(-1)!) : []
-  const hasBase = points.some(p => p.base != null), area = hasBase && !second
+  const last = points.at(-1)!, hasBase = points.some(p => p.base != null), area = hasBase && !second
   return (
     <figure className="chart">
       <div className="legend" aria-hidden="true"><span><i className="k-line" />{valueName}</span>{hasBase && <span><i className={second ? 'k-second' : 'k-base'} />{baseName}</span>}{level && <span><i className="k-base" />{level.name}</span>}{marks.some(m => m.kind === 'buy') && <span><i className="k-buy" />Kauf</span>}{marks.some(m => m.kind === 'sell') && <span><i className="k-sell" />Verkauf</span>}</div>
@@ -89,15 +91,18 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
           {area && <defs>
             <clipPath id={uid + 'u'}><path d={`${g.steps}L${g.box.r} 0L${g.box.l} 0Z`} /></clipPath>
             <clipPath id={uid + 'd'}><path d={`${g.steps}L${g.box.r} ${height}L${g.box.l} ${height}Z`} /></clipPath></defs>}
-          {g.ys.map(v => <g key={v}><line className="grid" x1={g.box.l} x2={g.box.r} y1={g.y(v)} y2={g.y(v)} /><text className="tick" x={w - 2} y={g.y(v) + 4} textAnchor="end">{sensitive && isPrivate() ? '•••' : axis(v, g.ys)}</text></g>)}
+          {g.ys.map(v => <g key={v}><line className="grid" x1={g.box.l} x2={g.box.r} y1={g.y(v)} y2={g.y(v)} />{(second || Math.abs(g.y(v) - g.y(last.value)) > 15 || (sensitive && isPrivate())) && <text className="tick" x={w - 4} y={g.y(v) + 4} textAnchor="end">{sensitive && isPrivate() ? '•••' : axis(v, g.ys)}</text>}</g>)}
           {g.xt.filter(t => t.x < g.box.r - 16).map(t => <text key={t.x} className="tick" x={t.x} y={height - 5}>{t.text}</text>)}
           {second && <path className="second-line" d={g.other} />}
           {area && <><path className="gain-area" clipPath={`url(#${uid}u)`} d={`${g.line}L${g.box.r} ${g.box.b}L${g.box.l} ${g.box.b}Z`} />
             <path className="loss-area" clipPath={`url(#${uid}d)`} d={`${g.line}L${g.box.r} 0L${g.box.l} 0Z`} /><path className="base-line" d={g.steps} /></>}
           {level && <line className="base-line" x1={g.box.l} x2={g.box.r} y1={g.y(level.value)} y2={g.y(level.value)} />}
+          {!hasBase && <path className="value-area" d={`${g.line}L${g.box.r} ${g.box.b}L${g.box.l} ${g.box.b}Z`} />}
           <path className="value-line" d={g.line} />
           {inside.map(l => <g key={l.name + l.value} className={`price-line ${l.tone ?? ''}`}><line x1={g.box.l} x2={g.box.r} y1={g.y(l.value)} y2={g.y(l.value)} /><text x={l.tone === 'sell' ? g.box.r - 4 : g.box.l + 4} textAnchor={l.tone === 'sell' ? 'end' : 'start'} y={g.y(l.value) + (g.y(l.value) < 22 ? 14 : -5)}>{l.name} {num(l.value, 2, 4)}</text></g>)}
           {marks.map((m, i) => { const p = points.filter(q => q.date <= m.date).at(-1); if (!p) return null; const X = g.x(p.date), Y = g.y(p.value); return <path key={i} className={`mark ${m.kind}`} d={m.kind === 'buy' ? `M${X} ${Y - 7}l7 12h-14z` : `M${X} ${Y + 7}l7 -12h-14z`} /> })}
+          {!at && <circle className="dot" cx={g.x(last.date)} cy={g.y(last.value)} r={4} />}
+          {!second && !(sensitive && isPrivate()) && <g className="now"><rect x={g.box.r + 3} y={g.y(last.value) - 9} width={w - g.box.r - 3} height={18} rx={4} /><text x={w - 4} y={g.y(last.value) + 4} textAnchor="end">{now(last.value, sensitive)}</text></g>}
           {at && <><line className="cross" x1={g.x(at.date)} x2={g.x(at.date)} y1={g.box.t} y2={g.box.b} /><circle className="dot" cx={g.x(at.date)} cy={g.y(at.value)} r={4.5} /></>}
         </svg>}
         {g && at && <div className="tip" style={g.x(at.date) > w / 2 ? { right: w - g.x(at.date) + 12 } : { left: g.x(at.date) + 12 }}>

@@ -9,7 +9,7 @@ import { BarChart } from '../ui/charts'
 import { Allowance } from './Allowance'
 import { Dividends } from './Dividends'
 
-const TABS = [['', 'Verkäufe'], ['dividenden', 'Dividenden'], ['freibetrag', 'Freibetrag']] as const
+const TABS = [['', 'Trades'], ['dividenden', 'Dividenden'], ['freibetrag', 'Freibetrag']] as const
 export function Analysis({ tab = '' }: { tab?: string }) {
   const d = useDepot()
   if (!d.depot.data) return <Loading d={d} />
@@ -36,7 +36,7 @@ function Sales() {
     ...list.map(t => [day(t.date), name.get(t.securityId)!.symbol, name.get(t.securityId)!.name, csvNum(t.quantity, 6), csvNum(t.price, 4), t.currency, csvNum(t.proceeds), csvNum(t.cost), csvNum(t.profit), csvNum(t.roi), t.holdingDays])]), 'text/csv;charset=utf-8')
   return (
     <>
-      <div className="bar-head"><h1>Verkäufe</h1><select aria-label="Zeitraum" value={span} onChange={e => setSpan(e.target.value)}><option value="all">Gesamter Zeitraum</option><option value="12">Letzte 12 Monate</option>{years.map(y => <option key={y}>{y}</option>)}</select></div>
+      <div className="bar-head"><h1>Trades</h1><select aria-label="Zeitraum" value={span} onChange={e => setSpan(e.target.value)}><option value="all">Gesamter Zeitraum</option><option value="12">Letzte 12 Monate</option>{years.map(y => <option key={y}>{y}</option>)}</select></div>
       <section className="lead"><div className="lead-main"><h2>Realisiertes Ergebnis</h2><p className="big"><Gain v={s.profit} /></p><p className="quiet">{s.count} {s.count === 1 ? 'Verkauf' : 'Verkäufe'}, Rendite auf den Einstand <Percent v={s.roi} /></p></div>
         <dl className="facts">
           <Fact label="Gewinnquote" hint={`${s.wins} im Plus, ${s.losses} im Minus${s.even ? `, ${s.even} ausgeglichen` : ''}`}>{pct(s.winRate, 1)}</Fact>

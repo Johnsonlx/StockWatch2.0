@@ -13,7 +13,7 @@ async function login(page: Page, email = mail(), create = true) {
   await page.getByLabel('E-Mail').fill(email)
   await page.getByRole('textbox', { name: /^Passwort/ }).fill(PASS)
   await page.getByRole('button', { name: create ? 'Konto anlegen' : 'Anmelden' }).click()
-  await expect(page.getByRole('navigation')).toBeVisible()
+  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible()
   return email
 }
 interface B { kind?: string; symbol?: string; date?: string; qty?: string; price?: string; fee?: string; currency?: string; rate?: string; amount?: string }
@@ -51,6 +51,7 @@ test('Kauf, Nachkauf, Teilverkauf, Komplettverkauf und Neukauf rechnen richtig',
   await expect(page.locator('.big')).toHaveText('2.000,00 €')
   await book(page, { qty: '10', price: '150,50', date: '2025-02-03' }); await done(page)
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('2.515,00 €')
+  await expect(page.locator('.lead-main .changed')).toHaveText('4.000,00 €') // geänderter Betrag wird kurz hervorgehoben
   await expect(fact(page, 'Nicht realisiert')).toContainText('+1.485,00 €')
   // 15 Stück zu 180: Erlös 2.700 - 5 Gebühr; Einstand 1.010 + 5*150,5 = 1.762,50 -> 932,50
   await book(page, { kind: 'Verkauf', qty: '15', price: '180', fee: '5', date: '2025-03-03' }); await done(page)
@@ -60,13 +61,14 @@ test('Kauf, Nachkauf, Teilverkauf, Komplettverkauf und Neukauf rechnen richtig',
   await book(page, { kind: 'Verkauf', qty: '5', price: '150,50', date: '2025-03-04' }); await done(page)
   await expect(page.locator('.big')).toHaveText('0,00 €')
   await expect(fact(page, 'Realisiert')).toHaveText('+932,50 €')
-  await page.getByLabel('Filter').selectOption('closed')
+  await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await page.getByLabel('Filter').selectOption('closed')
   await expect(page.locator('.positions tbody tr')).toHaveCount(1)
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
   await book(page, { qty: '2', price: '190', date: '2025-04-01' }); await done(page)
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('380,00 €')
   await page.reload()
   await expect(fact(page, 'Realisiert')).toHaveText('+932,50 €')
-  await page.getByRole('link', { name: 'Auswertung' }).click()
+  await page.getByRole('link', { name: 'Trades' }).click()
   await expect(page.locator('.big')).toHaveText('+932,50 €')
   await expect(fact(page, 'Gewinnquote')).toHaveText('50,0 %') // zweiter Verkauf exakt ausgeglichen
   await page.getByRole('button', { name: 'Rechnung zeigen' }).last().click()
@@ -98,7 +100,7 @@ test('Fremdwährung: EZB-Kurs des Tages, eigener Kurs, Pence', async ({ page }) 
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('1.170,00 €')
   await book(page, { symbol: 'SHEL.L', qty: '1', price: '25,50' }); await done(page)
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('1.200,00 €') // 25,50 GBP / 0,85
-  await expect(page.locator('.positions tr', { hasText: 'Shell' })).toContainText('26,00 GBP')
+  await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await expect(page.locator('.positions tr', { hasText: 'Shell' })).toContainText('26,00 GBP')
 })
 
 test('Dividende und Split; historischer Schlusskurs ist der damals gehandelte', async ({ page }) => {
@@ -110,7 +112,7 @@ test('Dividende und Split; historischer Schlusskurs ist der damals gehandelte', 
   await d.getByRole('button', { name: 'Schlusskurs des Tages übernehmen' }).click()
   await expect(d.getByLabel('Kurs je Stück')).toHaveValue(/^1[01]\d\d|^1[23]\d\d/) // rund 1.200 USD vor dem 10:1-Split
   await d.getByRole('button', { name: 'Kauf buchen' }).click(); await done(page)
-  await page.locator('.positions').getByRole('link', { name: 'NVIDIA' }).click()
+  await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await page.locator('.positions').getByRole('link', { name: 'NVIDIA' }).click()
   await expect(page.getByRole('alert')).toContainText('Aktiensplit 1 zu 10')
   await page.getByRole('button', { name: 'Split buchen' }).click()
   await page.getByRole('dialog').getByRole('button', { name: 'Aktiensplit buchen' }).click(); await done(page)
@@ -199,7 +201,7 @@ test('Watchlist: beobachten, Kauflimit, ins Depot übernehmen, entfernen', async
   await expect(page.locator('.entries li')).toContainText('im Depot')
   await page.getByRole('button', { name: 'Entfernen' }).click()
   await expect(page.locator('.entries li')).toHaveCount(0)
-  await page.getByRole('link', { name: 'Depot', exact: true }).click(); await expect(page.locator('.positions tbody tr')).toHaveCount(1)
+  await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await expect(page.locator('.positions tbody tr')).toHaveCount(1)
 })
 
 test('Sicherung, alles löschen, Wiederherstellen ohne Doppelungen', async ({ page }) => {
@@ -215,7 +217,7 @@ test('Sicherung, alles löschen, Wiederherstellen ohne Doppelungen', async ({ pa
   await expect(page.getByRole('button', { name: 'Endgültig löschen' })).toBeDisabled()
   await page.getByLabel(/LÖSCHEN eingeben/).fill('LÖSCHEN'); await page.getByRole('button', { name: 'Endgültig löschen' }).click(); await done(page)
   await restore(); await expect(page.getByRole('status')).toContainText('2 Buchungen wiederhergestellt')
-  await page.getByRole('link', { name: 'Depot', exact: true }).click()
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
   await expect(fact(page, 'Realisiert')).toHaveText('+15,00 €')
 })
 
@@ -227,7 +229,7 @@ test('Altdaten aus Datei und alter Cloud', async ({ page }) => {
   const d = page.getByRole('dialog')
   await expect(d).toContainText('Bestand 6 Stück'); await expect(d).toContainText('1 Kauf rekonstruiert')
   await d.getByRole('button', { name: '3 Aktien übernehmen' }).click(); await done(page)
-  await page.getByRole('link', { name: 'Depot', exact: true }).click()
+  await page.getByRole('link', { name: 'Dashboard', exact: true }).click()
   await expect(fact(page, 'Realisiert')).toHaveText('+260,00 €') // 4*(165-110)/1,1 + 60
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('600,00 €')
   // dieselben Daten aus der alten Cloud: alles schon vorhanden
@@ -286,13 +288,13 @@ test('Konto anlegen: Passwort-Vorgaben sind sichtbar und werden geprüft', async
   await pw.fill('x'.repeat(73)); await expect(page.getByRole('alert')).toHaveCount(0); await expect(page.getByText('✗ höchstens 72 Zeichen')).toBeVisible()
   await page.getByLabel('Passwort anzeigen').check(); await expect(pw).toHaveAttribute('type', 'text')
   await pw.fill(PASS); await page.setViewportSize({ width: 390, height: 844 }); await page.screenshot({ path: '/tmp/pw.png' })
-  await page.getByRole('button', { name: 'Konto anlegen' }).click(); await expect(page.getByRole('navigation')).toBeVisible()
+  await page.getByRole('button', { name: 'Konto anlegen' }).click(); await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible()
 })
 
 test('Kursverlauf: Zeitraum wählen von 1T bis Max', async ({ page }) => {
   await login(page)
   await book(page, { qty: '10', price: '100' }); await done(page)
-  await page.locator('.positions').getByRole('link', { name: 'SAP SE' }).click()
+  await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await page.locator('.positions').getByRole('link', { name: 'SAP SE' }).click()
   const ranges = page.getByRole('group', { name: 'Zeitraum' })
   await expect(ranges.getByRole('button')).toHaveCount(8)
   await expect(ranges.getByRole('button', { name: /1J/ })).toHaveAttribute('aria-pressed', 'true')

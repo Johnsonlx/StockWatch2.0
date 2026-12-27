@@ -2,9 +2,9 @@
 
 Private Anwendung zur Verwaltung, Beobachtung und Auswertung des eigenen Aktienportfolios.
 
-- **Depot**: Wert, eingesetztes Kapital, nicht realisiertes und realisiertes Ergebnis, Dividenden, Verlauf, zeitgewichtete Rendite
+- **Dashboard** und **Portfolio**: Wert, eingesetztes Kapital, nicht realisiertes und realisiertes Ergebnis, Dividenden, Verlauf, zeitgewichtete Rendite
 - **Buchungen**: Käufe, Verkäufe, Dividenden, Aktiensplits mit Gebühren, Steuern und Fremdwährung
-- **Auswertung**: Gewinnquote, Rendite, Profitfaktor, Haltedauer, Ergebnis je Monat, Jahr und Aktie, nachvollziehbare Rechnung je Verkauf
+- **Trades**: Gewinnquote, Rendite, Profitfaktor, Haltedauer, Ergebnis je Monat, Jahr und Aktie, nachvollziehbare Rechnung je Verkauf
 - **Marktvergleich**, Aufteilung nach Aktien und Währungen, Tagesbewegungen, 30-Tage-Kurven
 - **Dividenden** mit Rendite auf den Einstand, Orientierung zum **Sparer-Pauschbetrag**
 - **CSV-Import** von Banken und Brokern mit Vorschau und Doppelschutz

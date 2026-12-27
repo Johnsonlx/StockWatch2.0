@@ -1,24 +1,49 @@
 import { useState, type ReactNode } from 'react'
-import { Icon } from './basics'
+import { Dialog, Icon, type IconName } from './basics'
 import { togglePrivate, usePrivate } from './privacy'
+import { setTheme, useDark } from './theme'
 import { TransactionForm } from './TransactionForm'
 
-const TABS = [['', 'Depot', 'depot'], ['charts', 'Charts', 'line'], ['auswertung', 'Auswertung', 'chart'], ['watchlist', 'Watchlist', 'star'], ['buchungen', 'Buchungen', 'list']] as const
-export function Shell({ page, children, leaveDemo }: { page: string; children: ReactNode; leaveDemo?: () => void }) {
-  const [form, setForm] = useState(false), hidden = usePrivate()
-  const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo
+type Item = { path: string; label: string; icon: IconName; /** auf kleinen Geräten unter „Mehr“ */ extra?: true }
+/** Neue Bereiche werden nur hier eingetragen; Leiste, Reiter und „Mehr“ entstehen daraus. */
+const NAV: { title?: string; items: Item[] }[] = [
+  { items: [{ path: '', label: 'Dashboard', icon: 'home' }, { path: 'portfolio', label: 'Portfolio', icon: 'depot' }, { path: 'charts', label: 'Charts', icon: 'line' }] },
+  { title: 'Beobachten', items: [{ path: 'watchlist', label: 'Watchlist', icon: 'star' }, { path: 'watchlist/alarme', label: 'Kursalarme', icon: 'bell', extra: true }] },
+  { title: 'Auswerten', items: [{ path: 'auswertung', label: 'Trades', icon: 'chart', extra: true }, { path: 'auswertung/dividenden', label: 'Dividenden', icon: 'coins', extra: true }, { path: 'auswertung/freibetrag', label: 'Freibetrag', icon: 'percent', extra: true }] },
+  { title: 'Verwalten', items: [{ path: 'buchungen', label: 'Buchungen', icon: 'list', extra: true }, { path: 'import', label: 'CSV-Import', icon: 'import', extra: true }, { path: 'einstellungen', label: 'Einstellungen', icon: 'gear', extra: true }] },
+]
+const ITEMS = NAV.flatMap(g => g.items)
+function currentPath(page: string, id?: string) {
+  if (page === 'aktie') return 'portfolio'
+  const full = id ? `${page}/${id}` : page
+  return ITEMS.some(i => i.path === full) ? full : ITEMS.some(i => i.path === page) ? page : ''
+}
+export const Logo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#0d1c42" /><path d="M10 45 24 32l10 7 20-23v31H10z" fill="#9cd5ff" opacity=".25" /><path d="M10 45 24 32l10 7 20-23" fill="none" stroke="#9cd5ff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
+
+export function Shell({ page, id, children, leaveDemo }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined }) {
+  const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), dark = useDark()
+  const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo, here = currentPath(page, id)
+  // Auf kleinen Geräten steht „Kursalarme“ als Unterreiter unter „Watchlist“; der Reiter bleibt dort markiert.
+  const inMore = ITEMS.find(i => i.path === here)?.extra
+  const link = (i: Item, onClick?: () => void) => <a key={i.path} className={i.extra ? 'extra' : undefined} href={`#/${i.path}`} aria-current={here === i.path ? 'page' : undefined} onClick={onClick}><Icon name={i.icon} /><span>{i.label}</span></a>
   return (
-    <>
+    <div className="app">
       <a className="skip" href="#inhalt" onClick={e => { e.preventDefault(); document.getElementById('inhalt')?.focus() }}>Zum Inhalt</a>
       <header className="top">
-        <a className="brand" href="#/">StockWatch</a>
-        <nav aria-label="Hauptnavigation">{TABS.map(([p, label, icon]) => <a key={p} href={`#/${p}`} aria-current={page === p || (p === '' && page === 'aktie') || (p === 'buchungen' && page === 'import') ? 'page' : undefined}><Icon name={icon} /><span>{label}</span></a>)}</nav>
-        <button className="icon" aria-pressed={hidden} aria-label="Beträge ausblenden" title={hidden ? 'Beträge wieder anzeigen' : 'Beträge ausblenden'} onClick={togglePrivate}><Icon name={hidden ? 'hide' : 'eye'} /></button>
-        <a className="icon" href="#/einstellungen" aria-label="Einstellungen" aria-current={page === 'einstellungen' ? 'page' : undefined}><Icon name="gear" /></a>
+        <a className="brand" href="#/" aria-label="StockWatch, zur Startseite"><Logo /><span>StockWatch</span></a>
         <button className="primary add" aria-label="Buchung erfassen" onClick={() => setForm(true)}><Icon name="plus" /><span>Buchung erfassen</span></button>
+        <nav aria-label="Hauptnavigation">{NAV.map((g, n) => <div key={n} className="nav-group" role={g.title ? 'group' : undefined} aria-label={g.title}>{g.title && <span aria-hidden="true">{g.title}</span>}{g.items.map(i => link(i))}</div>)}
+          <button className="more-tab" aria-haspopup="dialog" aria-current={inMore ? 'true' : undefined} onClick={() => setMenu(true)}>Mehr</button></nav>
+        <div className="tools">
+          <button className="icon" aria-label={dark ? 'Helles Design einschalten' : 'Dunkles Design einschalten'} title={dark ? 'Helles Design' : 'Dunkles Design'} onClick={() => setTheme(dark ? 'light' : 'dark')}><Icon name={dark ? 'sun' : 'moon'} /></button>
+          <button className="icon" aria-pressed={hidden} aria-label="Beträge ausblenden" title={hidden ? 'Beträge wieder anzeigen' : 'Beträge ausblenden'} onClick={togglePrivate}><Icon name={hidden ? 'hide' : 'eye'} /></button>
+        </div>
       </header>
-      {demo && <p className="demo-bar">Demobetrieb: Firmen, Kurse und Buchungen sind erfunden, nichts wird gespeichert.{leaveDemo && <> <button className="link" onClick={leaveDemo}>Demo beenden</button></>}</p>}
-      <main id="inhalt" tabIndex={-1}>{children}</main>
+      <div className="page">
+        {demo && <p className="demo-bar">Demobetrieb: Firmen, Kurse und Buchungen sind erfunden, nichts wird gespeichert.{leaveDemo && <> <button className="link" onClick={leaveDemo}>Demo beenden</button></>}</p>}
+        <main id="inhalt" tabIndex={-1}>{children}</main>
+      </div>
+      {menu && <Dialog title="Mehr" onClose={() => setMenu(false)}><div className="dialog-body"><nav className="menu" aria-label="Weitere Bereiche">{ITEMS.filter(i => i.extra).map(i => link(i, () => setMenu(false)))}</nav></div></Dialog>}
       {form && <TransactionForm onClose={() => setForm(false)} />}
-    </>)
+    </div>)
 }

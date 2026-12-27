@@ -1,6 +1,6 @@
 # Testbericht
 
-Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
+Stand 27. Dezember 2026, Version 5.0, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
 
 ## Ergebnis
 
@@ -8,10 +8,10 @@ Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chro
 |---|---|---|
 | Rechenkern, Import, Anbieterformate | 116 | 0 |
 | Datenbank auf echtem PostgreSQL | 39 | 0 |
-| Browser (Chromium) | 46 | 0 |
-| **Summe** | **201** | **0** |
+| Browser (Chromium) | 51 | 0 |
+| **Summe** | **206** | **0** |
 
-Der Browserlauf umfasst 41 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 46 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -35,7 +35,8 @@ Der Browserlauf umfasst 41 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | API mit echten Anbietern | Format angesehen | Antworten von Yahoo und Frankfurter im Browser geprüft, automatische Tests laufen gegen Nachbildungen |
 | Synchronisierung | gegen Nachbau getestet | zwei Geräte, Änderungskonflikt, gleichzeitiger Verkauf (20 Läufe), abgebrochene Verbindung |
 | Sicherheit | erfolgreich getestet | fremde Daten unsichtbar, ohne Anmeldung kein Zugriff, Skript-Einschleusung in einer Notiz, keine Geheimnisse in der Auslieferung, `npm audit` ohne Fund |
-| Mobile Ansicht | in Chromium getestet | 320, 390, 768 und 1280 Pixel, hell und dunkel angesehen |
+| Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
+| Design | erfolgreich getestet | Kontrast aller Texte nach WCAG AA in beiden Designs, Umschalten und Speichern, Folgen der Geräteeinstellung, Einblenden nur einmal, keine Animation bei „Bewegung reduzieren“, Chartwechsel im Mittel 40 ms |
 
 ## Beim Testen gefunden und behoben
 
@@ -61,7 +62,7 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 - **Firefox**: in der Testumgebung nicht verfügbar. **Echte Smartphones und Safari unter iOS**: nur über WebKit angenähert. Screenreader.
 - **Übernahme deiner tatsächlichen Altdaten**
 
-## Geräte und Auflösungen (4.4)
+## Geräte und Auflösungen (4.4, in 5.0 mit 11 Seiten wiederholt)
 
 - **Chromium:** 18 Bildschirmgrößen von 280 × 653 bis 2560 × 1440, hoch und quer, je 10 Seiten mit langen Namen und großen Beträgen. Geprüft: alle fünf Reiter sichtbar und antippbar, auch am Seitenende, nichts ragt heraus, Dialog bedienbar.
 - **WebKitGTK 2.52** (gleiche Technik wie Safari, nicht dasselbe Programm): 17 Bedienschritte vom Anlegen des Kontos bis zum Alarm, dazu 11 Bildschirmgrößen mit je 10 Seiten. Skript: `tests/webkit/pruefung.py`.

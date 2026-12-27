@@ -1,3 +1,6 @@
+# Prüft jede Änderung und veröffentlicht den Stand von main auf GitHub Pages.
+# Benötigt unter Settings -> Secrets and variables -> Actions -> Variables:
+#   VITE_SUPABASE_URL und VITE_SUPABASE_KEY (beide öffentlich) sowie Settings -> Pages -> Source: GitHub Actions
 name: Prüfen und veröffentlichen
 on: { push: { branches: [main] }, pull_request: {}, workflow_dispatch: {} }
 permissions: { contents: read, pages: write, id-token: write }

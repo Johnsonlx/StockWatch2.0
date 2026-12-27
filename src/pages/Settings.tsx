@@ -5,11 +5,11 @@ import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
 import { client } from '../data/supabase'
 import { explain } from '../data/store'
 import { Dialog, download, Loading, toast } from '../ui/basics'
-import { applyTheme, getTheme, type Theme } from '../ui/theme'
+import { setTheme, useTheme, type Theme } from '../ui/theme'
 import { LegacyImport } from './LegacyImport'
 
 export function Settings({ email }: { email: string | null }) {
-  const extras = useExtras(), d = useDepot(), store = useStore(), [theme, setTheme] = useState(getTheme()), [wipe, setWipe] = useState(false), [word, setWord] = useState(''), [busy, setBusy] = useState(false)
+  const extras = useExtras(), d = useDepot(), store = useStore(), theme = useTheme(), [wipe, setWipe] = useState(false), [word, setWord] = useState(''), [busy, setBusy] = useState(false)
   const all = useSave<void>(s => s.deleteAll(), 'Alle Daten gelöscht')
   if (!d.depot.data) return <Loading d={d} />
   const backup = () => download(`stockwatch-sicherung-${todayIso()}.json`, JSON.stringify(makeBackup(d.securities, d.transactions, new Date().toISOString(), extras.data), null, 1), 'application/json')
@@ -29,7 +29,7 @@ export function Settings({ email }: { email: string | null }) {
   return (
     <div className="settings"><h1>Einstellungen</h1>
       {email !== null && <section><h2>Konto</h2><p>Angemeldet als <b>{email}</b>. Deine Daten liegen in deinem Supabase-Projekt und erscheinen auf jedem Gerät, auf dem du dich anmeldest.</p><button onClick={() => client?.auth.signOut({ scope: 'local' })}>Abmelden</button></section>}
-      <section><h2>Darstellung</h2><div className="segments small" role="group" aria-label="Darstellung">{([['system', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']] as [Theme, string][]).map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => { applyTheme(k); setTheme(k) }}>{l}</button>)}</div></section>
+      <section><h2>Darstellung</h2><div className="segments small" role="group" aria-label="Darstellung">{([['system', 'Wie das Gerät'], ['light', 'Hell'], ['dark', 'Dunkel']] as [Theme, string][]).map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => setTheme(k)}>{l}</button>)}</div><p className="hint">Gilt für dieses Gerät. „Wie das Gerät“ wechselt mit der Einstellung von Windows, macOS, Android oder iOS.</p></section>
       <section><h2>Sicherung</h2><p>Die Datei enthält alle Aktien, Ziele, Notizen, Buchungen, Freibeträge und Alarme. Beim Wiederherstellen werden vorhandene Buchungen erkannt und nicht verdoppelt.</p>
         <p className="actions"><button onClick={backup} disabled={!d.securities.length}>Sicherung herunterladen</button><label className={`button${busy ? ' off' : ''}`}>{busy ? 'Wird eingelesen …' : 'Sicherung wiederherstellen'}<input type="file" accept=".json,application/json" disabled={busy} onChange={e => { void restore(e.target.files?.[0]); e.target.value = '' }} /></label></p></section>
       <section><h2>Buchungen importieren</h2><p>Käufe, Verkäufe und Dividenden aus der CSV-Datei deiner Bank oder deines Brokers übernehmen.</p><p className="actions"><a className="button" href="#/import">CSV importieren</a></p></section>

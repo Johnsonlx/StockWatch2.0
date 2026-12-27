@@ -8,7 +8,7 @@ const nav = (page: Page, name: string) => page.getByRole('navigation', { name: '
 const mine = async (page: Page, email: string) => sql(page, `select s.symbol, s.watched, (select count(*)::int from public.transactions t where t.security_id=s.id) tx from public.securities s join auth.users u on u.id=s.user_id where u.email='${email}' order by symbol`)
 async function login(page: Page) {
   const email = `c${Date.now()}${n++}@test.de`
-  await page.goto('/'); await page.getByRole('button', { name: 'Konto anlegen' }).click(); await page.getByLabel('E-Mail').fill(email); await page.getByRole('textbox', { name: /^Passwort/ }).fill('ein-langes-passwort'); await page.getByRole('button', { name: 'Konto anlegen' }).click(); await expect(page.getByRole('navigation')).toBeVisible()
+  await page.goto('/'); await page.getByRole('button', { name: 'Konto anlegen' }).click(); await page.getByLabel('E-Mail').fill(email); await page.getByRole('textbox', { name: /^Passwort/ }).fill('ein-langes-passwort'); await page.getByRole('button', { name: 'Konto anlegen' }).click(); await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible()
   return email
 }
 const find = async (page: Page, text: string) => { await page.getByRole('main').getByRole('combobox').fill(text); await page.getByRole('main').getByRole('option').first().click() }
@@ -48,7 +48,7 @@ test('Alarm aus dem Chart für fremde Aktie: Niveau markieren, Mail bei geschlos
   await page.getByRole('button', { name: /^Alarm bei/ }).click(); const d = page.getByRole('dialog'); await expect(d.getByLabel('Auslöser')).toHaveValue('below'); await expect(d.getByLabel(/Kursgrenze in USD/)).not.toHaveValue(''); await expect(d).toContainText('kauft oder verkauft nichts')
   await d.getByLabel(/Kursgrenze/).fill('200'); await d.getByRole('button', { name: 'Alarm speichern' }).click(); await done(page); await expect(page.locator('.price-line:not(.picked)')).toHaveCount(1)
   expect(await mine(page, email)).toEqual([{ symbol: 'AAPL', watched: false, tx: 0 }])
-  await nav(page, 'Watchlist'); await expect(page.locator('.entries')).toHaveCount(0); await nav(page, 'Depot'); await expect(page.getByRole('heading', { name: 'Noch keine Buchungen' })).toBeVisible()
+  await nav(page, 'Watchlist'); await expect(page.locator('.entries')).toHaveCount(0); await nav(page, 'Dashboard'); await expect(page.getByRole('heading', { name: 'Noch keine Buchungen' })).toBeVisible()
   // App geschlossen, nur der Zeitplan ruft den Kursdienst
   await page.goto('about:blank'); const base = 'http://127.0.0.1:54330', key = (await (await page.request.post(base + '/__sql', { data: { sql: 'select key from public.alert_config' } })).json())[0].key
   const run = () => page.request.post(base + '/functions/v1/market', { data: { action: 'check-alerts' }, headers: { 'x-alarm-key': key } })

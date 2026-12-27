@@ -4,8 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="referrer" content="no-referrer">
-  <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#111917" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f5f6f1">
+  <script>/* Design vor dem ersten Bild setzen, sonst blitzt beim Laden kurz das falsche auf */
+    try { var t = localStorage.getItem('stockwatch.theme') } catch (e) {}
+    if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t
+    else if (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark'
+  </script>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icon-180.png">
   <meta name="apple-mobile-web-app-title" content="StockWatch">

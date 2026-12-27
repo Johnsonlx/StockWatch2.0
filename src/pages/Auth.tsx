@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { client } from '../data/supabase'
 import { explain } from '../data/store'
 import { toast } from '../ui/basics'
+import { Logo } from '../ui/Shell'
 
 const MIN = 10, MAX = 72 // mehr als 72 Zeichen verarbeitet Supabase nicht
 const passwordOk = (p: string) => p.length >= MIN && new TextEncoder().encode(p).length <= MAX
@@ -19,7 +20,7 @@ function NewPasswordField({ id, value, onChange }: { id: string; value: string; 
     <label className="check"><input type="checkbox" checked={show} onChange={e => setShow(e.target.checked)} /> Passwort anzeigen</label></div>
 }
 
-const Frame = ({ children }: { children: ReactNode }) => <main className="auth"><p className="brand">StockWatch</p>{children}</main>
+const Frame = ({ children }: { children: ReactNode }) => <main className="auth"><p className="brand"><Logo /><span>StockWatch</span></p>{children}</main>
 export function Setup({ onDemo }: { onDemo: () => void }) {
   return <Frame><h1>Noch nicht mit einer Datenbank verbunden</h1><p>Trage in der Datei <code>.env</code> die Adresse und den öffentlichen Schlüssel deines Supabase-Projekts ein und starte die Anwendung neu. Die Schritte stehen in <code>docs/EINRICHTUNG.md</code>.</p><button className="primary" onClick={onDemo}>Demo mit erfundenen Daten ansehen</button></Frame>
 }

@@ -33,7 +33,7 @@ export function Compare({ d, series, from }: { d: DepotState; series: SeriesResu
         <select id="bench" value={b.symbol} onChange={e => { if (e.target.value === '?') setSearch(true); else choose(BENCHMARKS.find(x => x.symbol === e.target.value) ?? b) }}>
           {BENCHMARKS.map(x => <option key={x.symbol} value={x.symbol}>{x.name}</option>)}{!known && <option value={b.symbol}>{b.name}</option>}<option value="?">Andere suchen …</option></select>
         <span className="hint">{known?.detail ?? `${b.symbol}, Ausschüttungen wieder angelegt`}</span></div>
-      {!r ? <p className="placeholder">{q.error ? <>Für {b.name} sind gerade keine Kurse verfügbar. <button className="link" onClick={() => q.refetch()}>Erneut laden</button></> : 'Vergleichswert wird geladen …'}</p>
+      {!r ? <p className={`placeholder${q.error ? "" : " loading"}`}>{q.error ? <>Für {b.name} sind gerade keine Kurse verfügbar. <button className="link" onClick={() => q.refetch()}>Erneut laden</button></> : 'Vergleichswert wird geladen …'}</p>
         : failed(r) ? <p className="placeholder">{r.problem}</p> : <>
           <dl className="versus"><div><dt>Dein Depot</dt><dd className={tone(r.portfolio)}>{pctSigned(r.portfolio)}</dd></div><div><dt>{b.name}</dt><dd className={tone(r.benchmark)}>{pctSigned(r.benchmark)}</dd></div>
             <div><dt>{r.diff >= 0 ? 'Besser als der Vergleich' : 'Schlechter als der Vergleich'}</dt><dd className={tone(r.diff)}>{r.diff > 0 ? '+' : ''}{num(r.diff)} Prozentpunkte</dd></div></dl>
