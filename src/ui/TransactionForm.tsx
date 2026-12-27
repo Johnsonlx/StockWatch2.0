@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useId, useMemo, useState, type ReactNode } from 'react'
 import { amount, day, eur, eurSigned, money, num, parseNumber, pctSigned, qty, toInput, todayIso, tone } from '../core/format'
 import { sharesBefore, similarDividend } from '../core/dividends'
-import { buildLedger, D, OversoldError, sortTx, eurValue } from '../core/ledger'
+import { buildLedger, changedTrades, D, OversoldError, sellable, eurValue } from '../core/ledger'
 import type { Kind, SecurityDraft, Transaction, TransactionDraft } from '../core/types'
 import { fxAt, lookup } from '../core/valuation'
 import { useDepot, useSave, useStore } from '../data/hooks'
@@ -70,8 +70,11 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
     const t: Transaction = { ...(JSON.parse(key) as TransactionDraft), security_id: known?.id ?? 'neu', created_at: e?.created_at ?? '9999', updated_at: '' }
     try { return { ledger: buildLedger([...others, t]), t } } catch (x) { return { problem: x instanceof OversoldError ? `Am ${day(x.tx.trade_date)} sind nur ${qty(x.available)} Stück vorhanden, verkauft würden ${qty(x.wanted)}.` : null, t } }
   }, [key, others, known, e])
-  const available = useMemo(() => { try { return buildLedger(sortTx(others).filter(t => t.trade_date <= date)).quantity } catch { return new D(0) } }, [others, date])
-  if (!Object.keys(err).length && outcome.problem) err.quantity = outcome.problem
+  const free = useMemo(() => sellable(others, { id, kind: 'sell', trade_date: date, trade_time: time || null, created_at: e?.created_at ?? '9999' }), [others, id, date, time, e])
+  // Was die Buchung an schon gebuchten Verkäufen verändert: Nachträge verschieben, welche Kauflots an der Reihe sind.
+  const changes = useMemo(() => { if (!outcome.ledger) return []; try { return changedTrades(buildLedger(e ? [...others, e] : others), outcome.ledger).filter(c => c.txId !== id) } catch { return [] } }, [outcome, others, e, id])
+  if (kind === 'sell' && !err.quantity && !err.date && known && new D(draft.quantity!).gt(free.max)) err.quantity = free.max.gt(0) ? `Hier kannst du höchstens ${qty(free.max)} Stück verkaufen.` : `Am ${day(date)} gibt es keine Stücke, die du verkaufen kannst.`
+  else if (!Object.keys(err).length && outcome.problem) err.quantity = outcome.problem
   // Dieselbe Dividende nicht versehentlich zweimal buchen, etwa von Hand und per Import.
   const twin = kind === 'dividend' && !e && !err.amount && dateOk ? similarDividend(others, draft) : null
   if (twin && !again) err.twin = 'Bitte bestätigen, dass es eine weitere Zahlung ist.'
@@ -103,7 +106,7 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
             : <><SecuritySearch autoFocus onPick={s => { setSecurity(s); setCurrency(s.currency); setOwnRate(null) }} />{show('security') && <p className="hint error">{err.security}</p>}</>}
           <div className="cols">
             <Field label={kind === 'dividend' ? 'Zahlungsdatum' : 'Datum'} error={show('date')}>{p => <input {...p} type="date" max={todayIso()} value={date} onChange={x => { setDate(x.target.value); if (!e) setOwnRate(null) }} />}</Field>
-            {trade && <Field label="Stück" error={show('quantity')} hint={kind === 'sell' && security ? <>Verfügbar: {qty(available)}{available.gt(0) && <> <button type="button" className="link" onClick={() => setF({ ...f, quantity: toInput(available.toFixed()) })}>Alle verkaufen</button></>}</> : undefined}>{p => <input {...p} className="secret" inputMode="decimal" value={f.quantity} onChange={put('quantity')} />}</Field>}
+            {trade && <Field label="Stück" error={show('quantity')} hint={kind === 'sell' && security ? <>Verfügbar: {qty(free.max)}{free.max.gt(0) && <> <button type="button" className="link" onClick={() => setF({ ...f, quantity: toInput(free.max.toFixed()) })}>Alle verkaufen</button></>}{free.limit && <><br />Am {day(date)} waren {qty(free.held)} Stück im Depot, {qty(free.held.sub(free.max))} davon sind für den späteren Verkauf vom {day(free.limit)} schon vergeben.</>}</> : undefined}>{p => <input {...p} className="secret" inputMode="decimal" value={f.quantity} onChange={put('quantity')} />}</Field>}
             {kind === 'split' && <Field label="Neue Stücke je altem Stück" hint="4 bei einem Split 4:1, 0,1 bei einer Zusammenlegung 1:10" error={show('ratio')}>{p => <input {...p} inputMode="decimal" value={f.ratio} onChange={put('ratio')} />}</Field>}
           </div>
           {kind !== 'split' && <>
@@ -127,6 +130,7 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
                 : kind === 'split' ? <>Bestand danach <b>{qty(outcome.ledger?.quantity)} Stück</b>, der Einstand bleibt gleich</>
                   : trade1 && <>Erlös <b>{eur(trade1.proceeds)}</b>, Einstand nach FIFO <b>{eur(trade1.cost)}</b>, Ergebnis <b className={tone(trade1.profit)}>{eurSigned(trade1.profit)} ({pctSigned(trade1.roi)})</b>
                     {trade1.uses.length > 1 && <small>Verbraucht {trade1.uses.map(u => `${qty(u.quantity)} Stück vom ${day(u.buyDate)}`).join(', ')}</small>}</>}
+            {valid && changes.length > 0 && <small>Ändert auch {changes.length === 1 ? 'einen späteren Verkauf' : `${changes.length} spätere Verkäufe`}, weil nach FIFO andere Käufe an der Reihe sind: {changes.slice(0, 3).map(c => `${day(c.date)} von ${eurSigned(c.before)} auf ${eurSigned(c.after)}`).join('; ')}{changes.length > 3 && ` und ${changes.length - 3} weitere`}</small>}
             {valid && foreign && trade && <small>{amount(new D(draft.quantity!).mul(draft.price!), currency)} zu 1 EUR = {num(draft.fx_rate, 4, 6)} {currency}</small>}
           </div>
         </div>

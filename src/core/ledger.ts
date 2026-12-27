@@ -144,3 +144,39 @@ export function buildLedger(transactions: readonly Transaction[]): Ledger {
     dividends: sum(income.map(i => i.gross)),
   }
 }
+
+export interface Sellable {
+  /** Bestand zum Zeitpunkt des Verkaufs */
+  held: Dec
+  /** davon verkaufbar, ohne dass einem später gebuchten Verkauf Stücke fehlen */
+  max: Dec
+  /** Tag des späteren Verkaufs, der begrenzt; null, wenn keiner begrenzt */
+  limit: string | null
+}
+/**
+ * Wie viele Stücke ein Verkauf an dieser Stelle im Journal höchstens umfassen darf. Bei nachgetragenen
+ * Verkäufen zählen die späteren mit: Was dort schon verkauft ist, steht vorher nicht mehr zur Verfügung.
+ */
+export function sellable(others: readonly Transaction[], at: Sortable): Sellable {
+  let quantity = ZERO, factor = new D(1), held: Dec | null = null, max = ZERO, limit: string | null = null
+  for (const t of sortTx(others)) {
+    if (held === null && compareTx(at, t) < 0) max = held = quantity
+    if (t.kind === 'buy') quantity = quantity.add(dec(t.quantity))
+    else if (t.kind === 'split') { quantity = quantity.mul(dec(t.ratio)); if (held) factor = factor.mul(dec(t.ratio)) }
+    else if (t.kind === 'sell') {
+      quantity = quantity.sub(dec(t.quantity))
+      // Rest nach diesem Verkauf, zurückgerechnet auf den Split-Stand am Verkaufstag
+      if (held) { const rest = quantity.div(factor).toDecimalPlaces(10, Decimal.ROUND_DOWN); if (rest.lt(max)) { max = rest; limit = t.trade_date } }
+    }
+  }
+  if (held === null) max = held = quantity
+  return { held, max: Decimal.max(max, 0), limit }
+}
+
+/** Bereits gebuchte Verkäufe, deren Ergebnis sich zwischen zwei Ständen des Journals ändert. */
+export function changedTrades(before: Ledger, after: Ledger): { txId: string; date: string; before: Dec; after: Dec }[] {
+  return after.trades.flatMap(t => {
+    const old = before.trades.find(x => x.txId === t.txId)
+    return old && old.profit.sub(t.profit).abs().gte('0.005') ? [{ txId: t.txId, date: t.date, before: old.profit, after: t.profit }] : []
+  })
+}

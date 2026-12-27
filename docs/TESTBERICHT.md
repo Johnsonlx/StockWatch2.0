@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 27. Dezember 2026, Version 5.2, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
+Stand 27. Dezember 2026, Version 5.3, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 106 | 0 |
+| Rechenkern, Import, Anbieterformate | 115 | 0 |
 | Datenbank auf echtem PostgreSQL | 39 | 0 |
-| Browser (Chromium) | 54 | 0 |
-| **Summe** | **199** | **0** |
+| Browser (Chromium) | 55 | 0 |
+| **Summe** | **209** | **0** |
 
-Der Browserlauf umfasst 49 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 50 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 

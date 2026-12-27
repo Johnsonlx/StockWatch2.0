@@ -46,7 +46,7 @@ Die Kursanbieter sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 27. Dezember 2026, Version 5.2)
+## Noch offen (Stand 27. Dezember 2026, Version 5.3)
 
 - Alarm mit einem echten Kurs an einem Handelstag
 - CSV-Export des eigenen Brokers

@@ -16,6 +16,9 @@ Nach Datum. Am selben Tag: Split, Kauf, Verkauf, Dividende; danach Uhrzeit und E
 - Gesamtergebnis = realisiert + nicht realisiert + Dividenden (vor Steuern)
 - Steuern werden gespeichert und angezeigt, verändern das Ergebnis aber nicht
 
+- **Nachträge:** Alle Werte entstehen jedes Mal neu aus den Buchungen, in zeitlicher Reihenfolge. Es ist egal, wann eine Buchung eingegeben wurde. Ein nachgetragener Verkauf kann deshalb das Ergebnis späterer Verkäufe ändern; das Formular zeigt das vor dem Speichern an.
+- **Verfügbare Stücke:** Bestand am Verkaufstag, abzüglich der Stücke, die spätere Verkäufe schon brauchen
+
 **Beispiel** (automatisch getestet)
 
 | Buchung | Rechnung |

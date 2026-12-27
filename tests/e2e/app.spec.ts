@@ -79,7 +79,7 @@ test('Überverkauf wird im Formular und in der Datenbank verhindert', async ({ p
   await login(page)
   await book(page, { qty: '3', price: '100' }); await done(page)
   await book(page, { kind: 'Verkauf', qty: '4', price: '100', date: '2025-02-03' })
-  await expect(page.getByRole('dialog')).toContainText('nur 3 Stück vorhanden')
+  await expect(page.getByRole('dialog')).toContainText('höchstens 3 Stück verkaufen')
   await page.getByRole('button', { name: 'Alle verkaufen' }).click()
   await page.getByRole('button', { name: 'Verkauf buchen' }).click(); await done(page)
   await page.getByRole('link', { name: 'Buchungen' }).click()
@@ -87,6 +87,23 @@ test('Überverkauf wird im Formular und in der Datenbank verhindert', async ({ p
   await page.getByRole('button', { name: 'Buchung löschen' }).click()
   await expect(page.getByRole('status')).toContainText('Am 03.02.2025 würden 3 Stück verkauft, vorhanden waren 0')
   await expect(page.locator('.entries li')).toHaveCount(2)
+})
+
+test('Nachgetragener Verkauf: verfügbare Stücke zählen spätere Verkäufe mit, spätere Ergebnisse passen sich an', async ({ page }) => {
+  await login(page)
+  await book(page, { qty: '11', price: '100', date: '2024-01-02' }); await done(page)
+  await book(page, { qty: '11', price: '200', date: '2025-07-16' }); await done(page)
+  await book(page, { kind: 'Verkauf', qty: '6', price: '300', date: '2025-02-18' }); await done(page)
+  await book(page, { kind: 'Verkauf', qty: '6', price: '300', date: '2025-12-15' }); await done(page)
+  await page.getByRole('link', { name: 'Trades' }).click()
+  const late = page.locator('.entries li', { hasText: '15.12.2025' }); await expect(late).toContainText('+1.100,00') // 5 zu 100, 1 zu 200
+  // Nachtrag vor dem Verkauf vom Februar: von 11 Stück sind 6 schon vergeben
+  await book(page, { kind: 'Verkauf', qty: '11', price: '150', date: '2024-03-13' }); const d = page.getByRole('dialog')
+  await expect(d).toContainText('höchstens 5 Stück verkaufen'); await expect(d).toContainText('Verfügbar: 5'); await expect(d).toContainText('Am 13.03.2024 waren 11 Stück im Depot, 6 davon sind für den späteren Verkauf vom 18.02.2025 schon vergeben')
+  await d.getByRole('button', { name: 'Alle verkaufen' }).click(); await expect(d.getByLabel('Stück', { exact: true })).toHaveValue('5')
+  await expect(d.locator('.preview')).toContainText('Ändert auch einen späteren Verkauf'); await expect(d.locator('.preview')).toContainText('15.12.2025 von +1.100,00 € auf +600,00 €')
+  await d.getByRole('button', { name: 'Verkauf buchen' }).click(); await done(page)
+  await expect(late).toContainText('+600,00') // jetzt alle 6 aus dem Kauf zu 200
 })
 
 test('Fremdwährung: EZB-Kurs des Tages, eigener Kurs, Pence', async ({ page }) => {
