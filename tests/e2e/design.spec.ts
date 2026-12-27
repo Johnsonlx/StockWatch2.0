@@ -92,3 +92,11 @@ test('Aktienreihe in den Charts: schlanke Leiste ziehen, anklicken, Reihe ziehen
   const l = (await row.getByRole('link').last().boundingBox())!; expect(l.x + l.width).toBeLessThanOrEqual(r.x + r.width + 1)
   await page.setViewportSize({ width: 1700, height: 900 }); await expect(bar).toHaveCount(0)
 })
+test('Kennzahlen im Dashboard bleiben bei jeder Fensterbreite in ihrer Fläche', async ({ page }) => {
+  await demo(page)
+  for (let width = 280; width <= 1700; width += 20) {
+    await page.setViewportSize({ width, height: 900 })
+    const out = await page.evaluate(() => [...document.querySelectorAll('.headline .fact')].flatMap(f => { const r = document.createRange(), box = f.getBoundingClientRect(); return [...f.children].filter(c => { r.selectNodeContents(c); return r.getBoundingClientRect().right > box.right - 4 }).map(c => c.textContent) }))
+    expect.soft(out, `${width} px`).toEqual([])
+  }
+})

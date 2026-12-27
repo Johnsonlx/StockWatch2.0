@@ -383,6 +383,8 @@ main>*{animation:fade .16s}
 
 /* ---------- Kleinere Bildschirme ---------- */
 @media (max-width:84rem){.positions .c-cost{display:none}}
+/* Neben der Leiste wird es eng: Kennzahlen unter den Depotwert statt daneben */
+@media (max-width:82rem){.top-lead{grid-template-columns:minmax(0,1fr);gap:1rem}}
 @media (min-width:46.01rem) and (max-width:57rem),(min-width:64.01rem) and (max-width:73rem){.positions .c-spark{display:none}}
 /* Unter dieser Breite ersetzen Reiter oben die Leiste */
 @media (max-width:64rem){
