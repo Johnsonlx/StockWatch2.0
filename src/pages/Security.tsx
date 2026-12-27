@@ -84,8 +84,8 @@ function Notes({ s, price }: { s: Sec; price: number | null }) {
   const gap = (r: typeof a) => ('value' in r && r.value && price ? `${pctSigned((Number(r.value) / price - 1) * 100)} zum aktuellen Kurs` : undefined)
   return <section aria-labelledby="ziele"><h2 id="ziele">Ziele und Notiz</h2>
     <form noValidate className="notes" onSubmit={e => { e.preventDefault(); if ('error' in a || 'error' in b) return toast('Bitte die Zielkurse prüfen.', 'error'); save.mutate({ sell_target: a.value, buy_target: b.value, note, watched }) }}>
-      <div className="cols"><Field label={`Verkaufsziel in ${s.currency}`} error={'error' in a ? a.error : undefined} hint={gap(a)}>{p => <input {...p} inputMode="decimal" value={sell} onChange={e => setSell(e.target.value)} />}</Field>
-        <Field label={`Kauflimit in ${s.currency}`} error={'error' in b ? b.error : undefined} hint={gap(b)}>{p => <input {...p} inputMode="decimal" value={buy} onChange={e => setBuy(e.target.value)} />}</Field></div>
+      <div className="cols"><Field label={<span className="goal sell">Verkaufsziel in {s.currency}</span>} error={'error' in a ? a.error : undefined} hint={gap(a)}>{p => <input {...p} inputMode="decimal" value={sell} onChange={e => setSell(e.target.value)} />}</Field>
+        <Field label={<span className="goal">Kauflimit in {s.currency}</span>} error={'error' in b ? b.error : undefined} hint={gap(b)}>{p => <input {...p} inputMode="decimal" value={buy} onChange={e => setBuy(e.target.value)} />}</Field></div>
       <Field label="Notiz">{p => <textarea {...p} rows={3} maxLength={4000} value={note} onChange={e => setNote(e.target.value)} />}</Field>
       <label className="check"><input type="checkbox" checked={watched} onChange={e => setWatched(e.target.checked)} /> Auf der Watchlist anzeigen</label>
       <button disabled={save.isPending}>Speichern</button></form></section>

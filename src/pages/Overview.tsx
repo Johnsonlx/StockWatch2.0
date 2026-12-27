@@ -82,7 +82,7 @@ export function Overview() {
           <div className="filters"><select aria-label="Filter" value={filter} onChange={e => setFilter(e.target.value as Filter)}>{FILTERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <select className="only-small" aria-label="Sortierung" value={sort} onChange={e => { setSort(e.target.value as Sort); setUp(false) }}>{SORTS.map(([k, l]) => <option key={k} value={k}>Nach {l}</option>)}</select></div></div>
         {rows.length === 0 ? <p className="placeholder">Keine Position passt zu diesem Filter.</p> :
-          <table className="positions"><thead><tr>{col('name', 'Aktie', '')}<th className="r">Stück</th><th className="r">Kurs</th>{col('day', 'Tag')}{filter !== 'closed' && <th className="r">30 Tage</th>}{col('cost', 'Einstand', 'r c-cost')}{col('value', 'Wert')}{col('gain', filter === 'closed' ? 'Realisiert' : 'Ergebnis')}</tr></thead>
+          <div className="scroll"><table className="positions"><thead><tr>{col('name', 'Aktie', '')}<th className="r">Stück</th><th className="r">Kurs</th>{col('day', 'Tag')}{filter !== 'closed' && <th className="r">30 Tage</th>}{col('cost', 'Einstand', 'r c-cost')}{col('value', 'Wert')}{col('gain', filter === 'closed' ? 'Realisiert' : 'Ergebnis')}</tr></thead>
             <tbody>{rows.map(x => <tr key={x.security.id} className={splits.has(x.security.id) ? 'attention' : undefined} onClick={() => go(`aktie/${x.security.id}`)}>
               <td className="c-name"><a href={`#/aktie/${x.security.id}`} onClick={e => e.stopPropagation()}>{x.security.name}</a><small>{x.security.symbol}{x.sellTargetHit && <em className="tag">Verkaufsziel erreicht</em>}{splits.has(x.security.id) && <em className="tag warn">Split {splits.get(x.security.id)!.map(s => ratioText(s.ratio)).join(', ')} fehlt</em>}{x.quote?.stale && <em className="tag warn">Kurs veraltet</em>}</small></td>
               <td className="r c-qty">{qty(x.ledger.quantity)}<span className="only-small"> Stück</span></td>
@@ -92,7 +92,7 @@ export function Overview() {
               <td className="r c-cost">{eur(x.ledger.cost)}</td>
               <td className="r c-value"><b><Value v={x.value} pricing={d.pricing} /></b></td>
               <td className="r c-gain">{filter === 'closed' ? <Gain v={x.ledger.realized} /> : splits.has(x.security.id) ? <span className="doubt" title="Stimmt erst, wenn der Aktiensplit gebucht ist">{eurSigned(x.unrealized)}<small> vorläufig</small></span> : <Gain v={x.unrealized} p={x.unrealizedPct} />}</td>
-            </tr>)}</tbody></table>}
+            </tr>)}</tbody></table></div>}
       </section>
       {t.openCount > 0 && <Allocation d={d} />}
     </>)

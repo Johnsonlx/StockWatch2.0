@@ -34,7 +34,7 @@ export function Charts({ id }: { id?: string | undefined }) {
   if (!d.depot.data) return <Loading d={d} />
   const pricing = position ? d.pricing : q.isPending, dayPct = position ? position.dayPct : quote?.previousClose ? (quote.price / quote.previousClose - 1) * 100 : null
   const recent = seen.filter(s => !owned.some(p => p.security.symbol === s.symbol) && !watched.some(p => p.security.symbol === s.symbol))
-  const group = (label: string, rows: Seen[]) => rows.length > 0 && <div className="switch" role="group" aria-label={label}><span className="quiet">{label}</span>{rows.map(s => <a key={s.symbol} href={`#/${chartPath(s.symbol)}`} aria-current={s.symbol === symbol ? 'true' : undefined} title={s.symbol}>{s.name}</a>)}</div>
+  const group = (label: string, rows: Seen[]) => rows.length > 0 && <div className="switch" role="group" aria-label={label}><span className="quiet">{label}</span>{rows.map(s => <a key={s.symbol} href={`#/${chartPath(s.symbol)}`} aria-current={s.symbol === symbol ? 'true' : undefined} title={`${s.name}, ${s.symbol}`}><span>{s.name}</span></a>)}</div>
   const draftOf = (p: (typeof owned)[number]): Seen => ({ symbol: p.security.symbol, name: p.security.name })
   return (
     <>

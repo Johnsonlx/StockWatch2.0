@@ -8,10 +8,10 @@ Stand 26. Dezember 2026, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chro
 |---|---|---|
 | Rechenkern, Import, Anbieterformate | 116 | 0 |
 | Datenbank auf echtem PostgreSQL | 39 | 0 |
-| Browser (Chromium) | 43 | 0 |
-| **Summe** | **198** | **0** |
+| Browser (Chromium) | 46 | 0 |
+| **Summe** | **201** | **0** |
 
-Der Browserlauf umfasst 38 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 41 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -58,8 +58,22 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 - **Exportdateien echter Broker**: Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen
 - **Marktvergleich, Dividendenrendite und Tageskurse in der App mit echten Kursen**: Das Antwortformat der Quelle wurde angesehen und stimmt, die Anzeige nicht geprüft
 - **Zwei echte Geräte** gegen das echte Projekt, Passwort zurücksetzen
-- **Safari, Firefox, echte Smartphones**, Screenreader
+- **Firefox**: in der Testumgebung nicht verfügbar. **Echte Smartphones und Safari unter iOS**: nur über WebKit angenähert. Screenreader.
 - **Übernahme deiner tatsächlichen Altdaten**
+
+## Geräte und Auflösungen (4.4)
+
+- **Chromium:** 18 Bildschirmgrößen von 280 × 653 bis 2560 × 1440, hoch und quer, je 10 Seiten mit langen Namen und großen Beträgen. Geprüft: alle fünf Reiter sichtbar und antippbar, auch am Seitenende, nichts ragt heraus, Dialog bedienbar.
+- **WebKitGTK 2.52** (gleiche Technik wie Safari, nicht dasselbe Programm): 17 Bedienschritte vom Anlegen des Kontos bis zum Alarm, dazu 11 Bildschirmgrößen mit je 10 Seiten. Skript: `tests/webkit/pruefung.py`.
+
+Dabei gefunden und behoben:
+
+| Fehler | Wirkung |
+|---|---|
+| Bestätigungsmeldung in WebKit über die ganze Bildschirmhöhe | verdeckte nach jedem Speichern Seite und Reiter |
+| Lange Namen und große Beträge verbreiterten die Startseite | Seite breiter als das Handy, unten festgepinnte Leiste konnte aus dem Bild rutschen |
+| Hauptnavigation unten festgepinnt | abhängig von Browserleisten, Zoom und Tastatur. Jetzt im Seitenkopf. |
+| Auswahl- und Datumsfelder in WebKit uneinheitlich | Farbe und Höhe angeglichen |
 
 ## Charts und Alarmprotokoll (4.3)
 

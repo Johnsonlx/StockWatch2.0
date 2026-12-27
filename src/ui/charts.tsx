@@ -28,7 +28,7 @@ const shortDay = (iso: string) => new Date(iso).toLocaleDateString('de-DE', { da
 const MONTHS = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez']
 
 export interface LinePoint { date: string; value: number; base?: number }
-export interface ChartLine { value: number; name: string; picked?: boolean }
+export interface ChartLine { value: number; name: string; tone?: 'buy' | 'sell' | 'picked' }
 export interface Mark { date: string; kind: 'buy' | 'sell'; text: string }
 /** Verlaufslinie; mit `base` wird die Fläche zwischen Wert und eingesetztem Kapital als Gewinn/Verlust getönt. */
 export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday, sensitive, second, formatDiff = format, lines = [], onPick }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean; /** Achse zeigt eigene Beträge und wird im Privatmodus leer */ sensitive?: boolean; /** `base` ist eine zweite Kurve statt des Einstands */ second?: boolean; formatDiff?: (v: number) => string; /** Kursmarken wie Alarme; ändern die Skala nicht und entfallen außerhalb */ lines?: ChartLine[]; onPick?: ((v: number) => void) | undefined }) {
@@ -96,7 +96,7 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
             <path className="loss-area" clipPath={`url(#${uid}d)`} d={`${g.line}L${g.box.r} 0L${g.box.l} 0Z`} /><path className="base-line" d={g.steps} /></>}
           {level && <line className="base-line" x1={g.box.l} x2={g.box.r} y1={g.y(level.value)} y2={g.y(level.value)} />}
           <path className="value-line" d={g.line} />
-          {inside.map(l => <g key={l.name + l.value} className={l.picked ? 'price-line picked' : 'price-line'}><line x1={g.box.l} x2={g.box.r} y1={g.y(l.value)} y2={g.y(l.value)} /><text x={g.box.l + 4} y={g.y(l.value) + (g.y(l.value) < 22 ? 14 : -5)}>{l.name} {num(l.value, 2, 4)}</text></g>)}
+          {inside.map(l => <g key={l.name + l.value} className={`price-line ${l.tone ?? ''}`}><line x1={g.box.l} x2={g.box.r} y1={g.y(l.value)} y2={g.y(l.value)} /><text x={l.tone === 'sell' ? g.box.r - 4 : g.box.l + 4} textAnchor={l.tone === 'sell' ? 'end' : 'start'} y={g.y(l.value) + (g.y(l.value) < 22 ? 14 : -5)}>{l.name} {num(l.value, 2, 4)}</text></g>)}
           {marks.map((m, i) => { const p = points.filter(q => q.date <= m.date).at(-1); if (!p) return null; const X = g.x(p.date), Y = g.y(p.value); return <path key={i} className={`mark ${m.kind}`} d={m.kind === 'buy' ? `M${X} ${Y - 7}l7 12h-14z` : `M${X} ${Y + 7}l7 -12h-14z`} /> })}
           {at && <><line className="cross" x1={g.x(at.date)} x2={g.x(at.date)} y1={g.box.t} y2={g.box.b} /><circle className="dot" cx={g.x(at.date)} cy={g.y(at.value)} r={4.5} /></>}
         </svg>}

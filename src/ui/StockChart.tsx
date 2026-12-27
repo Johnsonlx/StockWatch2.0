@@ -19,7 +19,7 @@ export function StockChart({ security, position, quote, today }: { security: Sec
   const lines = useMemo<ChartLine[]>(() => {
     const s = position?.security; if (!s) return []
     const own = (extras.data?.alerts ?? []).filter(a => a.security_id === s.id && a.enabled && !a.triggered_at && a.price).map(a => ({ value: Number(a.price), name: `Alarm: ${ALERT_NAMES[a.kind]}` }))
-    return [...(s.buy_target ? [{ value: Number(s.buy_target), name: 'Kauflimit' }] : []), ...(s.sell_target ? [{ value: Number(s.sell_target), name: 'Verkaufsziel' }] : []), ...own]
+    return [...(s.buy_target ? [{ value: Number(s.buy_target), name: 'Kauflimit', tone: 'buy' as const }] : []), ...(s.sell_target ? [{ value: Number(s.sell_target), name: 'Verkaufsziel', tone: 'sell' as const }] : []), ...own]
   }, [position, extras.data])
   return <>
     <PriceChart symbol={security.symbol} name={security.name} today={today} quote={quote} marks={marks} cost={cost} lines={lines} onAlarm={extras.data ? setAlarm : undefined} />

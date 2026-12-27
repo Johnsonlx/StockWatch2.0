@@ -13,7 +13,7 @@ import { SecuritySearch } from './SecuritySearch'
 export const KINDS: Record<Kind, string> = { buy: 'Kauf', sell: 'Verkauf', dividend: 'Dividende', split: 'Aktiensplit' }
 const CURRENCIES = ['EUR', 'USD', 'GBP', 'CHF', 'DKK', 'SEK', 'NOK', 'CAD', 'AUD', 'JPY', 'HKD', 'PLN', 'CZK', 'ZAR', 'SGD', 'ILS']
 
-export function Field({ label, hint, error, children }: { label: string; hint?: ReactNode; error?: string; children: (p: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode }) {
+export function Field({ label, hint, error, children }: { label: ReactNode; hint?: ReactNode; error?: string; children: (p: { id: string; 'aria-invalid'?: true; 'aria-describedby'?: string }) => ReactNode }) {
   const id = useId()
   return <div className="field"><label htmlFor={id}>{label}</label>{children({ id, ...(error ? { 'aria-invalid': true as const } : {}), ...(error || hint ? { 'aria-describedby': id + 'h' } : {}) })}
     {(error || hint) && <div id={id + 'h'}>{error && <p className="hint error">{error}</p>}{hint && <p className="hint">{hint}</p>}</div>}</div>

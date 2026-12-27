@@ -1,4 +1,4 @@
-# Abschlussbericht StockWatch 4.3
+# Abschlussbericht StockWatch 4.4
 
 Stand 26. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 
@@ -20,8 +20,8 @@ Stand 26. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Benchmark | Getestet: gleicher Start, Einzahlungen ohne Einfluss, Dividenden, Währung, fehlende Daten |
 | CSV-Import | Getestet mit selbst geschriebenen Beispielen für fünf Formate. Echte Exportdateien offen. |
 | Sicherheit | Getestet: fremde Daten unsichtbar, Serverfunktionen gesperrt, keine Schlüssel in der Auslieferung, `npm audit` ohne Fund |
-| Responsive Design | Getestet von 320 bis 1280 Pixel in Chromium. Safari, Firefox und echte Geräte offen. |
-| Tests | 198 von 198 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
+| Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit. Firefox und echte Geräte offen. |
+| Tests | 201 von 201 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
 | Bekannte Einschränkungen | siehe unten |
 
 ## Einstufung der vorhandenen Funktionen vor Version 4.3
@@ -73,7 +73,7 @@ Den Schlüssel zwischen Zeitplan und Kursdienst erzeugt die Datenbank selbst.
 - Alarm an einem Handelstag mit echtem Kurs
 - CSV-Export des eigenen Brokers
 - Charts, Marktvergleich und Dividendenrendite mit echten Kursen ansehen
-- Abgleich zwischen zwei echten Geräten, Safari und Firefox
+- Abgleich zwischen zwei echten Geräten, Firefox, Safari auf echtem iPhone
 - Übernahme der Altdaten aus Version 1 bis 3
 
 ## Bekannte Einschränkungen

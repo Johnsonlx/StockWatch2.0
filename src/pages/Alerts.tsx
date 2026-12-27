@@ -28,7 +28,7 @@ export function Alerts() {
   const groups: [string, Alert[]][] = [['Ausgelöst', list.filter(a => a.enabled && a.triggered_at)], ['Aktiv', list.filter(a => a.enabled && !a.triggered_at)], ['Ausgeschaltet', list.filter(a => !a.enabled)]]
   const item = (a: Alert) => {
     const p = pos.get(a.security_id)!, s = p.security, limit = a.kind === 'buy' ? s.buy_target : a.kind === 'sell' ? s.sell_target : a.price
-    return <li key={a.id}><div><a href={`#/aktie/${s.id}`}><b>{s.name}</b></a> <span className="quiet">{s.symbol}</span><p>{TITLE[a.kind]}{limit ? `: ${money(limit, s.currency)}` : ''}</p>
+    return <li key={a.id}><div><a href={`#/aktie/${s.id}`}><b>{s.name}</b></a> <span className="quiet">{s.symbol}</span><p><span className={a.kind === 'buy' ? 'goal' : a.kind === 'sell' ? 'goal sell' : undefined}>{TITLE[a.kind]}</span>{limit ? `: ${money(limit, s.currency)}` : ''}</p>
       {!limit && <p className="hint error">An dieser Aktie ist kein {a.kind === 'buy' ? 'Kauflimit' : 'Verkaufsziel'} mehr hinterlegt. Der Alarm ruht.</p>}
       {a.triggered_at && <p className="hint">Ausgelöst am {moment(a.triggered_at)} bei {money(a.triggered_price, s.currency)}{a.quote_at && `, Kurs vom ${moment(a.quote_at)}`}. {a.mail_state === 'sent' ? 'E-Mail gesendet.' : a.mail_state === 'no_address' ? 'Keine E-Mail, weil keine Adresse hinterlegt war.' : a.mail_state === 'failed' ? <span className="error">E-Mail nicht gesendet: {a.mail_error}</span> : 'E-Mail wird gesendet.'}</p>}
       {a.waiting && !a.triggered_at && <p className="hint">Wird scharf, sobald der Kurs die Grenze wieder verlassen hat.</p>}</div>
