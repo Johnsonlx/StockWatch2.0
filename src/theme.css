@@ -4,6 +4,7 @@
 
 /* ---------- Hell: warmes Papier und Tiefblau ---------- */
 :root{
+  --qr:#fff; /* QR-Codes brauchen in jedem Design einen weißen Grund */
   color-scheme:light;
   /* Flächen; --dash ist der eigene Hintergrund des Dashboards */
   --bg:#eceae2; --dash:#dbe5ea; --surface:#fbfaf5; --soft:#e7e8e2; --pick:#fbfaf5; --line:#d1d1c7; --field-line:#7c879a;

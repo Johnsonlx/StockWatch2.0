@@ -9,6 +9,7 @@ import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '.
 import { StockChart } from '../ui/StockChart'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
 import { ALERT_KINDS, AlertForm } from '../ui/AlertForm'
+import { DeleteBooking } from '../ui/DeleteBooking'
 import { describe } from '../ui/describe'
 import { go } from '../ui/route'
 import { Field, KINDS, TransactionForm } from '../ui/TransactionForm'
@@ -18,7 +19,6 @@ export function Security({ id }: { id: string }) {
   const p = d.positions.find(x => x.security.id === id)
   const [form, setForm] = useState<{ kind?: Kind; edit?: Transaction; date?: string; ratio?: string } | null>(null)
   const [gone, setGone] = useState<Transaction | 'all' | null>(null)
-  const del = useSave<string>((s, x) => s.deleteTransaction(x), 'Buchung gelöscht')
   const delAll = useSave<string>((s, x) => s.deleteSecurity(x), 'Aktie mit allen Buchungen gelöscht')
   const symbol = p?.security.symbol ?? ''
   // Für die Split-Prüfung; der Kursverlauf darunter lädt seine Daten selbst.
@@ -64,7 +64,7 @@ export function Security({ id }: { id: string }) {
       <Notes key={s.updated_at} s={s} price={p.quote?.price ?? null} />
       <section><button className="link danger-text" onClick={() => setGone('all')}>Aktie mit allen Buchungen löschen</button></section>
       {form && <TransactionForm preset={{ ...form, security: s }} onClose={() => setForm(null)} />}
-      {gone && gone !== 'all' && <Confirm title="Buchung löschen?" action="Buchung löschen" busy={del.isPending} onClose={() => setGone(null)} onYes={() => del.mutate(gone.id, { onSettled: () => setGone(null) })} text={`${KINDS[gone.kind]} vom ${day(gone.trade_date)}: ${describe(gone)}. Bestand und Ergebnisse werden neu berechnet.`} />}
+      {gone && gone !== 'all' && <DeleteBooking t={gone} name={s.name} onClose={() => setGone(null)} />}
       {gone === 'all' && <Confirm title={`${s.name} löschen?`} action="Endgültig löschen" busy={delAll.isPending} onClose={() => setGone(null)} onYes={() => delAll.mutate(s.id, { onSuccess: () => go('portfolio'), onError: () => setGone(null) })} text={<>{p.transactions.length} Buchungen werden endgültig gelöscht{l.trades.length > 0 && <>, darunter realisierte Ergebnisse von <Gain v={l.realized} /></>}. Eine verkaufte Position musst du nicht löschen, sie bleibt für die Auswertung erhalten.</>} />}
     </>)
 }

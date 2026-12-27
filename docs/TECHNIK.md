@@ -27,6 +27,8 @@ tests/altsystem Nachweis der Altfehler
 | `alert_events` | je Alarm: Auslösung, E-Mail, Fehlversuch, Prüfung nicht möglich; ein Jahr |
 | `alert_runs` | jeder Lauf der automatischen Prüfung; 14 Tage |
 | `transaction_log` | geänderte und gelöschte Buchungen mit alten Werten, schreibt nur die Datenbank |
+| `backups` | automatische Sicherungen mit Inhalt, die letzten acht je Konto; schreibt nur die Datenbank |
+| `source_status` | je Kursquelle letzter Erfolg und letzter Fehler, ohne Aktiennamen |
 | `alert_config` | geheimer Schlüssel des Zeitplans und letzter Lauf, nur für den Server |
 | `market_cache` | Zwischenspeicher des Kursdienstes, nur für den Server |
 
@@ -36,6 +38,9 @@ tests/altsystem Nachweis der Altfehler
 | `import_data` | Import ganz oder gar nicht, wiederholbar |
 | `delete_all_data` | löscht die Daten des angemeldeten Kontos |
 | `depot_version` | Kennung des Datenstands für den Abgleich |
+| `mfa_ok` | wahr, wenn kein Code eingerichtet ist oder die Sitzung mit Code bestätigt wurde |
+| `weekly_backup`, `build_backup` | wöchentliche Sicherung, Inhalt wie `makeBackup` in `src/core/transfer.ts` |
+| `source_result` | vermerkt den Zustand einer Kursquelle |
 | `log_transaction`, `log_security_delete` (Trigger) | füllen den Änderungsverlauf |
 | `check_holdings` (Trigger) | Bestand darf an keinem Tag negativ werden |
 | `lock_security` (Trigger) | verhindert gleichzeitigen Verkauf desselben Bestands |
@@ -59,6 +64,10 @@ Bei Ausfall wird der letzte bekannte Kurs geliefert und in der Oberfläche als v
 
 Geheimnisse der Funktion: `RESEND_API_KEY`, optional `ALERT_FROM` (Absender mit eigener, bei Resend bestätigter Domain).
 
+## Automatische Sicherung
+
+`pg_cron` startet sonntags um 3:15 Uhr UTC `weekly_backup()`. Die Funktion sichert jedes nicht leere Depot, dessen letzte Sicherung älter als sechs Tage ist. Ein Test vergleicht den Inhalt mit der heruntergeladenen Datei: Wer `makeBackup` ändert, muss `build_backup` in einer neuen Migration angleichen. Vor dem Wiederherstellen rechnet `planRestore` aus, was hinzukommt. Die monatliche Erinnerung steht in `backupDue`, die Tage in `user_settings.prefs`.
+
 ## CSV-Import
 
 `src/core/csvImport.ts` liest, erkennt und prüft, `src/pages/Import.tsx` zeigt. Ein neuer Broker ist ein Eintrag in `PROFILES`. Jede Zeile erhält eine Kennung aus ihrem unveränderten Inhalt (`import_ref`), die je Konto eindeutig ist. Geschrieben wird über `import_data`, ganz oder gar nicht.
@@ -66,6 +75,7 @@ Geheimnisse der Funktion: `RESEND_API_KEY`, optional `ALERT_FROM` (Absender mit 
 ## Sicherheit
 
 - Jede Zeile gehört einem Konto. Zugriffsregeln (Row Level Security) prüfen das in der Datenbank, nicht in der Oberfläche.
+- Anmeldung in zwei Schritten: Jede für Nutzer erreichbare Tabelle hat zusätzlich die einschränkende Regel `mfa_gate`. Ist ein Code eingerichtet, gibt die Datenbank ohne ihn keine Zeile heraus. **Neue Tabellen brauchen diese Regel auch**, ein Test prüft das. `depot_version` meldet dann `MFA_REQUIRED`, damit ältere Anmeldungen nach dem Code gefragt werden und kein leeres Depot zeigen. Der Kursdienst antwortet ohne Code mit 403. Alarmlauf und Zeitplan arbeiten mit eigenem Schlüssel und sind nicht betroffen.
 - Im Browser liegt nur der öffentliche Schlüssel. Geheime Schlüssel gibt es ausschließlich im Kursdienst.
 - Der Kursdienst antwortet nur angemeldeten Nutzern und nimmt nur geprüfte Symbole an.
 - Daten werden als Text ausgegeben, CSV-Felder gegen Formel-Einschleusung geschützt.

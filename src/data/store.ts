@@ -1,6 +1,6 @@
 import { isPrivate, MASK } from '../core/format'
 import type { ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
-import type { Alert, AlertKind, AlertLogData, Extras, FxTable, History, Intraday, LogEntry, Prefs, Quote, SearchHit, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from '../core/types'
+import type { Alert, AlertKind, AlertLogData, BackupInfo, Extras, FxTable, History, Intraday, LogEntry, Prefs, Quote, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
 export interface Depot { securities: Security[]; transactions: Transaction[] }
 export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note'>>
@@ -33,6 +33,10 @@ export interface Store {
   alertLog(): Promise<AlertLogData | null>
   testAlertMail(): Promise<{ ok: boolean; reason?: string }>
   restoreExtras(x: ExtrasBackup): Promise<void>
+  /** automatische Sicherungen und Zustand der Kursquellen; null, solange die Datenbank dafür noch nicht erweitert ist */
+  safety(): Promise<{ backups: BackupInfo[]; sources: SourceStatus[] } | null>
+  /** Inhalt einer automatischen Sicherung, noch ungeprüft */
+  backup(id: number): Promise<unknown>
   quotes(symbols: string[]): Promise<{ quotes: Record<string, Quote>; errors: Errors }>
   history(symbols: string[], from: string): Promise<{ history: Record<string, History>; errors: Errors }>
   fx(currencies: string[], from: string): Promise<{ rates: FxTable; errors: Errors }>
@@ -55,6 +59,8 @@ export function explain(e: unknown): string {
     return d ? `Nicht gespeichert: Am ${d.split('-').reverse().join('.')} würden ${de(want)} Stück verkauft, vorhanden waren ${de(had)}.` : 'Nicht gespeichert: Es würden mehr Stücke verkauft als vorhanden.'
   }
   if (/fetch|network|load failed|timeout/i.test(m) || x?.name === 'FunctionsFetchError' || x?.name === 'AuthRetryableFetchError') return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
+  if (m.includes('MFA_REQUIRED') || /aal2/i.test(m)) return 'Bitte zuerst mit dem Code aus deiner Authenticator-App anmelden.'
+  if (x?.code === 'mfa_verification_failed' || /invalid totp|challenge.*expired/i.test(m)) return 'Der Code stimmt nicht oder ist abgelaufen. Bitte den aktuellen Code eingeben.'
   if (/invalid login/i.test(m)) return 'E-Mail oder Passwort stimmt nicht.'
   if (/already registered|already exists/i.test(m)) return 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.'
   if (/email not confirmed/i.test(m)) return 'Bitte zuerst den Bestätigungslink in der E-Mail öffnen.'

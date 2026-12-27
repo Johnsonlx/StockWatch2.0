@@ -70,6 +70,9 @@ input::-webkit-date-and-time-value{text-align:left}
 .field label{font-weight:570;font-size:.94rem}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:1rem}
 .check{display:flex;align-items:flex-start;gap:.6rem;min-height:32px;cursor:pointer}
+.code{font-size:1.4rem;letter-spacing:.3em;font-variant-numeric:tabular-nums;max-width:12rem}
+.qr{width:min(12rem,100%);aspect-ratio:1;padding:.6rem;background:var(--qr);border-radius:var(--r-m);justify-self:center}
+.secret-key{overflow-wrap:anywhere;user-select:all}
 .segments{display:flex;padding:3px;background:var(--soft);border-radius:var(--r-m);gap:2px}
 .segments button{flex:1;border:0;border-radius:calc(var(--r-m) - 3px);background:none;padding:.3rem .5rem;color:var(--sub);min-height:42px}
 .segments button:hover{color:var(--ink)}
@@ -355,6 +358,8 @@ dialog form{display:flex;flex-direction:column;min-height:0}
 .auth h1{margin:1.6rem 0 1rem}
 .auth form{display:grid;gap:1rem}
 .auth>button{margin-top:1rem}
+.auth p+form,.auth form+details{margin-top:1rem}
+.actions+h3{margin-top:1.4rem}
 
 /* ---------- Bewegung: kurz, nur Deckkraft und wenige Pixel ---------- */
 @keyframes fade{from{opacity:0}}

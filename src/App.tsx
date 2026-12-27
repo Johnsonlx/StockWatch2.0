@@ -3,9 +3,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { demoStore } from './data/demo'
 import { StoreContext } from './data/hooks'
-import { client, supabaseStore } from './data/supabase'
+import { client, needsCode, supabaseStore } from './data/supabase'
 import { Analysis } from './pages/Analysis'
-import { Auth, NewPassword, Setup } from './pages/Auth'
+import { Auth, CodeStep, NewPassword, Setup } from './pages/Auth'
 import { Import } from './pages/Import'
 import { Charts } from './pages/Charts'
 import { Bookings } from './pages/Bookings'
@@ -30,7 +30,7 @@ export function App() {
     const { data } = client.auth.onAuthStateChange((event, s) => { if (event === 'PASSWORD_RECOVERY') setRecovery(true); setSession(s) })
     return () => data.subscription.unsubscribe()
   }, [])
-  const user = session?.user.id
+  const user = session?.user.id, code = needsCode(session)
   // Je Konto ein eigener Speicher: Nach einem Kontowechsel bleiben keine fremden Daten im Arbeitsspeicher.
   const ctx = useMemo(() => {
     if (demo) return { store: demoStore(), queries: newClient() }
@@ -38,12 +38,13 @@ export function App() {
   }, [demo, user])
 
   let view
-  if (ctx && !(recovery && !demo)) view = (
+  if (ctx && (demo || !(recovery || code))) view = (
     <StoreContext value={ctx.store}><QueryClientProvider client={ctx.queries}>
       <Pages email={demo ? null : session?.user.email ?? ''} leaveDemo={demo && import.meta.env.VITE_DEMO !== '1' ? () => setDemo(false) : undefined} />
     </QueryClientProvider></StoreContext>)
   else if (!client) view = <Setup onDemo={() => setDemo(true)} />
   else if (session === undefined) view = <p className="center quiet">Wird geladen …</p>
+  else if (code) view = <CodeStep email={session?.user.email ?? ''} />
   else if (recovery) view = <NewPassword done={() => setRecovery(false)} />
   else view = <Auth onDemo={() => setDemo(true)} />
   return <>{view}<Toasts /></>

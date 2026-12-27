@@ -15,7 +15,7 @@ npx supabase db push
 
 Ohne Kommandozeile: Inhalt von `supabase/migrations/20261226120000_stockwatch.sql` im SQL-Editor ausführen. Die alten Tabellen `sw_portfolio` und `sw_userdata` bleiben unberührt.
 
-Danach ebenso `supabase/migrations/20261226200000_erweiterungen.sql` ausführen. Zuletzt `supabase/migrations/20261226210000_verlauf.sql`. Danach `supabase/migrations/20261226220000_alarmprotokoll.sql`. Alle drei legen nur Neues an und dürfen mehrfach laufen.
+Danach ebenso `supabase/migrations/20261226200000_erweiterungen.sql` ausführen. Zuletzt `supabase/migrations/20261226210000_verlauf.sql`. Danach `supabase/migrations/20261226220000_alarmprotokoll.sql`. Zum Schluss `supabase/migrations/20261228100000_sicherheit.sql`. Alle legen nur Neues an und dürfen mehrfach laufen. Wird eine ältere Datei wiederholt, danach immer die neueste noch einmal ausführen.
 
 ## 2. Kursdienst bereitstellen
 
@@ -65,3 +65,28 @@ Statische Dateien aus `dist/`, zum Beispiel über GitHub Pages. Der Ablauf `.git
 2. In Supabase unter Edge Functions, Secrets den Schlüssel als `RESEND_API_KEY` speichern.
 3. In `supabase/alarme-einschalten.sql` die Projektkennung eintragen und die Datei im SQL-Editor ausführen.
 4. In StockWatch unter Watchlist, Kursalarme die Adresse speichern und eine Testmail senden.
+
+## 7. Anmeldung in zwei Schritten (freiwillig)
+
+Einschalten: in StockWatch unter Einstellungen, „Code einrichten“. Den angezeigten Schlüssel im Passwortmanager aufbewahren und am besten gleich ein zweites Gerät einrichten.
+
+**Handy verloren?** In dieser Reihenfolge:
+
+1. Den Code vom zweiten eingerichteten Gerät nehmen.
+2. Oder in einer neuen Authenticator-App einen Eintrag von Hand anlegen und den aufbewahrten Schlüssel eintragen. Sie zeigt dann dieselben Codes.
+3. Fehlt beides: bei supabase.com anmelden, das Projekt öffnen, SQL Editor, folgenden Text einfügen, die eigene Adresse eintragen und auf Run klicken:
+
+```sql
+delete from auth.mfa_factors
+where user_id = (select id from auth.users where email = 'DEINE-ADRESSE');
+```
+
+Danach reicht wieder das Passwort. Buchungen sind davon nicht betroffen. Anschließend den Code neu einrichten.
+
+Wer in dein Supabase-Konto kommt, kann diesen Schutz abschalten. Schütze deshalb auch das Konto bei supabase.com mit einem Code.
+
+## 8. Automatische Sicherung
+
+Die Datei aus Schritt 1 richtet den Zeitplan mit ein und legt sofort die erste Sicherung an. Kontrollieren: in StockWatch unter Einstellungen, Sicherung.
+
+Ausschalten: `select cron.unschedule('stockwatch-sicherung');`

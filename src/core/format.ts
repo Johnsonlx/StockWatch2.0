@@ -50,3 +50,6 @@ export function parseNumber(input: string): { value: string } | { error: string 
 }
 export const toInput = (v: string | null | undefined) => (v == null ? '' : dec(v).toFixed().replace('.', ','))
 export const tone = (v: N) => (v == null || Number(v) === 0 ? '' : Number(v) > 0 ? 'pos' : 'neg')
+
+/** „1 Buchung“, „3 Buchungen“ */
+export const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`

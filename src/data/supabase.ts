@@ -1,5 +1,5 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Alert, AlertEvent, AlertLogData, Extras, Intraday, LogEntry, Prefs, TaxYear, Security, Transaction } from '../core/types'
+import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import type { Alert, AlertEvent, AlertLogData, BackupInfo, Extras, Intraday, LogEntry, Prefs, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Depot, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -16,6 +16,12 @@ const PAGE = 1000
 // `*` statt fester Spalten: funktioniert auch, bevor die Spalten aus 4.3 angelegt sind. Beträge mit Cent überstehen das ohne Verlust.
 const text = (v: unknown) => (v == null ? null : String(v))
 const toYear = (r: Record<string, unknown>): TaxYear => ({ year: Number(r.year), allowance: String(r.allowance), external: String(r.external), bank_used: text(r.bank_used), orders: text(r.orders), foreign_tax: text(r.foreign_tax), note: String(r.note ?? '') })
+
+/** Ist ein Code eingerichtet, in dieser Anmeldung aber noch nicht eingegeben? Durchgesetzt wird das in der Datenbank. */
+export function needsCode(s: Session | null | undefined): boolean {
+  if (!s?.user.factors?.some(f => f.status === 'verified')) return false
+  try { return JSON.parse(atob(s.access_token.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))).aal !== 'aal2' } catch { return true }
+}
 
 export function supabaseStore(sb: SupabaseClient): Store {
   let last: { version: string; depot: Depot } | null = null
@@ -46,6 +52,11 @@ export function supabaseStore(sb: SupabaseClient): Store {
       // Erst die kleine Kennung abfragen und nur bei Änderungen alles laden. Sie wird VOR den Daten gelesen:
       // Kommt dazwischen eine Buchung hinzu, weicht die nächste Kennung ab und es wird erneut geladen.
       const v = await sb.rpc('depot_version')
+      if (v.error?.message.includes('MFA_REQUIRED')) {
+        // Auf einem anderen Gerät wurde der Code eingerichtet: Anmeldung erneuern, dann fragt die App danach.
+        if ((await sb.auth.refreshSession()).error) await sb.auth.signOut({ scope: 'local' })
+        throw v.error
+      }
       const version = v.error ? null : (v.data as string) // Datenbank ohne diese Funktion: wie bisher immer alles laden
       if (version && last?.version === version) return last.depot
       const [securities, transactions] = await Promise.all([all<Security>('securities', SEC), all<Transaction>('transactions', TX)])
@@ -104,6 +115,17 @@ export function supabaseStore(sb: SupabaseClient): Store {
     async deleteAlert(id) { check(await sb.from('alerts').delete().eq('id', id)) },
     testAlertMail: () => market({ action: 'test-alert-mail' }),
     async restoreExtras(x) { check(await sb.rpc('restore_extras', { p_extras: x })) },
+    async safety() {
+      const [b, q] = await Promise.all([sb.from('backups').select('id,created_at,securities,transactions,bytes').order('id', { ascending: false }).limit(8), sb.from('source_status').select('source,last_ok,last_error_at,last_error').order('source')])
+      for (const x of [b, q]) { if (x.error && ['42P01', 'PGRST205'].includes(x.error.code)) return null; if (x.error) throw x.error }
+      return { backups: b.data as unknown as BackupInfo[], sources: q.data as unknown as SourceStatus[] }
+    },
+    async backup(id) {
+      const { data, error } = await sb.from('backups').select('payload').eq('id', id).maybeSingle()
+      if (error) throw error
+      if (!data) throw new AppError('Diese Sicherung gibt es nicht mehr.')
+      return data.payload
+    },
     quotes: symbols => market({ action: 'quotes', symbols }),
     history: (symbols, from) => market({ action: 'history', symbols, from }),
     fx: (currencies, from) => market({ action: 'fx', currencies, from }),

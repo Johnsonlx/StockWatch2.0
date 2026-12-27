@@ -33,8 +33,8 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       {children}
     </dialog>)
 }
-export function Confirm({ title, text, action, onYes, onClose, busy }: { title: string; text: ReactNode; action: string; onYes: () => void; onClose: () => void; busy?: boolean }) {
-  return <Dialog title={title} onClose={onClose}><div className="dialog-body"><p>{text}</p></div>
+export function Confirm({ title, text, detail, action, onYes, onClose, busy }: { title: string; text: ReactNode; detail?: ReactNode; action: string; onYes: () => void; onClose: () => void; busy?: boolean }) {
+  return <Dialog title={title} onClose={onClose}><div className="dialog-body"><p>{text}</p>{detail}</div>
     <footer className="dialog-foot"><button onClick={onClose}>Abbrechen</button><button className="danger" disabled={busy} onClick={onYes}>{action}</button></footer></Dialog>
 }
 /** Ein einziger Icon-Satz für die ganze Anwendung: Lucide, ISC-Lizenz. */

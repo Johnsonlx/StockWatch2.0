@@ -180,3 +180,12 @@ export function changedTrades(before: Ledger, after: Ledger): { txId: string; da
     return old && old.profit.sub(t.profit).abs().gte('0.005') ? [{ txId: t.txId, date: t.date, before: old.profit, after: t.profit }] : []
   })
 }
+
+/** Folgen einer Löschung: geänderte Ergebnisse anderer Verkäufe, das entfallende eigene Ergebnis oder der Grund, warum sie nicht geht. */
+export function deletePreview(transactions: readonly Transaction[], id: string): { changes: ReturnType<typeof changedTrades>; removed: Dec | null; quantity: Dec | null; problem: OversoldError | null } {
+  const before = buildLedger(transactions), removed = before.trades.find(t => t.txId === id)?.profit ?? null
+  try {
+    const after = buildLedger(transactions.filter(t => t.id !== id))
+    return { changes: changedTrades(before, after), removed, quantity: after.quantity, problem: null }
+  } catch (e) { if (e instanceof OversoldError) return { changes: [], removed, quantity: null, problem: e }; throw e }
+}

@@ -3,6 +3,7 @@ import { client } from '../data/supabase'
 import { explain } from '../data/store'
 import { toast } from '../ui/basics'
 import { Logo } from '../ui/Shell'
+import { CodeInput } from '../ui/TwoStep'
 
 const MIN = 10, MAX = 72 // mehr als 72 Zeichen verarbeitet Supabase nicht
 const passwordOk = (p: string) => p.length >= MIN && new TextEncoder().encode(p).length <= MAX
@@ -52,4 +53,25 @@ export function NewPassword({ done }: { done: () => void }) {
   const [pass, setPass] = useState(''), [err, setErr] = useState('')
   return <Frame><h1>Neues Passwort</h1><form onSubmit={async e => { e.preventDefault(); if (!passwordOk(pass)) return setErr(`Das Passwort muss ${MIN} bis ${MAX} Zeichen lang sein.`); const { error } = await client!.auth.updateUser({ password: pass }); if (error) setErr(explain(error)); else { toast('Passwort geändert'); done() } }}>
     <NewPasswordField id="np" value={pass} onChange={v => { setPass(v); setErr('') }} />{err && <p role="alert" className="hint error">{err}</p>}<button className="primary">Passwort speichern</button></form></Frame>
+}
+/** Zweiter Schritt der Anmeldung. Ohne gültigen Code gibt die Datenbank keine Zeile heraus. */
+export function CodeStep({ email }: { email: string }) {
+  const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  async function submit(e: FormEvent) {
+    e.preventDefault(); setBusy(true); setErr('')
+    try {
+      const { data, error } = await client!.auth.mfa.listFactors(); if (error) throw error
+      if (!data.totp.length) { await client!.auth.refreshSession(); return } // inzwischen entfernt
+      // Bei mehreren eingerichteten Geräten gilt der Code eines beliebigen.
+      let last: unknown = null
+      for (const f of data.totp) { last = (await client!.auth.mfa.challengeAndVerify({ factorId: f.id, code })).error; if (!last) return }
+      throw last
+    } catch (x) { setErr(explain(x)); setCode('') } finally { setBusy(false) }
+  }
+  return <Frame><h1>Code eingeben</h1><p>Öffne deine Authenticator-App und gib den sechsstelligen Code für StockWatch ein.</p><form onSubmit={submit}>
+    <div className="field"><label htmlFor="code">Code</label><CodeInput id="code" value={code} onChange={v => { setCode(v); setErr('') }} /></div>
+    {err && <p role="alert" className="hint error">{err}</p>}
+    <button className="primary" disabled={busy || code.length !== 6}>{busy ? 'Einen Moment …' : 'Weiter'}</button></form>
+    <details><summary>Handy verloren?</summary><p className="hint">Nimm den Code vom zweiten eingerichteten Gerät. Oder trage den Schlüssel, den du beim Einrichten aufbewahrt hast, in eine neue Authenticator-App ein. Hast du beides nicht, entfernst du den Code in deinem Supabase-Projekt. Die Schritte stehen in <code>docs/EINRICHTUNG.md</code>, Abschnitt 7.</p></details>
+    <p className="actions"><span className="quiet">{email}</span><button className="link" onClick={() => client?.auth.signOut({ scope: 'local' })}>Abmelden</button></p></Frame>
 }

@@ -28,6 +28,10 @@ Nach Datum. Am selben Tag: Split, Kauf, Verkauf, Dividende; danach Uhrzeit und E
 | Verkauf 15 × 180 €, Gebühr 5 € | Erlös 2.695 €; Einstand 1.010 + 5 × 150,50 = 1.762,50 € |
 | Ergebnis | realisiert **932,50 €**, Restbestand 5 Stück mit 752,50 € |
 
+### Löschen einer Buchung
+
+Vor dem Löschen wird das Journal einmal mit und einmal ohne die Buchung gerechnet. Beispiel: Kauf 10 zu 100 €, Kauf 10 zu 150 €, Verkauf 6 zu 180 € (Ergebnis 480 €), Verkauf 8 zu 200 € (4 aus dem ersten, 4 aus dem zweiten Kauf: 1.600 − 1.000 = 600 €). Ohne den ersten Verkauf stammen alle 8 Stück aus dem ersten Kauf: 1.600 − 800 = 800 €. Angezeigt werden Abweichungen ab einem halben Cent.
+
 ## Währung
 
 Der Umrechnungskurs wird wie bei der EZB angegeben: Fremdwährung je 1 EUR. Vorgeschlagen wird der Referenzkurs des Buchungstags, am Wochenende der letzte davor. Er ist überschreibbar. Fehlt ein Kurs, wird nichts gerechnet und die Aktie als fehlend gemeldet. Der aktuelle Depotwert nutzt den letzten EZB-Kurs, nicht den Devisenkurs der Sekunde.

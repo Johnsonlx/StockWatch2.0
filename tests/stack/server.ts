@@ -70,10 +70,13 @@ const deno = spawn(join(ROOT, 'node_modules/.bin/deno'), ['run', '--no-check', '
 
 // ---------- Nachbildung Auth + PostgREST ----------
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
-const jwt = (sub: string, email: string) => { const h = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, email, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}`; return `${h}.${createHmac('sha256', 'test').update(h).digest('base64url')}` }
-const verify = (t = ''): { sub: string; email: string } | null => { const [h, p, s] = t.replace(/^Bearer /, '').split('.'); if (!s || createHmac('sha256', 'test').update(`${h}.${p}`).digest('base64url') !== s) return null; return JSON.parse(Buffer.from(p!, 'base64url').toString()) }
-const user = (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, created_at: new Date().toISOString() })
-const sess = (id: string, email: string) => ({ access_token: jwt(id, email), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `${id}~${email}`, user: user(id, email) })
+const jwt = (sub: string, email: string, aal = 'aal1') => { const h = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, email, aal, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}`; return `${h}.${createHmac('sha256', 'test').update(h).digest('base64url')}` }
+const verify = (t = ''): { sub: string; email: string; aal: string } | null => { const [h, p, s] = t.replace(/^Bearer /, '').split('.'); if (!s || createHmac('sha256', 'test').update(`${h}.${p}`).digest('base64url') !== s) return null; return JSON.parse(Buffer.from(p!, 'base64url').toString()) }
+const factorsOf = async (id: string) => (await db.pool.query('select id, friendly_name, status, created_at, created_at as updated_at, $2::text as factor_type from auth.mfa_factors where user_id = $1 order by created_at', [id, 'totp'])).rows
+const user = async (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, factors: await factorsOf(id), created_at: new Date().toISOString() })
+const sess = async (id: string, email: string, aal = 'aal1') => ({ access_token: jwt(id, email, aal), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `${id}~${email}~${aal}`, user: await user(id, email) })
+/** Zeitbasierter Code nach RFC 6238, wie ihn jede Authenticator-App berechnet; der Schlüssel liegt hier hexadezimal vor. */
+const totp = (secret: string, step = 0) => { const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + step)); const h = createHmac('sha1', Buffer.from(secret, 'hex')).update(c).digest(), o = h[19]! & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0') }
 const body = async (req: IncomingMessage) => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {} }
 const ident = (s: string) => { if (!/^[a-z_]+$/.test(s)) throw Object.assign(new Error('ident ' + s), { code: '42703' }); return `"${s}"` }
 const col = (s: string) => { const [c, t] = s.split('::'); return `${ident(c!)}${t ? `::${ident(t)}` : ''} as ${ident(c!)}` }
@@ -86,7 +89,7 @@ async function rest(req: IncomingMessage, res: ServerResponse, u: URL) {
   const data = req.method === 'GET' || req.method === 'DELETE' ? null : await body(req)
   const [, , , table, fn] = u.pathname.split('/')
   let sql: string
-  if (table === 'rpc') sql = `select public.${ident(fn!)}(${Object.entries(data).map(([k, v]) => `${ident(k)} => ${arg(typeof v === 'object' ? JSON.stringify(v) : v)}`).join(', ')}) as r`
+  if (table === 'rpc') sql = `select public.${ident(fn!)}(${Object.entries(data).map(([k, v]) => `${ident(k)} => ${arg(typeof v === 'object' && v ? JSON.stringify(v) : v)}`).join(', ')}) as r`
   else {
     const T = `public.${ident(table!)}`, where: string[] = []
     for (const [k, v] of u.searchParams) {
@@ -102,7 +105,7 @@ async function rest(req: IncomingMessage, res: ServerResponse, u: URL) {
     else { const rows = [data].flat(), keys = Object.keys(rows[0]), c = u.searchParams.get('on_conflict'); sql = `insert into ${T} (${keys.map(ident).join(', ')}) values ${rows.map(r => `(${keys.map(k => arg(typeof r[k] === 'object' && r[k] ? JSON.stringify(r[k]) : r[k])).join(', ')})`).join(', ')}${c ? ` on conflict (${c.split(',').map(ident).join(', ')}) do update set ${keys.map(k => `${ident(k)} = excluded.${ident(k)}`).join(', ')}` : ''}` }
   }
   try {
-    const r = await asRole(db.pool, role, who?.sub ?? null, c => c.query(sql, args))
+    const r = await asRole(db.pool, role, who?.sub ?? null, c => c.query(sql, args), who?.aal)
     if (table === 'rpc') return send(200, r.rows[0].r === '' ? null : r.rows[0].r)
     if (String(req.headers.accept).includes('pgrst.object')) return r.rows[0] ? send(200, r.rows[0]) : send(406, { code: 'PGRST116', message: 'no rows', details: 'The result contains 0 rows' })
     return req.method === 'GET' || r.rows.length || u.searchParams.has('select') ? send(200, r.rows) : send(204)
@@ -114,13 +117,23 @@ createServer(async (req, res) => {
   const u = new URL(req.url!, `http://127.0.0.1:${PORT}`), send = (s: number, b?: unknown) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(b === undefined ? '' : JSON.stringify(b)) }
   try {
     if (u.pathname === '/__mock') { if (req.method === 'POST') { const o = await body(req); if (o.clearCache) await db.pool.query('truncate public.market_cache'); if (o.staleCache) await db.pool.query(`update public.market_cache set fetched_at = now() - interval '2 days'`); delete o.clearCache; delete o.staleCache; Object.assign(mock, o) } return send(200, mock) }
+    if (u.pathname === '/__code') return send(200, { code: totp(u.searchParams.get('secret')!) })
     if (u.pathname === '/__mails') return send(200, mails)
     if (u.pathname === '/__sql') return send(200, (await db.pool.query((await body(req)).sql)).rows)
     if (u.pathname.startsWith('/auth/v1/')) {
       const p = u.pathname.slice(9), q = async (e: string) => (await db.pool.query('select id, password from auth.users where email = $1', [e])).rows[0]
-      if (p === 'signup') { const { email, password } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); const id = randomUUID(); await db.pool.query('insert into auth.users values ($1, $2, $3)', [id, email, password]); return send(200, sess(id, email)) }
-      if (p === 'token') { const d = await body(req); if (d.refresh_token) { const [id, email] = d.refresh_token.split('~'); return send(200, sess(id, email)) } const r = await q(d.email); return r?.password === d.password ? send(200, sess(r.id, d.email)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' }) }
-      if (p === 'user') { const w = verify(req.headers.authorization); return w ? send(200, user(w.sub, w.email)) : send(401, { message: 'invalid JWT' }) }
+      if (p === 'signup') { const { email, password } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); const id = randomUUID(); await db.pool.query('insert into auth.users values ($1, $2, $3)', [id, email, password]); return send(200, await sess(id, email)) }
+      if (p === 'token') { const d = await body(req); if (d.refresh_token) { const [id, email, aal] = d.refresh_token.split('~'), on = (await factorsOf(id)).some(f => f.status === 'verified'); return send(200, await sess(id, email, on ? aal : 'aal1')) } const r = await q(d.email); return r?.password === d.password ? send(200, await sess(r.id, d.email)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' }) }
+      if (p.startsWith('factors')) {
+        const w = verify(req.headers.authorization), [, id, what] = p.split('/'); if (!w) return send(401, { message: 'invalid JWT' })
+        if (!id) { const { friendly_name } = await body(req), secret = randomUUID().replaceAll('-', ''), f = randomUUID(); await db.pool.query('insert into auth.mfa_factors (id, user_id, friendly_name, secret) values ($1, $2, $3, $4)', [f, w.sub, friendly_name, secret]); return send(200, { id: f, type: 'totp', friendly_name, totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h3v3H0zM6 0h3v3H6zM0 6h3v3H0zM4 4h2v2H4zM7 7h2v2H7z"/></svg>', secret, uri: `otpauth://totp/StockWatch:${w.email}?secret=${secret}&issuer=StockWatch` } }) }
+        const f = (await db.pool.query('select * from auth.mfa_factors where id = $1 and user_id = $2', [id, w.sub])).rows[0]; if (!f) return send(404, { code: 'mfa_factor_not_found', message: 'Factor not found' })
+        if (what === 'challenge') return send(200, { id: randomUUID(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 })
+        if (what === 'verify') { const { code } = await body(req); if (![0, -1].some(k => totp(f.secret, k) === code)) return send(422, { code: 'mfa_verification_failed', message: 'Invalid TOTP code entered' }); await db.pool.query(`update auth.mfa_factors set status = 'verified' where id = $1`, [id]); return send(200, await sess(w.sub, w.email, 'aal2')) }
+        if (f.status === 'verified' && w.aal !== 'aal2') return send(422, { code: 'insufficient_aal', message: 'AAL2 required to unenroll verified factor' })
+        await db.pool.query('delete from auth.mfa_factors where id = $1', [id]); return send(200, { id })
+      }
+      if (p === 'user') { const w = verify(req.headers.authorization); return w ? send(200, await user(w.sub, w.email)) : send(401, { message: 'invalid JWT' }) }
       return send(204)
     }
     if (u.pathname.startsWith('/rest/v1/')) return await rest(req, res, u)

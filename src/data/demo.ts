@@ -3,6 +3,7 @@ import { todayIso } from '../core/format'
 import { BENCHMARKS } from '../core/benchmark'
 import { buildLedger } from '../core/ledger'
 import type { Extras, FxTable, History, LogEntry, Quote, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
+import { makeBackup } from '../core/transfer'
 import { lookup } from '../core/valuation'
 import { AppError, type Store } from './store'
 
@@ -92,6 +93,8 @@ export function demoStore(now = new Date()): Store {
     alertLog: async () => ({ events: [{ id: 2, alert_id: 'a2', symbol: 'FJRB.DEMO', name: 'Fjord Robotics (Demo)', event: 'mail_sent', detail: '', at: ago(2) + 'T16:46:00Z' }, { id: 1, alert_id: 'a2', symbol: 'FJRB.DEMO', name: 'Fjord Robotics (Demo)', event: 'triggered', detail: '150.4', at: ago(2) + 'T16:45:00Z' }], runs: [{ at: ago(1) + 'T16:45:00Z', result: '2 geprüft, 0 ausgelöst (Demo)' }] }),
     testAlertMail: async () => ({ ok: false, reason: 'Im Demobetrieb werden keine E-Mails gesendet.' }),
     restoreExtras: async () => {},
+    safety: async () => ({ backups: [3, 10, 17].map((n, i) => ({ id: 3 - i, created_at: ago(n) + 'T03:15:00Z', securities: securities.length, transactions: transactions.length, bytes: 9400 })), sources: [{ source: 'EZB', last_ok: stamp(), last_error_at: null, last_error: null }, { source: 'Yahoo', last_ok: stamp(), last_error_at: ago(6) + 'T09:12:00Z', last_error: 'HTTP 429' }] }),
+    backup: async () => makeBackup(securities, transactions, stamp(), extras),
     async quotes(symbols) {
       const quotes: Record<string, Quote> = {}, errors: Record<string, string> = {}
       for (const s of symbols) {

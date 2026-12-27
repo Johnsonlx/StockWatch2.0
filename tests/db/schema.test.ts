@@ -135,7 +135,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -232,5 +232,94 @@ describe('Alarmprotokoll 4.3', () => {
   it('zeigt die letzten zehn Läufe, neueste zuerst', async () => {
     for (let i = 0; i < 12; i++) await srv('select public.alert_run_done($1)', [`Lauf ${i}`])
     const r = (await as(a, c => c.query('select public.recent_alert_runs() r'))).rows[0].r; expect(r).toHaveLength(10); expect(r[0].result).toBe('Lauf 11')
+  })
+})
+
+describe('Anmeldung in zwei Schritten 5.4', () => {
+  const factor = (uid: string, status = 'verified') => db.pool.query('insert into auth.mfa_factors (user_id, status) values ($1, $2)', [uid, status])
+  const with2 = <T,>(uid: string, fn: (c: pg.PoolClient) => Promise<T>) => asRole(db.pool, 'authenticated', uid, fn, 'aal2')
+  it('jede für Nutzer erreichbare Tabelle hat Zugriffsregeln und die Code-Sperre', async () => {
+    const r = await db.pool.query(`select c.relname, c.relrowsecurity, exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = c.relname and p.policyname = 'mfa_gate' and p.permissive = 'RESTRICTIVE' and p.cmd = 'ALL') gate
+      from pg_class c where c.relnamespace = 'public'::regnamespace and c.relkind = 'r' and has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')`)
+    expect(r.rows.length).toBeGreaterThanOrEqual(11)
+    for (const t of r.rows) expect([t.relname, t.relrowsecurity, t.gate]).toEqual([t.relname, true, true])
+  })
+  it('ohne eingerichteten Code bleibt alles wie bisher, auch bei abgebrochener Einrichtung', async () => {
+    await factor(a, 'unverified'); await record(a, {}); expect(await count(a)).toBe(1)
+  })
+  it('eingerichtet: ohne Code weder lesen noch schreiben, mit Code alles', async () => {
+    const sid = await record(a, {}); await as(a, c => c.query(`select public.save_prefs('{"x":1}')`)); await as(a, c => c.query('insert into public.tax_years (year) values (2026)'))
+    await as(a, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 5)`, [sid])); await as(a, c => c.query(`update public.transactions set note = 'neu'`)); await db.pool.query('select public.weekly_backup()')
+    await db.pool.query(`insert into public.sw_portfolio (id, user_id, symbol, target_price) values ($1::text, $1::uuid, 'X', 1)`, [a])
+    await factor(a)
+    const tables = ['securities', 'transactions', 'user_settings', 'tax_years', 'alerts', 'transaction_log', 'backups', 'sw_portfolio']
+    for (const t of tables) { expect((await as(a, c => c.query(`select * from public.${t}`))).rowCount, t).toBe(0); expect((await with2(a, c => c.query(`select * from public.${t}`))).rowCount, t).toBeGreaterThan(0) }
+    for (const t of ['securities', 'transactions', 'backups']) expect((await as(a, c => c.query(`delete from public.${t}`))).rowCount, t).toBe(0)
+    expect((await as(a, c => c.query(`update public.securities set note = 'x'`))).rowCount).toBe(0)
+    await as(a, c => c.query('select public.delete_all_data()'))
+    await expect(record(a, {})).rejects.toThrow(); await expect(as(a, c => c.query('select public.depot_version()'))).rejects.toThrow('MFA_REQUIRED')
+    expect((await as(a, c => c.query('select public.alert_status() r, public.recent_alert_runs() l'))).rows[0]).toEqual({ r: null, l: [] })
+    expect((await with2(a, c => c.query('select * from public.transactions'))).rowCount).toBe(1)
+    await with2(a, c => c.query('select public.depot_version()'))
+  })
+  it('andere Nutzer sind nicht betroffen, fremde Daten bleiben auch mit Code unsichtbar', async () => {
+    await record(a, {}); await record(b, {}); await factor(a)
+    expect(await count(b)).toBe(1); expect((await with2(b, c => c.query('select * from public.transactions'))).rowCount).toBe(1)
+  })
+  it('der Alarmlauf im Hintergrund sieht die Alarme weiter', async () => {
+    const sid = await record(a, {}), id = await as(a, async c => (await c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 5) returning id`, [sid])).rows[0].id); await factor(a)
+    const srv = (q: string, p: unknown[] = []) => asRole(db.pool, 'service_role', null, async c => (await c.query(q, p)).rows)
+    expect((await srv('select public.open_alerts() r'))[0].r.map((x: { id: string }) => x.id)).toContain(id); expect((await srv('select public.trigger_alert($1, 6, now()) r', [id]))[0].r).toBe(true)
+  })
+  it('Handy verloren: Nach dem Entfernen im SQL-Editor geht es wieder ohne Code', async () => {
+    await record(a, {}); await factor(a); expect(await count(a)).toBe(0)
+    const mail = (await db.pool.query('select email from auth.users where id = $1', [a])).rows[0].email
+    await db.pool.query('delete from auth.mfa_factors where user_id = (select id from auth.users where email = $1)', [mail]); expect(await count(a)).toBe(1)
+  })
+})
+
+describe('Wöchentliche Sicherung 5.4', () => {
+  const list = (uid: string) => as(uid, async c => (await c.query('select id, securities, transactions, bytes, payload from public.backups order by id')).rows)
+  const run = () => db.pool.query('select public.weekly_backup()')
+  it('hat genau den Inhalt der heruntergeladenen Datei', async () => {
+    await record(a, { price: '1.123456789012', trade_time: '09:30' }); await record(a, { kind: 'sell', quantity: '2.50', trade_date: '2026-01-02' }); await record(a, { kind: 'split', trade_date: '2026-01-02', quantity: null, price: null, ratio: '2' })
+    const sid = await record(a, { currency: 'USD', fx_rate: '1.0850', note: 'ä"\\' }, { ...S, symbol: 'AAPL', currency: 'USD' })
+    await as(a, c => c.query('update public.securities set sell_target = 250.50, watched = true where id = $1', [sid])); await as(a, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 300.10)`, [sid]))
+    await as(a, c => c.query(`insert into public.tax_years (year, allowance, external) values (2026, 1000, 12.5)`)); await as(a, c => c.query(`select public.save_prefs('{"splitsOk":["X"]}')`)); await as(a, c => c.query(`select public.save_alert_email('a@b.de')`))
+    await run(); const [b1] = await list(a), { makeBackup, readBackup } = await import('../../src/core/transfer')
+    const rows = async (q: string) => (await as(a, c => c.query(q))).rows
+    const secs = await rows('select id, symbol, name, currency, exchange, watched, sell_target::text, buy_target::text, note from public.securities order by id')
+    const txs = await rows('select id, security_id, kind, trade_date, trade_time::text, quantity::text, price::text, amount::text, ratio::text, currency, fx_rate::text, fee::text, tax::text, note, import_ref, created_at from public.transactions order by id')
+    const x = { prefs: { splitsOk: ['X'] }, alertEmail: 'a@b.de', taxYears: [{ year: 2026, allowance: '1000', external: '12.5', bank_used: null, orders: null, foreign_tax: null, note: '' }], alerts: await rows('select security_id, kind, price::text, enabled from public.alerts'), lastRun: null, lastResult: null }
+    const file = JSON.parse(JSON.stringify(makeBackup(secs, txs, b1.payload.exported, x as never)))
+    expect(b1.payload).toEqual(file); expect(readBackup(b1.payload).transactions).toHaveLength(4); expect([b1.securities, b1.transactions]).toEqual([2, 4]); expect(b1.bytes).toBeGreaterThan(500)
+  })
+  it('höchstens einmal je Woche, die letzten acht bleiben, ein leeres Depot verdrängt nichts', async () => {
+    await record(a, {}); await run(); await run(); expect(await list(a)).toHaveLength(1)
+    const first = (await list(a))[0].id
+    for (let i = 0; i < 9; i++) { await db.pool.query(`update public.backups set created_at = created_at - interval '7 days' where user_id = $1`, [a]); await run() }
+    const l = await list(a); expect(l).toHaveLength(8); expect(l.map(x => x.id)).not.toContain(first)
+    await as(a, c => c.query('delete from public.securities')); await db.pool.query(`update public.backups set created_at = created_at - interval '7 days' where user_id = $1`, [a]); await run(); expect(await list(a)).toHaveLength(8)
+  })
+  it('fremd unsichtbar, nicht fälschbar, Serverfunktionen gesperrt, „Alles löschen“ entfernt sie', async () => {
+    await record(a, {}); await run(); expect(await list(b)).toEqual([]); expect((await as(b, c => c.query('delete from public.backups'))).rowCount).toBe(0)
+    for (const q of [`update public.backups set bytes = 1`, `insert into public.backups (user_id, securities, transactions, bytes, payload) values ('${a}', 0, 0, 0, '{}')`, `select public.build_backup('${a}')`, 'select public.weekly_backup()', `select public.source_result('Yahoo', null)`]) await expect(as(a, c => c.query(q)), q).rejects.toThrow('permission denied')
+    await as(a, c => c.query('select public.delete_all_data()')); expect(await list(a)).toEqual([])
+  })
+  it('der Zeitplaner führt sie wirklich aus und steht nur einmal im Plan', async ctx => {
+    if (!(await db.pool.query(`select 1 from pg_extension where extname = 'pg_cron'`)).rowCount) return ctx.skip()
+    const jobs = (await db.pool.query(`select schedule, command from cron.job where jobname = 'stockwatch-sicherung'`)).rows; expect(jobs).toEqual([{ schedule: '15 3 * * 0', command: 'select public.weekly_backup()' }])
+    await record(a, {}); await db.pool.query(`select cron.schedule('probe', '1 second', $1)`, [jobs[0].command])
+    try { await expect.poll(async () => (await list(a)).length, { timeout: 20_000 }).toBe(1) } finally { await db.pool.query(`select cron.unschedule('probe')`) }
+  })
+})
+
+describe('Zustand der Kursquellen 5.4', () => {
+  it('merkt sich letzten Erfolg und letzten Fehler getrennt', async () => {
+    const srv = (e: string | null) => asRole(db.pool, 'service_role', null, c => c.query(`select public.source_result('Test', $1)`, [e]))
+    const get = async () => (await as(a, c => c.query(`select * from public.source_status where source = 'Test'`))).rows[0]
+    await srv(null); const one = await get(); expect([!!one.last_ok, one.last_error]).toEqual([true, null])
+    await srv('HTTP 429'); const two = await get(); expect(two.last_ok).toBe(one.last_ok); expect(two.last_error).toBe('HTTP 429'); expect(two.last_error_at > two.last_ok).toBe(true)
+    await srv(null); const three = await get(); expect(three.last_ok > three.last_error_at).toBe(true); expect(three.last_error).toBe('HTTP 429')
   })
 })

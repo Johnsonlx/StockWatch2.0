@@ -112,15 +112,30 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 // Neue sb_secret_-Schlüssel gehören nur in `apikey`; alte JWT-Schlüssel zusätzlich in `Authorization`.
 const admin = () => ({ apikey: SECRET, ...(SECRET.startsWith('eyJ') ? { Authorization: `Bearer ${SECRET}` } : {}) })
 
-async function getJson(url: string, headers: Record<string, string> = {}): Promise<any> {
+type Source = 'Yahoo' | 'Finnhub' | 'EZB'
+const health = new Map<Source, { at: number; error: string | null }>()
+/** Merkt sich den Zustand der Quelle, höchstens einmal je Minute oder wenn er sich ändert. Ohne Aktiennamen. */
+async function note(source: Source, error: string | null) {
+  const h = health.get(source)
+  if (h && h.error === error && Date.now() - h.at < 60_000) return
+  health.set(source, { at: Date.now(), error })
+  await rpc('source_result', { p_source: source, p_error: error }).catch(e => console.error('Quellenzustand nicht gespeichert:', (e as Error).message))
+}
+const reason = (e: Error) => (/^HTTP \d+$/.test(e.message) ? e.message : e.name === 'TimeoutError' ? 'Zeitüberschreitung' : e instanceof SyntaxError ? 'Antwort nicht lesbar' : 'Keine Verbindung')
+
+async function getJson(source: Source, url: string, headers: Record<string, string> = {}): Promise<any> {
   for (let attempt = 0; ; attempt++) {
     try {
       const r = await fetch(url, { headers: { Accept: 'application/json', ...headers }, signal: AbortSignal.timeout(8000) })
-      if (r.ok) return await r.json()
+      if (r.ok) { const j = await r.json(); await note(source, null); return j }
       await r.body?.cancel()
       throw Object.assign(new Error(`HTTP ${r.status}`), { retry: r.status >= 500 })
     } catch (e) {
-      if (attempt >= 1 || (e as { retry?: boolean }).retry === false) throw e
+      if (attempt >= 1 || (e as { retry?: boolean }).retry === false) {
+        // 404 heißt nur: Dieses Symbol gibt es dort nicht.
+        if ((e as Error).message !== 'HTTP 404') await note(source, reason(e as Error))
+        throw e
+      }
       await new Promise(ok => setTimeout(ok, 300 + Math.random() * 200))
     }
   }
@@ -168,14 +183,14 @@ async function pool<T>(items: T[], size: number, run: (x: T) => Promise<void>) {
 }
 
 const yahooRaw = (symbol: string, query: string) =>
-  getJson(`${YAHOO}/v8/finance/chart/${encodeURIComponent(symbol)}?${query}`, { 'User-Agent': 'Mozilla/5.0' })
+  getJson('Yahoo', `${YAHOO}/v8/finance/chart/${encodeURIComponent(symbol)}?${query}`, { 'User-Agent': 'Mozilla/5.0' })
 const yahoo = (symbol: string, query: string) => yahooRaw(symbol, `interval=1d&events=div%2Csplit&${query}`).then(j => parseYahooChart(j, symbol))
 
 async function loadQuote(symbol: string): Promise<Omit<ChartData, 'closes' | 'splits' | 'dividends'>> {
   let d: ChartData
   try { d = await yahoo(symbol, 'range=10d') } catch (e) {
     if (!FINNHUB_KEY || /[.^=-]/.test(symbol)) throw e
-    d = parseFinnhubQuote(await getJson(`${FINNHUB}/api/v1/quote?symbol=${symbol}`, { 'X-Finnhub-Token': FINNHUB_KEY }), symbol)
+    d = parseFinnhubQuote(await getJson('Finnhub', `${FINNHUB}/api/v1/quote?symbol=${symbol}`, { 'X-Finnhub-Token': FINNHUB_KEY }), symbol)
   }
   const { closes: _c, splits: _s, dividends: _d, ...quote } = d
   return quote
@@ -238,7 +253,7 @@ async function handle(b: any) {
       try {
         const { data } = await cached(`fx:${c}`, TTL.fx, async () => {
           const start = new Date(Date.parse(from) - 14 * 86_400_000).toISOString().slice(0, 10)
-          return { from, series: parseFx(await getJson(`${FX}/v1/${start}..?symbols=${c}`), c) }
+          return { from, series: parseFx(await getJson('EZB', `${FX}/v1/${start}..?symbols=${c}`), c) }
         }, hits.get(`fx:${c}`), p => p.from <= from)
         rates[c] = data.series
       } catch { errors[c] = 'Kein Umrechnungskurs verfügbar' }
@@ -250,7 +265,7 @@ async function handle(b: any) {
     if (q.length < 2) return { hits: [] }
     const key = `search:${q.toLowerCase().replace(/["\\]/g, '')}`
     const { data } = await cached(key, TTL.search, async () =>
-      parseSearch(await getJson(`${YAHOO}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0`, { 'User-Agent': 'Mozilla/5.0' })), (await readCache([key])).get(key))
+      parseSearch(await getJson('Yahoo', `${YAHOO}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=10&newsCount=0`, { 'User-Agent': 'Mozilla/5.0' })), (await readCache([key])).get(key))
     return { hits: data }
   }
   throw new RangeError('Unbekannte Aktion')
@@ -321,6 +336,8 @@ async function testMail(uid: string) {
   return problem ? { ok: false, reason: problem } : { ok: true }
 }
 
+const levelOf = (auth: string): string => { try { return JSON.parse(atob(auth.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))).aal ?? '' } catch { return '' } }
+
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   if (req.method !== 'POST') return reply({ error: 'Nur POST' }, 405)
@@ -334,7 +351,9 @@ Deno.serve(async req => {
     }
     const user = await fetch(`${BASE}/auth/v1/user`, { headers: { apikey: SECRET, Authorization: auth } })
     if (!user.ok) { await user.body?.cancel(); return reply({ error: 'Nicht angemeldet' }, 401) }
-    const uid = (await user.json()).id, body = await req.json()
+    const who = await user.json(), uid = who.id, body = await req.json()
+    // Ist ein Code eingerichtet, gilt eine Anmeldung nur mit Passwort auch hier nicht. Das Token hat der Anmeldedienst eben geprüft.
+    if (who.factors?.some((f: { status: string }) => f.status === 'verified') && levelOf(auth) !== 'aal2') return reply({ error: 'Code fehlt' }, 403)
     return reply(body?.action === 'test-alert-mail' ? await testMail(uid) : await handle(body))
   } catch (e) {
     if (e instanceof RangeError || e instanceof SyntaxError) return reply({ error: e.message }, 400)

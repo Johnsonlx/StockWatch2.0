@@ -3,6 +3,7 @@ import { eur, eurSigned, pctSigned, todayIso, tone } from '../core/format'
 import { period } from '../core/performance'
 import { useDepot, useSeries } from '../data/hooks'
 import { Changed, Fact, Gain, Loading, MarketNotice, Value } from '../ui/basics'
+import { BackupReminder } from '../ui/Backups'
 import { LineChart } from '../ui/charts'
 import { Compare } from '../ui/Compare'
 import { Largest, Movers } from '../ui/Movers'
@@ -30,6 +31,7 @@ export function Overview() {
   return (
     <div className={`dash${first ? ' first' : ''}`}>
       <MarketNotice d={d} />
+      <BackupReminder />
       <SplitNotice missing={[...splits.values()].flat()} />
       <div className="hero night">
       <section className="lead top-lead" aria-label="Depotwert">

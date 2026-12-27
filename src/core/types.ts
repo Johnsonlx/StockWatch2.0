@@ -98,7 +98,13 @@ export interface Prefs {
   splitsOk?: string[]
   /** beim CSV-Import bestätigte Zuordnung ISIN/WKN/Name -> Börsensymbol */
   assigned?: Record<string, SecurityDraft>
+  /** Tag der letzten heruntergeladenen Sicherung und der letzten verschobenen Erinnerung */
+  backupFile?: string
+  backupLater?: string
 }
+/** Automatische Sicherung ohne Inhalt */
+export interface BackupInfo { id: number; created_at: string; securities: number; transactions: number; bytes: number }
+export interface SourceStatus { source: string; last_ok: string | null; last_error_at: string | null; last_error: string | null }
 export interface Extras { prefs: Prefs; alertEmail: string | null; taxYears: TaxYear[]; alerts: Alert[]; lastRun: string | null; lastResult: string | null }
 
 /** Eintrag im Änderungsverlauf. Werte als Text, wie sie vor bzw. nach der Änderung gespeichert waren. */

@@ -1,5 +1,5 @@
 /** Sicherung/Wiederherstellung und das gemeinsame Importformat. */
-import { sortTx } from './ledger'
+import { dec, sortTx } from './ledger'
 import type { AlertKind, Extras, Prefs, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from './types'
 
 export interface ExtrasBackup { prefs: Prefs; alert_email: string | null; tax_years: TaxYear[]; alerts: { symbol: string; kind: AlertKind; price: string | null; enabled: boolean }[] }
@@ -42,4 +42,33 @@ export function readBackup(raw: unknown): Backup {
     for (const k of need as ('quantity' | 'price' | 'amount' | 'ratio')[]) if (!isNum(t[k])) bad(`Feld „${k}“ ungültig.`)
   })
   return b
+}
+
+/** Was eine Wiederherstellung bewirken würde. Erkennt Bekanntes wie `import_data` in der Datenbank. */
+export interface RestorePlan { securities: SecurityDraft[]; transactions: ImportTransaction[]; known: number; /** vorhanden, aber inzwischen anders; bleibt unverändert */ different: ImportTransaction[]; taxYears: number; alerts: number }
+export function planRestore(b: Backup, securities: Security[], transactions: Transaction[], extras?: Extras | null): RestorePlan {
+  const have = new Set(securities.map(s => s.symbol)), symbol = new Map(securities.map(s => [s.id, s.symbol])), byRef = new Map<string, Transaction>()
+  for (const t of transactions) { byRef.set(`tx:${t.id}`, t); if (t.import_ref) byRef.set(t.import_ref, t) }
+  const fresh: ImportTransaction[] = [], different: ImportTransaction[] = []
+  for (const t of b.transactions) {
+    const now = byRef.get(t.import_ref)
+    if (!now) { fresh.push(t); continue }
+    const text = (['kind', 'trade_date', 'trade_time', 'currency', 'note'] as const).some(k => (t[k] ?? '') !== (now[k] ?? ''))
+    const value = (['quantity', 'price', 'amount', 'ratio', 'fx_rate', 'fee', 'tax'] as const).some(k => !dec(t[k]).eq(dec(now[k])))
+    if (text || value) different.push(t)
+  }
+  const years = new Set(extras?.taxYears.map(y => y.year)), key = (s: string, kind: string, price: string | null) => `${s}|${kind}|${price === null ? '' : dec(price)}`
+  const alerts = new Set(extras?.alerts.map(a => key(symbol.get(a.security_id) ?? '', a.kind, a.price)))
+  return {
+    securities: b.securities.filter(s => !have.has(s.symbol)), transactions: fresh, known: b.transactions.length - fresh.length, different,
+    taxYears: b.extras?.tax_years.filter(y => !years.has(y.year)).length ?? 0, alerts: b.extras?.alerts.filter(a => !alerts.has(key(a.symbol, a.kind, a.price))).length ?? 0,
+  }
+}
+
+/** Einmal im Monat an die heruntergeladene Datei erinnern, frühestens 30 Tage nach der ersten Buchung in StockWatch. */
+export function backupDue(prefs: Prefs, transactions: readonly Transaction[], today: string): boolean {
+  if (!transactions.length) return false
+  const first = transactions.reduce((m, t) => (t.created_at < m ? t.created_at : m), transactions[0]!.created_at).slice(0, 10)
+  const last = [first, prefs.backupFile ?? '', prefs.backupLater ?? ''].sort().at(-1)!
+  return Date.parse(today) - Date.parse(last) >= 30 * 86_400_000
 }

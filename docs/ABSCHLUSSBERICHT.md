@@ -1,6 +1,6 @@
-# Abschlussbericht StockWatch 5.3
+# Abschlussbericht StockWatch 5.4
 
-Stand 27. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
+Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 
 ## Ergebnis nach Bereich
 
@@ -19,10 +19,12 @@ Stand 27. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Dividenden | Getestet: Renditen, Teilverkauf, Split, Währung, Doppelschutz |
 | Benchmark | Getestet: gleicher Start, Einzahlungen ohne Einfluss, Dividenden, Währung, fehlende Daten |
 | CSV-Import | Getestet mit selbst geschriebenen Beispielen für fünf Formate. Echte Exportdateien offen. |
+| Anmeldung in zwei Schritten | Getestet mit echten zeitbasierten Codes gegen einen nachgebildeten Anmeldedienst; die Sperre selbst auf echtem PostgreSQL. Im echten Projekt offen. |
+| Automatische Sicherung | Getestet mit echtem Zeitplaner (pg_cron): Inhalt wie die Datei, die letzten acht, Wiederherstellen mit Vorschau. Im echten Projekt offen. |
 | Sicherheit | Getestet: fremde Daten unsichtbar, Serverfunktionen gesperrt, keine Schlüssel in der Auslieferung, `npm audit` ohne Fund |
 | Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit. Firefox und echte Geräte offen. |
 | Design | Getestet: Hell, Alternativ und Dunkel auf 12 Ansichten, je 1.107 Texte gegen ihren Hintergrund gemessen, Umschalten, Speichern, reduzierte Bewegung. Beschreibung in [DESIGN](DESIGN.md) |
-| Tests | 209 von 209 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
+| Tests | 235 von 235 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
 | Bekannte Einschränkungen | siehe unten |
 
 ## Einstufung der vorhandenen Funktionen vor Version 4.3
@@ -54,6 +56,16 @@ Die bestehende Architektur bleibt: ein Rechenkern, eine Datenschnittstelle, ein 
 | Kosten | keine | keine |
 | Zuverlässigkeit | inoffiziell, kann ohne Ankündigung ausfallen | offiziell, Schlüssel nötig |
 
+### Prüfung einer zweiten Quelle für Xetra (28. Dezember 2026)
+
+| Anbieter | Xetra kostenlos | Grenze kostenlos | Historie kostenlos | Günstigster passender Tarif |
+|---|---|---|---|---|
+| Twelve Data | nein, erst ab „Grow“, dort Tagesschlusskurse | 800 Abrufe am Tag, 8 je Minute | US-Aktien | 29 $ im Monat |
+| EODHD | laut Anbieterseiten ja, nicht selbst ausprobiert | 20 Abrufe am Tag | 1 Jahr | 19,99 $ im Monat |
+| Alpha Vantage | vermutlich (`SAP.DEX`), nicht vom Anbieter bestätigt | 25 Abrufe am Tag | letzte 100 Tage | nicht geprüft |
+
+Entscheidung: nichts eingebaut. Kein kostenloser Zugang ersetzt Yahoo für ein ganzes Depot. EODHD käme als Notreserve für einen Schlusskurs je Aktie und Tag infrage, für bis zu 20 Aktien und mit eigenem Konto. Bis dahin bleibt bei einem Ausfall der letzte Kurs mit Datum stehen.
+
 Ein Wechsel betrifft nur `supabase/functions/market/providers.ts`.
 
 ## Schlüssel und Umgebungsvariablen
@@ -71,6 +83,7 @@ Den Schlüssel zwischen Zeitplan und Kursdienst erzeugt die Datenbank selbst.
 
 ## Offen
 
+- Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
 - Alarm an einem Handelstag mit echtem Kurs
 - CSV-Export des eigenen Brokers
 - Charts, Marktvergleich und Dividendenrendite mit echten Kursen ansehen
