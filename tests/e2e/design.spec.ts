@@ -21,7 +21,7 @@ const contrast = (page: Page) => page.evaluate(() => {
   }
   return { n, bad: [...bad] }
 })
-const LOOKS = [['light', 'Hell'], ['mid', 'Mittel'], ['dark', 'Dunkel']] as const
+const LOOKS = [['light', 'Hell'], ['alt', 'Alternativ'], ['dark', 'Dunkel']] as const
 const pick = (page: Page, name: string) => page.getByRole('radiogroup', { name: 'Design' }).getByRole('radio', { name })
 /** Helligkeit 0 bis 100 (CIE L*) einer Farbvariable */
 const light = (page: Page, name: string, at = ':root') => page.evaluate(([n, a]) => { const x = document.createElement('canvas').getContext('2d')!; x.fillStyle = getComputedStyle(document.querySelector(a!)!).getPropertyValue(n!); x.fillRect(0, 0, 1, 1); const [r, g, b] = [...x.getImageData(0, 0, 1, 1).data].map(v => v / 255).map(v => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 116 * Math.cbrt(0.2126 * r! + 0.7152 * g! + 0.0722 * b!) - 16 }, [name, at])
@@ -32,7 +32,7 @@ for (const [look, name] of LOOKS) test(`Kontrast auf allen Seiten und im Dialog,
   await page.getByRole('button', { name: 'Buchung erfassen' }).click(); expect.soft((await contrast(page)).bad, 'Dialog').toEqual([])
   console.log(`${name}: ${total} Texte gemessen`); expect(total).toBeGreaterThan(300)
 })
-test('Drei Helligkeitsstufen: Hell dunkler, Dunkel heller als in 5.0, Mittel dazwischen, Dashboard je Design eigen', async ({ page }) => {
+test('Hell dunkler, Dunkel heller als in 5.0, Alternativ mit eigenem Farbton, Dashboard je Design eigen', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await demo(page); const L: Record<string, number> = {}, dash = new Set<string>(), hero = new Set<string>()
   for (const [look, name] of LOOKS) {
     await pick(page, name).click(); L[look] = await light(page, '--bg')
@@ -41,7 +41,7 @@ test('Drei Helligkeitsstufen: Hell dunkler, Dunkel heller als in 5.0, Mittel daz
   }
   expect(dash.size).toBe(3); expect(hero.size).toBe(3)
   // 5.0: Hell 97, Dunkel 5
-  expect(L.light).toBeGreaterThan(90); expect(L.light).toBeLessThan(96); expect(L.dark).toBeGreaterThan(11); expect(L.dark).toBeLessThan(22); expect(L.mid).toBeGreaterThan(50); expect(L.mid).toBeLessThan(78)
+  expect(L.light).toBeGreaterThan(90); expect(L.light).toBeLessThan(96); expect(L.dark).toBeGreaterThan(11); expect(L.dark).toBeLessThan(22); expect(L.alt).toBeGreaterThan(80); expect(L.alt).toBeLessThan(L.light!)
 })
 test('Umschalten zwischen drei Designs: ohne Neuladen, gespeichert, überall gleich, folgt dem Gerät', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' }); await demo(page); await page.evaluate(() => { (window as any).same = true })
@@ -56,8 +56,10 @@ test('Umschalten zwischen drei Designs: ohne Neuladen, gespeichert, überall gle
     await page.route('**/assets/*.js', r => r.abort()); await page.reload(); expect(await theme(page)).toBe(look); await page.unroute('**/assets/*.js')
     await demo(page); expect(await theme(page)).toBe(look)
   }
+  // wer in 5.1 „Mittel“ gewählt hatte, bekommt „Alternativ“
+  await page.evaluate(() => localStorage.setItem('stockwatch.theme', 'mid')); await demo(page); await page.reload(); expect(await theme(page)).toBe('alt'); await demo(page); await pick(page, 'Dunkel').click()
   await goto(page, 'einstellungen'); const g = page.getByRole('group', { name: 'Darstellung' }); await expect(g.getByRole('button')).toHaveCount(4); await expect(g.getByRole('button', { name: 'Dunkel' })).toHaveAttribute('aria-pressed', 'true')
-  await pick(page, 'Mittel').click(); await expect(g.getByRole('button', { name: 'Mittel' })).toHaveAttribute('aria-pressed', 'true')
+  await pick(page, 'Alternativ').click(); await expect(g.getByRole('button', { name: 'Alternativ' })).toHaveAttribute('aria-pressed', 'true')
   await g.getByRole('button', { name: 'Wie das Gerät' }).click(); await expect.poll(() => theme(page)).toBe('light'); await page.emulateMedia({ colorScheme: 'dark' }); await expect.poll(() => theme(page)).toBe('dark'); await page.emulateMedia({ colorScheme: 'light' }); await expect.poll(() => theme(page)).toBe('light')
 })
 test('Bewegung: Einblenden nur einmal, abschaltbar, bremst den Chartwechsel nicht', async ({ page }) => {
@@ -71,4 +73,18 @@ test('Bewegung: Einblenden nur einmal, abschaltbar, bremst den Chartwechsel nich
 test('Weitere Kennzahlen klappen auf und zu, ohne neue Kurse wird nichts hervorgehoben', async ({ page }) => {
   await demo(page); const k = page.locator('.more .fact').first(); await expect(k).toBeHidden(); await page.getByText('Weitere Kennzahlen').click(); await expect(k).toBeVisible(); await page.getByText('Weitere Kennzahlen').click(); await expect(k).toBeHidden()
   await expect(page.locator('.changed')).toHaveCount(0)
+})
+test('Aktienreihe in den Charts: Pfeile, Ziehen und Auswahl statt Scrollleiste', async ({ page }) => {
+  await page.setViewportSize({ width: 480, height: 900 }); await demo(page); await goto(page, 'charts')
+  const row = page.getByRole('group', { name: 'Depot' }), track = row.locator('.scroller-row'), left = () => track.evaluate(e => e.scrollLeft), right = row.locator('.scroller-go.right')
+  await expect(right).toHaveCSS('opacity', '1'); await expect(row.locator('.scroller-go.left')).toHaveCSS('opacity', '0')
+  expect(await track.evaluate(e => (e as HTMLElement).offsetHeight - e.clientHeight)).toBe(0) // keine Leiste, die Platz nimmt
+  await right.click(); await expect.poll(left).toBeGreaterThan(20); await expect(row.locator('.scroller-go.left')).toHaveCSS('opacity', '1')
+  // Ziehen verschiebt, öffnet aber keine Aktie
+  const url = page.url(), b = (await track.boundingBox())!, before = await left()
+  await page.mouse.move(b.x + 150, b.y + 25); await page.mouse.down(); await page.mouse.move(b.x + 260, b.y + 25, { steps: 5 }); await page.mouse.up(); await expect.poll(left).toBeLessThan(before); expect(page.url()).toBe(url)
+  // Klick wählt aus und rückt die Aktie ganz ins Bild
+  await row.getByRole('link').last().focus(); await page.keyboard.press('Enter'); await expect(row.getByRole('link').last()).toHaveAttribute('aria-current', 'true'); await page.waitForTimeout(500)
+  const l = (await row.getByRole('link').last().boundingBox())!; expect(l.x + l.width).toBeLessThanOrEqual(b.x + b.width + 1)
+  await page.setViewportSize({ width: 1700, height: 900 }); await expect(right).toHaveCSS('opacity', '0')
 })

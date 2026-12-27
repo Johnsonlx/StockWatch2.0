@@ -35,7 +35,7 @@ test('Alle Seiten auf 18 Bildschirmgrößen: Reiter erreichbar, nichts ragt hera
     await page.setViewportSize({ width, height })
     for (const h of PAGES) {
       await goto(page, h); await page.evaluate(() => scrollTo(0, 0)); await page.waitForTimeout(120); const where = `${name} ${width}×${height} /${h}`
-      const wide = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, who: [...document.querySelectorAll('main *, header *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.scroll,.subnav,.switch,svg')).slice(0, 3).map(e => `${e.tagName}.${e.className} ${e.textContent!.slice(0, 30)}`) }))
+      const wide = await page.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth, who: [...document.querySelectorAll('main *, header *')].filter(e => e.getBoundingClientRect().right > innerWidth + 1 && !e.closest('.scroll,.subnav,.scroller-row,svg')).slice(0, 3).map(e => `${e.tagName}.${e.className} ${e.textContent!.slice(0, 30)}`) }))
       expect.soft(wide, where).toEqual({ over: expect.any(Number), who: [] }); expect.soft(wide.over, where).toBeLessThanOrEqual(0)
       await tabsUsable(page, where)
       if (width > 736 || height > 480) { await page.evaluate(() => scrollTo(0, document.body.scrollHeight)); await tabsUsable(page, where + ' am Seitenende') }
@@ -58,7 +58,7 @@ test('Reiter führen im Hochformat zur richtigen Seite, auch nach Eingabe und Dr
 })
 test('Kauflimit und Verkaufsziel haben im Chart und an der Aktie verschiedene Farben, in allen drei Designs', async ({ page }) => {
   await depot(page)
-  for (const scheme of ['Hell', 'Mittel', 'Dunkel'] as const) {
+  for (const scheme of ['Hell', 'Alternativ', 'Dunkel'] as const) {
     await page.getByRole('radio', { name: scheme }).click(); await goto(page, 'charts/SAP.DE'); await expect(page.locator('.price-line.buy')).toHaveCount(1); await expect(page.locator('.price-line.sell')).toHaveCount(1)
     const c = (s: string, prop: string) => page.locator(s).first().evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop), buy = await c('.price-line.buy line', 'stroke'), sell = await c('.price-line.sell line', 'stroke'), price = await c('.value-line', 'stroke')
     expect(new Set([buy, sell, price]).size).toBe(3); await page.screenshot({ path: `/tmp/farben-${scheme}.png` })

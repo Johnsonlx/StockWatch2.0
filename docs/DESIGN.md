@@ -1,6 +1,6 @@
 # Design und Bedienung
 
-Stand 27. Dezember 2026, Version 5.1.
+Stand 27. Dezember 2026, Version 5.2.
 
 ## Idee
 
@@ -8,23 +8,23 @@ Der Depotwert und sein Verlauf gehören zusammen. Sie stehen im Dashboard in ein
 
 ## Farben
 
-| Zweck | Hell | Mittel | Dunkel |
+| Zweck | Hell | Alternativ | Dunkel |
 |---|---|---|---|
-| Hintergrund | `#eceae2` | `#aaa9a5` | `#242b36` |
-| Hintergrund Dashboard | `#dbe5ea` | `#9eabb1` | `#223042` |
-| Karten | `#fbfaf5` | `#c9c8c3` | `#313a47` |
-| Schrift | `#0f1c3b` | `#141b29` | `#f3eee0` |
-| Zweite Schriftfarbe | `#47546b` | `#30394a` | `#c1cad6` |
-| Akzent | `#22498f` | `#143566` | `#a3d0f0` |
-| Gewinn | `#08623f` | `#053f29` | `#87dab0` |
-| Verlust | `#a02c24` | `#74160f` | `#f8b3ab` |
-| Kurslinie | `#1f6fb5` | `#185082` | `#64a9e0` |
-| Kauflimit | `#0f8558` | `#08663f` | `#3fae80` |
-| Verkaufsziel | `#7a4fb5` | `#5f3b96` | `#b29aef` |
-| Hauptfeld im Dashboard | `#1b3460` | `#33455a` | `#324a6e` |
+| Hintergrund | `#eceae2` | `#ddd4ea` | `#242b36` |
+| Hintergrund Dashboard | `#dbe5ea` | `#c5dfe4` | `#223042` |
+| Karten | `#fbfaf5` | `#fcf8f1` | `#313a47` |
+| Schrift | `#0f1c3b` | `#251b45` | `#f3eee0` |
+| Zweite Schriftfarbe | `#47546b` | `#574d75` | `#c1cad6` |
+| Akzent | `#22498f` | `#4f3a92` | `#a3d0f0` |
+| Gewinn | `#08623f` | `#085a3c` | `#87dab0` |
+| Verlust | `#a02c24` | `#9c2430` | `#f8b3ab` |
+| Kurslinie | `#1f6fb5` | `#6a53b8` | `#64a9e0` |
+| Kauflimit | `#0f8558` | `#0a7048` | `#3fae80` |
+| Verkaufsziel | `#7a4fb5` | `#b8377f` | `#b29aef` |
+| Hauptfeld im Dashboard | `#1b3460` | `#42367a` | `#324a6e` |
 
 - **Hell:** warmes Papier statt fast Weiß, etwas dunkler als in 5.0.
-- **Mittel:** Sandstein und Schiefer. Eigene Palette mit dunkler Schrift, keine Mischung der beiden anderen.
+- **Alternativ:** Creme, Wassergrün, Flieder und Violett nach der Vorlage colorhunt f2eae0/b4d3d9/bda6ce/9b8ec7. Ersetzt das graue „Mittel“ aus 5.1; wer es gewählt hatte, bekommt automatisch „Alternativ“.
 - **Dunkel:** Anthrazit mit blauem Unterton und warmer Schrift, deutlich heller als das Nachtblau in 5.0.
 - **Dashboard:** kühler Hintergrund neben dem wärmeren Rest, dazu ein blaues Hauptfeld. Tagesveränderung und Gesamtergebnis stehen auf eigenen Flächen.
 
@@ -45,7 +45,12 @@ Ab 1025 Pixel Breite steht links eine Leiste mit allen elf Bereichen. Darunter g
 
 ## Umschalten
 
-Drei Symbole für Hell, Mittel und Dunkel stehen auf jeder Seite, das gewählte ist hinterlegt. In den Einstellungen gibt es zusätzlich „Wie das Gerät“, das zwischen Hell und Dunkel wechselt. Die Wahl wird im Browser gespeichert und gilt je Gerät. Sie wird vor dem ersten Bild gesetzt, damit die Seite nicht kurz falsch aufblitzt.
+Drei Symbole für Hell, Alternativ und Dunkel stehen auf jeder Seite, das gewählte ist hinterlegt. In den Einstellungen gibt es zusätzlich „Wie das Gerät“, das zwischen Hell und Dunkel wechselt. Die Wahl wird im Browser gespeichert und gilt je Gerät. Sie wird vor dem ersten Bild gesetzt, damit die Seite nicht kurz falsch aufblitzt.
+
+## Scrollen
+
+- **Aktienreihe in den Charts** (`src/ui/Scroller.tsx`): keine sichtbare Leiste. Ränder laufen weich aus, runde Pfeile blättern weiter, mit der Maus lässt sich die Reihe ziehen, die gewählte Aktie rückt ins Bild. Am Handy genügt Wischen.
+- **Seite, Tabellen, Dialoge:** schmale, runde Leiste in der Farbe des Designs. Beim Überfahren wird sie breiter und nimmt die Akzentfarbe an. Firefox kennt nur die schmale Form ohne diesen Effekt.
 
 ## Bewegung
 

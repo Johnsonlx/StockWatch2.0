@@ -1,12 +1,13 @@
 import { useSyncExternalStore } from 'react'
 
-export type Look = 'light' | 'mid' | 'dark'
+export type Look = 'light' | 'alt' | 'dark'
 export type Theme = 'system' | Look
 /** Reihenfolge und Namen gelten für Leiste und Einstellungen. */
-export const LOOKS: [Look, string][] = [['light', 'Hell'], ['mid', 'Mittel'], ['dark', 'Dunkel']]
+export const LOOKS: [Look, string][] = [['light', 'Hell'], ['alt', 'Alternativ'], ['dark', 'Dunkel']]
 const KEY = 'stockwatch.theme'
 const system = matchMedia('(prefers-color-scheme: dark)'), listeners = new Set<() => void>()
-const read = (): Theme => { try { const t = localStorage.getItem(KEY); return LOOKS.some(([k]) => k === t) ? (t as Look) : 'system' } catch { return 'system' } }
+// Version 5.1 hieß das dritte Design „mid“
+const read = (): Theme => { try { const t = localStorage.getItem(KEY)?.replace('mid', 'alt'); return LOOKS.some(([k]) => k === t) ? (t as Look) : 'system' } catch { return 'system' } }
 let chosen = read()
 
 function show() {

@@ -1,5 +1,5 @@
 /* Zentrales Designsystem. Farben, Größen und Bewegung werden nur hier festgelegt.
-   Vier Farbsätze mit denselben Namen: Hell, Mittel, Dunkel und das Hauptfeld im Dashboard (`.night`).
+   Vier Farbsätze mit denselben Namen: Hell, Alternativ, Dunkel und das Hauptfeld im Dashboard (`.night`).
    Eine Farbe ändern heißt: hier den Wert ändern. Die Kontraste prüft tests/e2e/design.spec.ts. */
 
 /* ---------- Hell: warmes Papier und Tiefblau ---------- */
@@ -32,16 +32,16 @@
   --rail:15.5rem;
 }
 
-/* ---------- Mittel: Sandstein und Schiefer ---------- */
-:root[data-theme=mid]{
-  --bg:#aaa9a5; --dash:#9eabb1; --surface:#c9c8c3; --soft:#bab8b3; --pick:#d3d2cd; --line:#a5a4a0; --field-line:#5b6270;
-  --ink:#141b29; --sub:#30394a;
-  --accent:#143566; --accent-hover:#0c274e; --on-accent:#f3f0e6; --accent-soft:#a9b8c6;
-  --pos:#053f29; --neg:#74160f; --c-pos:#08663f; --c-neg:#9a2f26;
-  --c-line:#185082; --on-line:#f3f0e6; --second:#7a4000; --base:#5a6270; --buy:#08663f; --sell:#5f3b96; --grid:#b7b5b0;
-  --warn-bg:#d9c48a; --warn-ink:#3d2c00; --shade:rgba(20,24,34,.5);
-  --shadow-1:0 1px 2px rgba(30,28,20,.14); --shadow-2:0 2px 6px rgba(30,28,20,.16),0 12px 32px rgba(30,28,20,.28);
-  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2330394a' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+/* ---------- Alternativ: Creme, Wassergrün, Flieder und Violett ---------- */
+:root[data-theme=alt]{
+  --bg:#ddd4ea; --dash:#c5dfe4; --surface:#fcf8f1; --soft:#efe7ee; --pick:#fffdf9; --line:#d9cddd; --field-line:#887ca8;
+  --ink:#251b45; --sub:#574d75;
+  --accent:#4f3a92; --accent-hover:#3d2b78; --on-accent:#fff; --accent-soft:#cfc1ee;
+  --pos:#085a3c; --neg:#9c2430; --c-pos:#0a7048; --c-neg:#c2475a;
+  --c-line:#6a53b8; --on-line:#fff; --second:#96500a; --base:#7a7096; --buy:#0a7048; --sell:#b8377f; --grid:#e8dfe6;
+  --warn-bg:#fbe6bd; --warn-ink:#5a4000; --shade:rgba(37,27,69,.45);
+  --shadow-1:0 1px 2px rgba(64,45,110,.08); --shadow-2:0 2px 6px rgba(64,45,110,.12),0 12px 32px rgba(64,45,110,.2);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235a459e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
 /* ---------- Dunkel: Anthrazit mit warmer Schrift ---------- */
@@ -57,7 +57,7 @@
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b9c3d0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
-/* ---------- Hauptfeld im Dashboard: gleicher Aufbau, je Design ein eigenes Blau ---------- */
+/* ---------- Hauptfeld im Dashboard: gleicher Aufbau, je Design ein eigener Ton ---------- */
 .night{
   color-scheme:dark;
   --bg:#1b3460; --surface:#1b3460; --soft:#27447a; --line:#35528a; --field-line:#8ba1c7; --grid:#2c487c;
@@ -68,6 +68,6 @@
   --warn-bg:#4a4024; --warn-ink:#f7dea2;
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c0cde4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
-[data-theme=mid] .night{--bg:#33455a;--surface:#33455a;--soft:#40546b;--line:#546a84;--field-line:#9fb0c3;--grid:#435871;--on-accent:#1a2838;--on-line:#142232;--accent-soft:#40546b}
+[data-theme=alt] .night{--bg:#42367a;--surface:#42367a;--soft:#53468f;--line:#63569f;--field-line:#a79bd2;--grid:#53478d;--ink:#fbf4e8;--sub:#d3cbec;--accent:#bfe0e8;--accent-hover:#d8eef3;--on-accent:#2a2157;--accent-soft:#53468f;--pos:#8ee6bb;--neg:#ffc0bd;--c-pos:#4fc592;--c-neg:#ee8a90;--c-line:#9fd6e2;--on-line:#2a2157;--second:#efb866;--base:#b9aee0;--buy:#4fc592}
 [data-theme=dark] .night{--bg:#324a6e;--surface:#324a6e;--soft:#3d567c;--line:#506b94;--field-line:#9db0d0;--grid:#415b82;--on-line:#10203a;--accent-soft:#3d567c;--neg:#ffc2ba}
 @media (prefers-reduced-motion:reduce){:root{--fast:0s;--normal:0s}}

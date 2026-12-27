@@ -6,8 +6,8 @@
   <meta name="referrer" content="no-referrer">
   <meta name="theme-color" content="#eceae2">
   <script>/* Design vor dem ersten Bild setzen, sonst blitzt beim Laden kurz das falsche auf */
-    try { var t = localStorage.getItem('stockwatch.theme') } catch (e) {}
-    if (t === 'dark' || t === 'mid' || t === 'light') document.documentElement.dataset.theme = t
+    try { var t = localStorage.getItem('stockwatch.theme'); if (t === 'mid') t = 'alt' } catch (e) {}
+    if (t === 'dark' || t === 'alt' || t === 'light') document.documentElement.dataset.theme = t
     else if (!document.documentElement.dataset.theme && matchMedia('(prefers-color-scheme: dark)').matches) document.documentElement.dataset.theme = 'dark'
   </script>
   <link rel="icon" href="./icon.svg" type="image/svg+xml">

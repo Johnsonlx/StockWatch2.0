@@ -29,7 +29,7 @@ def has(t):
     except Exception: return False
 def shot(n): d.switch_to.default_content(); d.save_screenshot(f'{OUT}/{n}.png'); d.switch_to.frame(d.find_element(By.ID,'f'))
 CHK="""const w=document.documentElement.clientWidth,l=[...document.querySelectorAll('nav[aria-label=Hauptnavigation] :is(a,button)')].filter(e=>e.offsetParent).map(e=>{const r=e.getBoundingClientRect(),h=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return r.left>=0&&r.right<=w+.5&&r.top>=0&&r.bottom<=innerHeight&&!!h&&e.contains(h)});
-return {over:document.documentElement.scrollWidth-w,tabs:l.filter(Boolean).length,who:[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>w+1&&!e.closest('.scroll,.subnav,.switch,svg')).slice(0,3).map(e=>e.tagName+'.'+e.className)}"""
+return {over:document.documentElement.scrollWidth-w,tabs:l.filter(Boolean).length,who:[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>w+1&&!e.closest('.scroll,.subnav,.scroller-row,svg')).slice(0,3).map(e=>e.tagName+'.'+e.className)}"""
 try:
     frame(390,844); has('Anmelden'); C(X('Konto anlegen')); mail=f'wk{int(time.time())}@test.de'
     d.find_element(By.CSS_SELECTOR,'input[type=email]').send_keys(mail); d.find_element(By.CSS_SELECTOR,'input[type=password]').send_keys('ein-langes-passwort'); C(X('Konto anlegen')); ok('Konto anlegen und anmelden',has('Noch keine Buchungen'))
@@ -40,7 +40,7 @@ try:
     T=d.execute_script("const r=document.querySelector('.toasts').getBoundingClientRect();return [r.top,r.bottom,r.height,document.querySelector('.toasts').innerText]"); shot('toast'); ok('Meldung klein und unten',0<T[2]<120 and T[0]>500,T)
     for t,h in [('Portfolio','Positionen'),('Charts','Kursverlauf'),('Watchlist','Watchlist'),('Dashboard','Depotwert')]: C(X(t,'nav[aria-label=Hauptnavigation] a')); ok('Reiter '+t,has(h))
     for t,h in [('Trades','Trades'),('Buchungen','importieren')]: C(X('Mehr','.more-tab')); time.sleep(.4); C(X(t,'dialog a')); ok('Mehr, '+t,has(h) and not d.find_elements(By.TAG_NAME,'dialog'))
-    for look,l in [('dark','Dunkel'),('mid','Mittel'),('light','Hell')]: C(next(e for e in d.find_elements(By.CSS_SELECTOR,'.themes button') if e.get_attribute('aria-label')==l)); time.sleep(.6); ok('Design '+l,d.execute_script('return document.documentElement.dataset.theme')==look); shot('design-'+look)
+    for look,l in [('dark','Dunkel'),('alt','Alternativ'),('light','Hell')]: C(next(e for e in d.find_elements(By.CSS_SELECTOR,'.themes button') if e.get_attribute('aria-label')==l)); time.sleep(.6); ok('Design '+l,d.execute_script('return document.documentElement.dataset.theme')==look); shot('design-'+look)
     C(X('Charts','nav[aria-label=Hauptnavigation] a')); W(d,12).until(lambda d: d.find_elements(By.CSS_SELECTOR,'.value-line')); ok('Chart gezeichnet',True)
     for r_ in ['1T','1W','Max']: C(X(r_,'.ranges button')); time.sleep(.4); ok('Zeitraum '+r_,len(d.find_elements(By.CSS_SELECTOR,'.value-line'))==1)
     d.find_element(By.CSS_SELECTOR,'.plot').click(); ok('Kursniveau markieren',has('Markiert')); C(X('Alarm bei')); time.sleep(.5); C(X('Alarm speichern')); ok('Alarm aus dem Chart',has('Alarm angelegt'))
