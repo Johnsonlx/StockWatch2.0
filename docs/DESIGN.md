@@ -49,7 +49,7 @@ Drei Symbole für Hell, Alternativ und Dunkel stehen auf jeder Seite, das gewäh
 
 ## Scrollen
 
-- **Aktienreihe in den Charts** (`src/ui/Scroller.tsx`): keine sichtbare Leiste. Ränder laufen weich aus, runde Pfeile blättern weiter, mit der Maus lässt sich die Reihe ziehen, die gewählte Aktie rückt ins Bild. Am Handy genügt Wischen.
+- **Aktienreihe in den Charts** (`src/ui/Scroller.tsx`): schlanke Leiste unter der Reihe, nur wenn nicht alles hineinpasst. Beim Überfahren wird sie kräftiger. Man kann sie ziehen oder anklicken, die Reihe selbst mit der Maus ziehen oder am Handy wischen. Die gewählte Aktie rückt ins Bild.
 - **Seite, Tabellen, Dialoge:** schmale, runde Leiste in der Farbe des Designs. Beim Überfahren wird sie breiter und nimmt die Akzentfarbe an. Firefox kennt nur die schmale Form ohne diesen Effekt.
 
 ## Bewegung

@@ -74,17 +74,21 @@ test('Weitere Kennzahlen klappen auf und zu, ohne neue Kurse wird nichts hervorg
   await demo(page); const k = page.locator('.more .fact').first(); await expect(k).toBeHidden(); await page.getByText('Weitere Kennzahlen').click(); await expect(k).toBeVisible(); await page.getByText('Weitere Kennzahlen').click(); await expect(k).toBeHidden()
   await expect(page.locator('.changed')).toHaveCount(0)
 })
-test('Aktienreihe in den Charts: Pfeile, Ziehen und Auswahl statt Scrollleiste', async ({ page }) => {
+test('Aktienreihe in den Charts: schlanke Leiste ziehen, anklicken, Reihe ziehen, Auswahl im Bild', async ({ page }) => {
   await page.setViewportSize({ width: 480, height: 900 }); await demo(page); await goto(page, 'charts')
-  const row = page.getByRole('group', { name: 'Depot' }), track = row.locator('.scroller-row'), left = () => track.evaluate(e => e.scrollLeft), right = row.locator('.scroller-go.right')
-  await expect(right).toHaveCSS('opacity', '1'); await expect(row.locator('.scroller-go.left')).toHaveCSS('opacity', '0')
-  expect(await track.evaluate(e => (e as HTMLElement).offsetHeight - e.clientHeight)).toBe(0) // keine Leiste, die Platz nimmt
-  await right.click(); await expect.poll(left).toBeGreaterThan(20); await expect(row.locator('.scroller-go.left')).toHaveCSS('opacity', '1')
-  // Ziehen verschiebt, öffnet aber keine Aktie
-  const url = page.url(), b = (await track.boundingBox())!, before = await left()
-  await page.mouse.move(b.x + 150, b.y + 25); await page.mouse.down(); await page.mouse.move(b.x + 260, b.y + 25, { steps: 5 }); await page.mouse.up(); await expect.poll(left).toBeLessThan(before); expect(page.url()).toBe(url)
-  // Klick wählt aus und rückt die Aktie ganz ins Bild
-  await row.getByRole('link').last().focus(); await page.keyboard.press('Enter'); await expect(row.getByRole('link').last()).toHaveAttribute('aria-current', 'true'); await page.waitForTimeout(500)
-  const l = (await row.getByRole('link').last().boundingBox())!; expect(l.x + l.width).toBeLessThanOrEqual(b.x + b.width + 1)
-  await page.setViewportSize({ width: 1700, height: 900 }); await expect(right).toHaveCSS('opacity', '0')
+  const row = page.getByRole('group', { name: 'Depot' }), track = row.locator('.scroller-row'), bar = row.locator('.scroller-bar'), thumb = row.locator('.scroller-thumb'), left = () => track.evaluate(e => e.scrollLeft), end = await track.evaluate(e => e.scrollWidth - e.clientWidth)
+  expect(end).toBeGreaterThan(40); await expect(bar).toBeVisible(); expect(await track.evaluate(e => (e as HTMLElement).offsetHeight - e.clientHeight)).toBe(0) // keine Leiste des Browsers
+  const h = async () => (await thumb.boundingBox())!.height, thin = await h(), b = (await bar.boundingBox())!, t = (await thumb.boundingBox())!, y = b.y + b.height / 2
+  await thumb.hover(); await expect.poll(h).toBeGreaterThan(thin)
+  // Griff ziehen: der Balken folgt dem Zeiger
+  await page.mouse.move(t.x + 20, y); await page.mouse.down(); await page.mouse.move(t.x + 60, y, { steps: 4 }); expect(Math.abs((await thumb.boundingBox())!.x - (t.x + 40))).toBeLessThan(3); await page.mouse.move(t.x + 900, y, { steps: 4 }); await page.mouse.up(); expect(Math.abs((await left()) - end)).toBeLessThan(2)
+  await page.mouse.move(b.x + 5, y); expect(Math.abs((await left()) - end)).toBeLessThan(2) // losgelassen ist losgelassen
+  await page.mouse.click(b.x + 5, y); await expect.poll(left).toBeLessThan(5)
+  // Reihe ziehen verschiebt, öffnet aber keine Aktie
+  const url = page.url(), r = (await track.boundingBox())!
+  await page.mouse.move(r.x + 200, r.y + 25); await page.mouse.down(); await page.mouse.move(r.x + 120, r.y + 25, { steps: 5 }); await page.mouse.up(); await expect.poll(left).toBeGreaterThan(30); expect(page.url()).toBe(url)
+  // Auswahl rückt ganz ins Bild
+  await row.getByRole('link').first().focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await expect(row.getByRole('link').last()).toHaveAttribute('aria-current', 'true'); await page.waitForTimeout(500)
+  const l = (await row.getByRole('link').last().boundingBox())!; expect(l.x + l.width).toBeLessThanOrEqual(r.x + r.width + 1)
+  await page.setViewportSize({ width: 1700, height: 900 }); await expect(bar).toHaveCount(0)
 })
