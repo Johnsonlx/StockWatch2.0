@@ -1,4 +1,4 @@
-# Abschlussbericht StockWatch 5.7
+# Abschlussbericht StockWatch 5.8
 
 Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 
@@ -30,6 +30,10 @@ Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Dividendenvorschau, Termine | Getestet. Quartalstermine nur mit eigenem Finnhub-Schlüssel, damit noch nicht geprüft. |
 | Anmeldung in zwei Schritten | Getestet mit echten zeitbasierten Codes gegen einen nachgebildeten Anmeldedienst; die Sperre selbst auf echtem PostgreSQL. Im echten Projekt offen. |
 | Automatische Sicherung | Getestet mit echtem Zeitplaner (pg_cron): Inhalt wie die Datei, die letzten acht, Wiederherstellen mit Vorschau. Im echten Projekt offen. |
+| Start vom Symbol, Offline-Ansicht | Getestet in Chromium: letzter Stand mit Datum, Buchen gesperrt, abgelaufene Anmeldung, Löschen beim Abmelden. Auf echten Geräten offen. |
+| Push | Getestet: Verschlüsselung am Beispiel der Norm, Versand an einen nachgebildeten Push-Dienst, Ersatz per E-Mail. Auf einem echten iPhone offen. |
+| Hinweis auf neue Version | Getestet: erscheint, Neuladen wechselt, alte Dateien verschwinden |
+| Fehlerprotokoll | Getestet: ohne Beträge und Namen, begrenzt, nach 30 Tagen leer |
 | Sicherheit | Getestet: fremde Daten unsichtbar, Serverfunktionen gesperrt, keine Schlüssel in der Auslieferung, `npm audit` ohne Fund |
 | Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit. Firefox und echte Geräte offen. |
 | Design | Getestet: Hell, Alternativ und Dunkel auf 12 Ansichten, je 1.107 Texte gegen ihren Hintergrund gemessen, Umschalten, Speichern, reduzierte Bewegung. Beschreibung in [DESIGN](DESIGN.md) |

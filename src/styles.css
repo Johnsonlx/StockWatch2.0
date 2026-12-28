@@ -111,7 +111,9 @@ nav a[aria-current]{color:var(--accent);background:var(--accent-soft);font-weigh
 .four{display:grid!important;grid-template-columns:repeat(4,auto);justify-content:start}
 .demo-bar{padding:.45rem clamp(1rem,3vw,2.5rem);background:var(--warn-bg);color:var(--warn-ink);font-size:.92rem}
 .demo-bar .link{color:inherit}
-.update-bar{position:sticky;top:0;z-index:12;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:.4rem 1rem;padding:max(.4rem,env(safe-area-inset-top)) 1rem .4rem;background:var(--accent-soft);color:var(--ink)}
+.update-bar{position:fixed;left:50%;translate:-50% 0;bottom:max(1rem,env(safe-area-inset-bottom));z-index:30;width:max-content;max-width:calc(100vw - 1.5rem);display:flex;align-items:center;gap:1rem;padding:.6rem .6rem .6rem 1rem;background:var(--accent-soft);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m)}
+.update-bar button{flex:none}
+section[aria-labelledby=push] h3:not(h2 + h3){margin-top:1.4rem}
 .steps{margin:.6rem 0;padding-left:1.3rem;display:grid;gap:.45rem}
 main{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s5);max-width:84rem;margin:0 auto;padding:1.8rem max(clamp(1rem,3vw,2.5rem),env(safe-area-inset-right)) calc(3rem + env(safe-area-inset-bottom)) clamp(1rem,3vw,2.5rem)}
 .subnav{display:none}

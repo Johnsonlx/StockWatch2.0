@@ -26,7 +26,7 @@ const noOverflow = async (page: Page) => expect(await page.evaluate(() => docume
 test.beforeEach(async ({ page }) => {
   await mock(page, { down: false, fxDown: false, mailDown: false, price: {}, clearCache: true }); await sql(page, 'truncate public.alerts'); await sql(page, 'update public.alert_config set last_run = null')
   const errors: string[] = []
-  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|interactive-widget/.test(m.text())) errors.push(m.text()) })
   ;(page as Page & { errors: string[] }).errors = errors
 })
 test.afterEach(async ({ page }) => { expect((page as Page & { errors: string[] }).errors, 'Fehler in der Browser-Konsole').toEqual([]) })
@@ -146,7 +146,7 @@ test('Kursalarm: ohne geöffnete App ausgelöst, eine Mail, erneutes Aktivieren,
 
 test('Privatmodus: keine Beträge in keiner Ansicht, Prozente bleiben, Daten unverändert', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click()
-  const before = await page.locator('.big').textContent()
+  await expect(page.locator('.big')).toContainText('€'); const before = await page.locator('.big').textContent()
   await page.getByRole('button', { name: 'Beträge ausblenden' }).click()
   await expect(page.locator('.big')).toHaveText('•••••• €'); await page.getByText('Weitere Kennzahlen').click()
   const id = await page.locator('section[aria-labelledby=groesste] li a').first().getAttribute('href')

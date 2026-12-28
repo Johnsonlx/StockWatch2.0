@@ -23,7 +23,7 @@ const noOverflow = async (page: Page) => expect(await page.evaluate(() => docume
 test.beforeEach(async ({ page }) => {
   await mock(page, { down: false, fxDown: false, mailDown: false, price: {}, clearCache: true }); await sql(page, 'truncate public.alerts'); await sql(page, 'update public.alert_config set last_run = null')
   const errors: string[] = []
-  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push(m.text()) })
+  page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|interactive-widget/.test(m.text())) errors.push(m.text()) })
   ;(page as Page & { errors: string[] }).errors = errors
 })
 test.afterEach(async ({ page }) => { expect((page as Page & { errors: string[] }).errors, 'Fehler in der Browser-Konsole').toEqual([]) })
@@ -39,7 +39,7 @@ test('Buchungen zeigen das Ergebnis je Verkauf wie Trades und Aktienseite; Lösc
   const row = (d: string) => page.locator('.entries').first().locator('li', { hasText: d })
   await expect(row('07.04.2025').locator('.r')).toContainText('+600,00 € +60,0'); await expect(row('03.03.2025').locator('.r')).toContainText('+480,00 € +80,0'); await expect(row('06.01.2025').locator('.r')).not.toContainText('Ergebnis')
   const both = async () => (await page.locator('main').innerText()).replace(/\s+/g, ' ')
-  await goto(page, 'auswertung/trades'); await expect(page.locator('main')).toContainText('+600,00 €'); expect(await both()).toContain('+480,00 €')
+  await goto(page, 'auswertung/trades'); await expect(page.locator('main')).toContainText('+600,00 €'); await expect(page.locator('main')).not.toContainText('Wird geladen'); expect(await both()).toContain('+480,00 €')
   await goto(page, 'portfolio'); await page.getByRole('link', { name: /SAP/ }).first().click(); await expect(page.locator('main')).toContainText('+600,00 €'); expect(await both()).toContain('+480,00 €')
   await goto(page, 'buchungen'); await row('03.03.2025').getByRole('button', { name: 'Löschen' }).click(); const dlg = page.getByRole('dialog')
   await expect(dlg).toContainText('Bestand danach: 12 Stück'); await expect(dlg).toContainText('entfällt: +480,00 €'); await expect(dlg.locator('tbody tr')).toHaveText(['07.04.2025+600,00 €+800,00 €'])

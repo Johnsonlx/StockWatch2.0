@@ -31,7 +31,8 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
   const [kind, setKind] = useState<Kind>(v?.kind ?? preset.kind ?? 'buy')
   // Beim Ändern bleibt auch ein archiviertes Depot wählbar.
   const places = depots.filter(x => !x.archived || x.id === e?.depot_id || x.id === e?.to_depot_id), usable = active.some(x => x.id === depotId) ? depotId! : main
-  const [depot, setDepot] = useState(v?.depot_id ?? usable), [target, setTarget] = useState(v?.to_depot_id ?? '')
+  // Ohne eigene Wahl gilt immer das aktuelle Depot, auch wenn das Formular schon offen war, bevor die Depots geladen sind.
+  const [picked, setDepot] = useState(v?.depot_id ?? null), depot = picked ?? usable, [target, setTarget] = useState(v?.to_depot_id ?? '')
   const to = target && target !== depot ? target : places.find(x => x.id !== depot)?.id ?? ''
   const [date, setDate] = useState(v?.trade_date ?? preset.date ?? todayIso())
   const [time, setTime] = useState(e?.trade_time?.slice(0, 5) ?? '')
@@ -151,7 +152,7 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
             {valid && foreign && trade && <small>{amount(new D(draft.quantity!).mul(draft.price!), currency)} zu 1 EUR = {num(draft.fx_rate, 4, 6)} {currency}</small>}
           </div>
         </div>
-        <footer className="dialog-foot"><button type="button" onClick={onClose}>Abbrechen</button>{offline && <p className="hint error">Ohne Internet kannst du nichts buchen.</p>}<button className="primary" disabled={save.isPending || offline}>{save.isPending ? 'Wird gespeichert …' : e ? 'Änderung speichern' : `${KINDS[kind]} buchen`}</button></footer>
+        <footer className="dialog-foot"><button type="button" onClick={onClose}>Abbrechen</button>{offline && <p className="hint error">Ohne Internet kannst du nichts buchen.</p>}<button className="primary" disabled={save.isPending || offline || !depot}>{save.isPending ? 'Wird gespeichert …' : e ? 'Änderung speichern' : `${KINDS[kind]} buchen`}</button></footer>
       </form>
     </Dialog>)
 }

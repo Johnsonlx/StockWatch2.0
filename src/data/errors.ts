@@ -8,7 +8,7 @@ export const knownNames = (list: string[]) => { names = list }
 export function report(e: unknown) {
   const x = e as { name?: string; message?: string; stack?: string } | null, text = scrub(`${x?.name ?? 'Fehler'}: ${x?.message ?? String(e)}`, names), at = place(x?.stack)
   // Verbindungsabbrüche sind kein Programmfehler; derselbe Fehler nur einmal, höchstens zehn je Sitzung.
-  if (!send || !navigator.onLine || /failed to fetch|load failed|loading dynamically imported|importing a module|networkerror|aborterror|resizeobserver/i.test(text) || seen.has(text + at) || count >= 10) return
+  if (!send || !navigator.onLine || /failed to fetch|load failed|connection was lost|loading dynamically imported|importing a module|networkerror|aborterror|resizeobserver/i.test(text) || seen.has(text + at) || count >= 10) return
   seen.add(text + at); count++
   void send({ version: __VERSION__, page: area(location.hash), message: text, place: at, browser: browser(navigator.userAgent) }).catch(() => {})
 }

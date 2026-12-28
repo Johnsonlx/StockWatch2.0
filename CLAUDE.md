@@ -25,6 +25,9 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Nach Änderungen an `supabase/functions/market` auch `supabase/market-einfuegen.ts` angleichen. Das ist dieselbe Funktion in einer Datei zum Einfügen im Supabase-Dashboard.
 - Branche, Land und Anlageklasse nur über `classify()` lesen. Vorschläge nie in die Datenbank schreiben, eigene Angaben haben Vorrang.
 - Steuerregeln nur in `LAW`, `SOURCES` und `CHECKED` in `src/core/tax.ts`, jede Änderung mit amtlicher Fundstelle. Werte der Bank haben Vorrang.
+- Schreibende Aufrufe laufen immer über den Store: `src/data/offline.ts` sperrt sie ohne Verbindung und liefert beim Lesen den letzten Stand. Neue Leseabfragen dort in `KEYS` eintragen.
+- Fehler nur über `report()` melden. `scrub()` in `src/core/errors.ts` entfernt Beträge, Namen und eigene Texte; nichts daran vorbei senden.
+- Abmelden nur über `signOut()` in `src/data/signOut.ts`, damit gespeicherte Daten und Push auf dem Gerät verschwinden.
 - Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Alle drei Designs (Hell, Alternativ, Dunkel) und das Hauptfeld im Dashboard prüfen.
 
 ## Prüfen
@@ -34,12 +37,14 @@ npm ci
 npm run typecheck
 npm test            # Rechenkern
 npm run test:db     # braucht PostgreSQL ab 14
-npm run test:e2e    # braucht PostgreSQL und Chromium; anderer Pfad über CHROMIUM_PATH
+npm run test:e2e    # braucht PostgreSQL und Chromium; anderer Pfad über CHROMIUM_PATH, anderer Browser über BROWSER_NAME=firefox oder webkit
 ```
 
 `npx playwright test geraete design` prüft 18 Bildschirmgrößen und die Kontraste. WebKit: `tests/webkit/pruefung.py`.
 
-Die Kursanbieter sind in den Tests nachgebildet.
+Zweige mit dem Namen `paket-…` prüft GitHub in Chromium, Firefox und WebKit (`.github/workflows/tests.yml`), ohne etwas zu veröffentlichen.
+
+Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 
 ## Nachlesen
 
@@ -49,7 +54,7 @@ Die Kursanbieter sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 28. Dezember 2026, Version 5.7)
+## Noch offen (Stand 28. Dezember 2026, Version 5.8)
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
@@ -58,4 +63,5 @@ Die Kursanbieter sind in den Tests nachgebildet.
 - Branche, Land und Zielgewichte im echten Supabase-Projekt; Land über einen echten Finnhub-Schlüssel
 - Verlusttöpfe und Teilfreistellung gegen eine echte Steuerbescheinigung, Jahresbericht am iPhone drucken, Quartalstermine mit echtem Finnhub-Schlüssel
 - Charts, Marktvergleich und Dividendenvorschau mit echten Kursen
-- Firefox, echte Smartphones
+- Push auf einem echten iPhone, Funktion `market` ab 5.8 im echten Supabase-Projekt
+- Offline-Ansicht und Hinweis auf eine neue Version auf echten Smartphones

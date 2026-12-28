@@ -88,6 +88,17 @@ Ab 5.7 hat `securities` die Spalte `tax_class` und `tax_years` die Spalten `bank
 
 `pg_cron` startet sonntags um 3:15 Uhr UTC `weekly_backup()`. Die Funktion sichert jedes nicht leere Depot, dessen letzte Sicherung älter als sechs Tage ist. Ein Test vergleicht den Inhalt mit der heruntergeladenen Datei: Wer `makeBackup` ändert, muss `build_backup` in einer neuen Migration angleichen. Vor dem Wiederherstellen rechnet `planRestore` aus, was hinzukommt. Die monatliche Erinnerung steht in `backupDue`, die Tage in `user_settings.prefs`.
 
+## Betrieb auf dem Gerät (ab 5.8)
+
+- **Service Worker** (`src/sw.js`): Der Build schreibt daraus `sw.js` mit der Liste aller Programmdateien und einer Prüfsumme (`vite.config.ts`). Er hält nur Programmdateien vor und fasst Anfragen an Supabase nicht an. Eine neue Version wird im Hintergrund geladen und wartet, bis „Neu laden“ gedrückt wird. Gesucht wird beim Start, bei der Rückkehr in die App und alle 30 Minuten.
+- **Letzter Stand** (`src/data/offline.ts`): legt jede erfolgreiche Antwort von Depot, Kursen, Verläufen und Einstellungen in der IndexedDB `stockwatch-offline` ab, getrennt je Konto. Ohne Verbindung kommt dieser Stand mit Datum, Kurse gelten als veraltet, jeder schreibende Aufruf wird abgelehnt. Sobald der Server wieder antwortet, wird alles neu geladen. Die Daten liegen unverschlüsselt im Browserspeicher des Geräts und verschwinden beim Abmelden, nach 60 Tagen ohne Nutzung und beim Wechsel des Kontos.
+- **Abgelaufene Anmeldung ohne Internet:** Supabase kann sie dann nicht erneuern. Gezeigt wird der letzte Stand des Kontos, dessen Anmeldung auf dem Gerät liegt. Lesen vom Server geht damit nicht.
+- **Push:** `push_config` enthält das Schlüsselpaar, das der Kursdienst beim ersten Aufruf selbst erzeugt; lesbar ist es nur für ihn. `push_subscriptions` enthält höchstens zehn Geräte je Konto. Verschlüsselt wird nach RFC 8291, ausgewiesen nach RFC 8292, ohne zusätzliche Bibliothek. Der Kursdienst sendet nur an die Push-Dienste von Apple, Google, Mozilla und Microsoft. Je Auslösung gibt es eine Push-Nachricht. Ist nur Push gewählt und kein Gerät erreichbar, geht die E-Mail als Ersatz hinaus.
+- **Fehlerprotokoll:** `client_errors` nimmt Zeitpunkt, Version, Bereich, Meldung, Programmstelle und Browser auf. `src/core/errors.ts` entfernt vor dem Senden Zahlen, Texte in Anführungszeichen, Adressen sowie alle Aktien-, Symbol- und Depotnamen des Nutzers, die Datenbank entfernt Ziffern ein zweites Mal. Höchstens 10 Einträge je Sitzung und 50 am Tag. Einträge verschwinden nach 30 Tagen (Zeitplan `stockwatch-fehler`).
+- **Nachladen:** Auswertung, Import, Einstellungen, Depots und die Demo sind eigene Dateien und kommen erst beim Öffnen.
+
+Der gewählte Weg für Kursalarme, die Geräte und das Fehlerprotokoll gehören nicht zur Sicherung.
+
 ## CSV-Import
 
 `src/core/csvImport.ts` liest, erkennt und prüft, `src/pages/Import.tsx` zeigt. Ein neuer Broker ist ein Eintrag in `PROFILES`. Jede Zeile erhält eine Kennung aus ihrem unveränderten Inhalt (`import_ref`), die je Konto eindeutig ist. Geschrieben wird über `import_data`, ganz oder gar nicht.

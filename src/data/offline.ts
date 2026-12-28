@@ -5,7 +5,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useSyncExternalStore } from 'react'
 import type { Quote } from '../core/types'
-import { AppError, type Store } from './store'
+import { AppError, noConnection, type Store } from './store'
 
 const NAME = 'stockwatch-offline', TABLE = 'stand', DAY = 86_400_000
 interface Entry { key: string; user: string; at: number; value?: unknown }
@@ -30,7 +30,6 @@ export const isOffline = () => since !== null || !navigator.onLine
 /** false = verbunden, sonst Zeitpunkt des Stands (0 = keiner gespeichert) */
 export const useOffline = (): number | false => useSyncExternalStore(sub, () => (isOffline() ? since ?? 0 : false))
 
-const network = (e: unknown) => { const x = e as { message?: string; name?: string }; return x?.name === 'FunctionsFetchError' || x?.name === 'AuthRetryableFetchError' || /fetch|network|load failed|timeout/i.test(x?.message ?? '') }
 class Slow extends Error { constructor() { super('timeout') } }
 const within = <T,>(p: Promise<T>, ms: number) => new Promise<T>((ok, no) => { const t = setTimeout(() => no(new Slow()), ms); p.then(v => { clearTimeout(t); ok(v) }, e => { clearTimeout(t); no(e) }) })
 const NO_WRITE = 'Ohne Internet nicht möglich. Es wurde nichts gespeichert.'
@@ -53,7 +52,7 @@ export function offlineStore(store: Store, user: string): Store {
       if (last.get(id) !== value) { last.set(id, value); void run('readwrite', s => s.put({ key: id, user, at: Date.now(), value })) }
       if (name === 'load') { stamp(id); setSince(null) }
       return value
-    } catch (e) { if (!network(e)) throw e; problem = e }
+    } catch (e) { if (!noConnection(e)) throw e; problem = e }
     const [saved, seen] = await Promise.all([run<Entry | undefined>('readonly', s => s.get(id)), run<Entry | undefined>('readonly', s => s.get(id + '|gesehen'))])
     if (name === 'load') setSince(Math.max(saved?.at ?? 0, seen?.at ?? 0))
     if (!saved) throw problem ?? new AppError('Keine Verbindung zum Server. Auf diesem Gerät ist noch kein Stand gespeichert.')

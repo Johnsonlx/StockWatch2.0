@@ -134,3 +134,8 @@ test('großes Depot: 5.000 Buchungen, 200 Aktien', async ({ page }) => {
   for (const [h, t] of [['portfolio', /Leistung 1\b/], ['buchungen', /Leistung 200/], ['auswertung', /Leistung/], ['auswertung/bericht', /Jahresbericht/], ['charts', /Chart/], ['', /1\.100\.000,00\s€/]] as const) out[h || 'zurück'] = await time(async () => { await goto(page, h); await expect(page.locator('main')).toContainText(t, { timeout: 60_000 }) })
   console.log('Großes Depot, Millisekunden:', JSON.stringify(out)); expect(out.Dashboard).toBeLessThan(20_000); for (const [k, v] of Object.entries(out)) if (k !== 'Dashboard') expect(v, k).toBeLessThan(5000)
 })
+test('Formular vor dem Laden der Depots geöffnet: Die Buchung landet trotzdem im richtigen Depot', async ({ page }) => {
+  await login(page); let open = () => {}; const gate = new Promise<void>(ok => { open = ok })
+  await page.route('**/rest/v1/depots*', async r => { await gate; await r.continue() }); await page.reload(); await page.getByRole('button', { name: 'Buchung erfassen' }).click(); const d = page.getByRole('dialog')
+  await expect(d.getByRole('button', { name: 'Kauf buchen' })).toBeDisabled(); open(); await expect(d.getByRole('button', { name: 'Kauf buchen' })).toBeEnabled()
+})

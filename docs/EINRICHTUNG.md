@@ -90,3 +90,28 @@ Wer in dein Supabase-Konto kommt, kann diesen Schutz abschalten. Schütze deshal
 Die Datei aus Schritt 1 richtet den Zeitplan mit ein und legt sofort die erste Sicherung an. Kontrollieren: in StockWatch unter Einstellungen, Sicherung.
 
 Ausschalten: `select cron.unschedule('stockwatch-sicherung');`
+
+## 9. App auf dem Startbildschirm und Push (freiwillig)
+
+Voraussetzung: Die Datei `20261228500000_app.sql` ist im SQL-Editor ausgeführt und die Funktion `market` hat den Stand 5.8. Kosten entstehen keine, Konten bei Apple oder Google sind nicht nötig.
+
+**iPhone und iPad, ab iOS 16.4:**
+
+1. StockWatch in **Safari** öffnen.
+2. Auf das **Teilen-Symbol** tippen, das Quadrat mit dem Pfeil nach oben. Je nach iOS-Version liegt es hinter den drei Punkten.
+3. **„Zum Home-Bildschirm“** wählen. Ist „Als Web-App öffnen“ zu sehen, bleibt es eingeschaltet. Dann **„Hinzufügen“**.
+4. Safari schließen und StockWatch über das **neue Symbol** öffnen. Einmal anmelden, denn die App hat einen eigenen Speicher.
+5. **Mehr, Kursalarme** öffnen, unter „Push-Nachrichten“ auf **„Hier einschalten“** tippen und mit **„Erlauben“** bestätigen.
+6. **„Testnachricht senden“** antippen.
+7. Oben wählen, wie Kursalarme ankommen: E-Mail, Push oder beides.
+
+**Android und PC:** „Hier einschalten“ genügt im Browser. Installieren geht über das Browsermenü.
+
+| Es kommt nichts an | Prüfen |
+|---|---|
+| iPhone | Einstellungen, Mitteilungen, StockWatch: Mitteilungen erlaubt? Fokus aktiv? |
+| „Hier einschalten“ fehlt auf dem iPhone | App über das Symbol öffnen, nicht über Safari |
+| Hinweis auf den Kursdienst | Funktion `market` noch nicht aktualisiert |
+| Gerät ist aus der Liste verschwunden | Das Gerät hat Push abgeschaltet, neu einschalten |
+
+**Ohne Internet** zeigt StockWatch den letzten Stand mit Datum. Dafür muss die App auf diesem Gerät einmal mit Internet geöffnet worden sein. Auf fremden Geräten nach der Nutzung immer abmelden: Das löscht den gespeicherten Stand.

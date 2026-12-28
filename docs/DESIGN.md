@@ -79,3 +79,7 @@ Aufgeklappte Auswahllisten zeichnet das Betriebssystem, dort ist keine eigene Be
 | Lucide | ISC | ein einziger Linienstil. Font Awesome Free mischt gefüllte und umrandete Icons und hat viele Linien-Icons nur kostenpflichtig |
 
 Illustrationen von unDraw sind nicht eingebaut. Außer im leeren Depot gäbe es keine Stelle, an der sie beim Verstehen helfen, dort genügt ein Icon.
+
+## Hinweise des Geräts
+
+„Ohne Internet“ nutzt dieselbe Fläche wie der Demo-Hinweis (`.demo-bar`), „Neue Version“ die ruhige Akzentfläche (`.update-bar`) und bleibt unten im Bild stehen. Im Druck fehlen beide.

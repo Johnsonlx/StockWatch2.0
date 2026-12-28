@@ -75,6 +75,11 @@ export interface Store {
 export class AppError extends Error {}
 export const NOT_EXTENDED = 'Dafür muss die Datenbank einmal erweitert werden (neueste Dateien aus „supabase/migrations“ im SQL-Editor ausführen).'
 
+/** Keine Verbindung? Jeder Browser meldet das anders; Safari zum Beispiel mit „Load failed“ oder „The network connection was lost“. */
+export function noConnection(e: unknown): boolean {
+  const x = e as { message?: string; name?: string } | null, m = x?.message ?? ''
+  return x?.name === 'FunctionsFetchError' || x?.name === 'AuthRetryableFetchError' || /fetch|network|load failed|timeout|connection (was lost|appears)|could not connect|access control checks|blocked by web inspector/i.test(m)
+}
 /** technische Fehler -> verständliche Meldung mit nächstem Schritt */
 export function explain(e: unknown): string {
   if (e instanceof AppError) return e.message
@@ -85,7 +90,7 @@ export function explain(e: unknown): string {
     const de = (s = '') => (isPrivate() ? MASK : s.replace('.', ','))
     return d ? `Nicht gespeichert: Am ${d.split('-').reverse().join('.')} würden ${de(want)} Stück verkauft oder übertragen, im Depot waren ${de(had)}.` : 'Nicht gespeichert: Es würden mehr Stücke verkauft als vorhanden.'
   }
-  if (/fetch|network|load failed|timeout/i.test(m) || x?.name === 'FunctionsFetchError' || x?.name === 'AuthRetryableFetchError') return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
+  if (noConnection(e)) return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
   if (m.includes('MFA_REQUIRED') || /aal2/i.test(m)) return 'Bitte zuerst mit dem Code aus deiner Authenticator-App anmelden.'
   if (x?.code === 'mfa_verification_failed' || /invalid totp|challenge.*expired/i.test(m)) return 'Der Code stimmt nicht oder ist abgelaufen. Bitte den aktuellen Code eingeben.'
   if (/invalid login/i.test(m)) return 'E-Mail oder Passwort stimmt nicht.'

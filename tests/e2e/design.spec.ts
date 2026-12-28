@@ -81,7 +81,7 @@ test('Aktienreihe in den Charts: schlanke Leiste ziehen, anklicken, Reihe ziehen
   const h = async () => (await thumb.boundingBox())!.height, thin = await h(), b = (await bar.boundingBox())!, t = (await thumb.boundingBox())!, y = b.y + b.height / 2
   await thumb.hover(); await expect.poll(h).toBeGreaterThan(thin)
   // Griff ziehen: der Balken folgt dem Zeiger
-  await page.mouse.move(t.x + 20, y); await page.mouse.down(); await page.mouse.move(t.x + 60, y, { steps: 4 }); expect(Math.abs((await thumb.boundingBox())!.x - (t.x + 40))).toBeLessThan(3); await page.mouse.move(t.x + 900, y, { steps: 4 }); await page.mouse.up(); expect(Math.abs((await left()) - end)).toBeLessThan(2)
+  await page.mouse.move(t.x + 20, y); await page.mouse.down(); await page.mouse.move(t.x + 60, y, { steps: 4 }); expect(Math.abs((await thumb.boundingBox())!.x - (t.x + 40))).toBeLessThan(3); await page.mouse.move(478, y, { steps: 4 }); await expect.poll(async () => Math.abs((await left()) - end)).toBeLessThan(2); await page.mouse.up()
   await page.mouse.move(b.x + 5, y); expect(Math.abs((await left()) - end)).toBeLessThan(2) // losgelassen ist losgelassen
   await page.mouse.click(b.x + 5, y); await expect.poll(left).toBeLessThan(5)
   // Reihe ziehen verschiebt, öffnet aber keine Aktie
