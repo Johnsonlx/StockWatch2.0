@@ -34,8 +34,8 @@ export function PriceChart({ symbol, name, today, quote, marks, cost, lines = []
   const points = useMemo(() => (w?.points ?? []).map(([date, value]) => ({ date, value })), [w])
   const values = points.map(p => p.value)
   const lo = Math.min(...values), hi = Math.max(...values)
-  // Einstand nur zeichnen, wenn er die Kurslinie nicht flach drückt
-  const level = cost != null && currency === 'EUR' && cost >= lo - (hi - lo) && cost <= hi + (hi - lo) ? { value: cost, name: 'Einstand je Stück' } : null
+  // Kaufwert nur zeichnen, wenn er die Kurslinie nicht flach drückt
+  const level = cost != null && currency === 'EUR' && cost >= lo - (hi - lo) && cost <= hi + (hi - lo) ? { value: cost, name: 'Kaufwert je Stück' } : null
   const loading = short ? (range === '1T' ? d1 : d5).isFetching : h.isFetching
   const retry = () => { void (short ? (range === '1T' ? d1 : d5) : h).refetch() }
   const stale = short && (range === '1T' ? d1 : d5).data?.stale

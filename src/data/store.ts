@@ -1,12 +1,12 @@
 import { isPrivate, MASK } from '../core/format'
 import type { DepotData, ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
-import type { Alert, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
+import type { Alert, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, Profile, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
-export interface Depot extends DepotData { /** false, solange die Datenbank noch keine Depots kennt */ extended: boolean }
+export interface Depot extends DepotData { /** false, solange die Datenbank noch keine Depots kennt */ extended: boolean; /** false, solange die Spalten für Einordnung und Zielgewichte fehlen */ classified: boolean }
 export type DepotDraft = Pick<DepotInfo, 'id' | 'name' | 'archived' | 'cash_since'>
 export type CashDraft = Omit<CashEntry, 'import_ref' | 'created_at'>
 export type PlanDraft = Omit<SavingsPlan, 'import_ref' | 'created_at'>
-export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note'>>
+export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note' | 'sector' | 'country' | 'asset_class' | 'target_weight'>>
 type Errors = Record<string, string>
 
 /** Einzige Schnittstelle zwischen Oberfläche und Datenhaltung. */
@@ -54,6 +54,8 @@ export interface Store {
   fx(currencies: string[], from: string): Promise<{ rates: FxTable; errors: Errors }>
   /** Kurse innerhalb der letzten 1 bzw. 5 Handelstage; null, wenn die Quelle keine liefert */
   intraday(symbol: string, range: '1d' | '5d'): Promise<Intraday | null>
+  /** Vorschläge für Branche, Land und Anlageklasse; null, solange der Kursdienst das noch nicht kann */
+  profiles(symbols: string[]): Promise<Record<string, Profile> | null>
   search(q: string): Promise<SearchHit[]>
 }
 

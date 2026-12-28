@@ -31,7 +31,7 @@ export function makeBackup({ securities, transactions, depots, cash, plans, runs
   return {
     format: 'stockwatch-backup', version: 4, exported: now,
     depots: [...depots].sort(byAge).map(d => ({ ref: depot.get(d.id)!, name: d.name, main: d.is_main, archived: d.archived, cash_since: d.cash_since })),
-    securities: securities.map(({ symbol, name, currency, exchange, watched, sell_target, buy_target, note }) => ({ symbol, name, currency, exchange, watched, sell_target, buy_target, note })),
+    securities: securities.map(({ symbol, name, currency, exchange, watched, sell_target, buy_target, note, sector, country, asset_class, target_weight }) => ({ symbol, name, currency, exchange, watched, sell_target, buy_target, note, sector, country, asset_class, target_weight })),
     ...(extras ? { extras: { prefs: extras.prefs, alert_email: extras.alertEmail, tax_years: extras.taxYears, alerts: extras.alerts.filter(a => symbol.has(a.security_id)).map(a => ({ symbol: symbol.get(a.security_id)!, kind: a.kind, price: a.price, enabled: a.enabled })) } } : {}),
     transactions: sortTx(transactions).map(t => ({
       symbol: symbol.get(t.security_id)!, import_ref: tx.get(t.id)!, depot: depot.get(t.depot_id)!, to_depot: t.to_depot_id ? depot.get(t.to_depot_id)! : null, kind: t.kind, trade_date: t.trade_date, trade_time: t.trade_time,

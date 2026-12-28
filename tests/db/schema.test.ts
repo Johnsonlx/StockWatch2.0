@@ -150,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -299,12 +299,12 @@ describe('Wöchentliche Sicherung 5.4', () => {
   it('hat genau den Inhalt der heruntergeladenen Datei', async () => {
     await record(a, { price: '1.123456789012', trade_time: '09:30' }); await record(a, { kind: 'sell', quantity: '2.50', trade_date: '2026-01-02' }); await record(a, { kind: 'split', trade_date: '2026-01-02', quantity: null, price: null, ratio: '2' })
     const sid = await record(a, { currency: 'USD', fx_rate: '1.0850', note: 'ä"\\' }, { ...S, symbol: 'AAPL', currency: 'USD' })
-    await as(a, c => c.query('update public.securities set sell_target = 250.50, watched = true where id = $1', [sid])); await as(a, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 300.10)`, [sid]))
+    await as(a, c => c.query(`update public.securities set sell_target = 250.50, watched = true, sector = 'Technology', country = 'US', asset_class = 'stock', target_weight = 12.50 where id = $1`, [sid])); await as(a, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 300.10)`, [sid]))
     await as(a, c => c.query(`insert into public.tax_years (year, allowance, external) values (2026, 1000, 12.5)`)); await as(a, c => c.query(`select public.save_prefs('{"splitsOk":["X"]}')`)); await as(a, c => c.query(`select public.save_alert_email('a@b.de')`))
     await fill(a)
     await run(); const [b1] = await list(a), { makeBackup, readBackup } = await import('../../src/core/transfer')
     const rows = async (q: string) => (await as(a, c => c.query(q))).rows
-    const secs = await rows('select id, symbol, name, currency, exchange, watched, sell_target::text, buy_target::text, note from public.securities order by id')
+    const secs = await rows('select id, symbol, name, currency, exchange, watched, sell_target::text, buy_target::text, note, sector, country, asset_class, target_weight::text from public.securities order by id')
     const txs = await rows('select id, security_id, kind, trade_date, trade_time::text, quantity::text, price::text, amount::text, ratio::text, currency, fx_rate::text, fee::text, tax::text, note, import_ref, created_at, depot_id, to_depot_id from public.transactions order by id')
     const depots = await rows('select id, name, is_main, archived, cash_since, import_ref, created_at from public.depots'), cash = await rows('select id, depot_id, kind, entry_date, amount::text, tax::text, note, import_ref, created_at from public.cash_entries')
     const plans = await rows('select id, security_id, depot_id, amount::text, fee::text, rhythm, start_date, end_date, active, import_ref, created_at from public.savings_plans'), runs = await rows('select plan_id, due_date, status, transaction_id from public.plan_runs')
@@ -391,5 +391,24 @@ describe('Depots 5.5', () => {
   })
   it('alte App-Version 5.4 funktioniert nach dem Einspielen weiter', async () => {
     const id = randomUUID(); await record(a, { id }); await as(a, c => c.query('update public.transactions set price = 101 where id = $1', [id])); expect((await as(a, c => c.query('select public.import_data(p_securities => $1::jsonb, p_transactions => $2::jsonb) r', [JSON.stringify([S]), '[]']))).rows[0].r.skipped).toBe(0)
+  })
+})
+
+describe('Einordnung und Zielgewichte 5.6', () => {
+  const sec = async (uid: string) => (await as(uid, c => c.query('select symbol, sector, country, asset_class, target_weight::text from public.securities order by symbol'))).rows
+  const own = `sector = 'Energy', country = 'mixed', asset_class = 'etf', target_weight = 33.333`
+  it('Wiederherstellen überträgt eigene Angaben und Ziele, überschreibt vorhandene aber nie', async () => {
+    await record(a, {}); await as(a, c => c.query(`update public.securities set ${own}`)); await record(b, {}); await as(b, c => c.query(`update public.securities set sector = 'Utilities'`))
+    const k = (await db.pool.query('select public.build_backup($1) r', [a])).rows[0].r, imp = (u: string) => as(u, c => c.query('select public.import_data($1::jsonb, $2::jsonb)', [JSON.stringify(k.securities), '[]']))
+    await imp(b); expect(await sec(b)).toEqual([{ symbol: 'SAP.DE', sector: 'Utilities', country: null, asset_class: null, target_weight: null }])
+    await as(b, c => c.query('select public.delete_all_data()')); await imp(b); expect(await sec(b)).toEqual(await sec(a)); expect((await sec(b))[0]).toMatchObject({ sector: 'Energy', country: 'mixed', target_weight: '33.333' })
+  })
+  it('unmögliche Werte werden abgelehnt, fremde Aktien bleiben unberührt', async () => {
+    const id = await record(a, {}); for (const x of ['target_weight = 101', 'target_weight = -1', `country = 'Deutschland'`, `sector = ''`]) await expect(as(a, c => c.query(`update public.securities set ${x} where id = '${id}'`)), x).rejects.toMatchObject({ code: '23514' })
+    await as(b, c => c.query(`update public.securities set target_weight = 5 where id = '${id}'`)); expect((await sec(a))[0].target_weight).toBeNull()
+  })
+  it('Kennung ändert sich, damit andere Geräte es mitbekommen; alte Sicherung und App 5.5 funktionieren weiter', async () => {
+    const id = await record(a, {}), v = async () => (await as(a, c => c.query('select public.depot_version() v'))).rows[0].v, one = await v(); await as(a, c => c.query(`update public.securities set target_weight = 5 where id = '${id}'`)); expect(await v()).not.toBe(one)
+    await as(b, c => c.query('select public.import_data($1::jsonb, $2::jsonb)', [JSON.stringify([{ ...S, watched: true, sell_target: '5', buy_target: null, note: 'x' }]), '[]'])); expect((await sec(b))[0]).toMatchObject({ sector: null, target_weight: null })
   })
 })

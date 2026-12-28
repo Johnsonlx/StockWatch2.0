@@ -6,6 +6,7 @@ import { useSeries } from '../data/hooks'
 import { Allocation } from '../ui/Allocation'
 import { Gain, Icon, Loading, MarketNotice, Percent, Value } from '../ui/basics'
 import { EmptyDepot, useDepotView } from '../ui/depotView'
+import { Targets } from '../ui/Targets'
 import { Spark } from '../ui/charts'
 import { go } from '../ui/route'
 import { ratioText, SplitNotice, useMissingSplits } from '../ui/Splits'
@@ -14,7 +15,7 @@ import { TransactionForm } from '../ui/TransactionForm'
 type Filter = 'open' | 'win' | 'loss' | 'target' | 'closed'
 const FILTERS: [Filter, string][] = [['open', 'Alle offenen'], ['win', 'Im Plus'], ['loss', 'Im Minus'], ['target', 'Ziel erreicht'], ['closed', 'Geschlossen']]
 type Sort = 'value' | 'name' | 'gain' | 'gainPct' | 'day' | 'cost'
-const SORTS: [Sort, string][] = [['value', 'Wert'], ['gain', 'Ergebnis in €'], ['gainPct', 'Ergebnis in %'], ['day', 'Tagesänderung'], ['cost', 'Einstand'], ['name', 'Name']]
+const SORTS: [Sort, string][] = [['value', 'Wert'], ['gain', 'Ergebnis in €'], ['gainPct', 'Ergebnis in %'], ['day', 'Tagesänderung'], ['cost', 'Kaufwert'], ['name', 'Name']]
 
 /** Alle Positionen mit Filter und Sortierung, darunter die Aufteilung. */
 export function Portfolio() {
@@ -51,7 +52,7 @@ export function Portfolio() {
           <div className="filters"><select aria-label="Filter" value={filter} onChange={e => setFilter(e.target.value as Filter)}>{FILTERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
             <select className="only-small" aria-label="Sortierung" value={sort} onChange={e => { setSort(e.target.value as Sort); setUp(false) }}>{SORTS.map(([k, l]) => <option key={k} value={k}>Nach {l}</option>)}</select></div></div>
         {rows.length === 0 ? <p className="placeholder">Keine Position passt zu diesem Filter.</p> :
-          <div className="scroll"><table className="positions"><thead><tr>{col('name', 'Aktie', '')}<th className="r">Stück</th><th className="r">Kurs</th>{col('day', 'Tag')}{filter !== 'closed' && <th className="r c-spark">30 Tage</th>}{col('cost', 'Einstand', 'r c-cost')}{col('value', 'Wert')}{col('gain', filter === 'closed' ? 'Realisiert' : 'Ergebnis')}</tr></thead>
+          <div className="scroll"><table className="positions"><thead><tr>{col('name', 'Aktie', '')}<th className="r">Stück</th><th className="r">Kurs</th>{col('day', 'Tag')}{filter !== 'closed' && <th className="r c-spark">30 Tage</th>}{col('cost', 'Kaufwert', 'r c-cost')}{col('value', 'Wert')}{col('gain', filter === 'closed' ? 'Realisiert' : 'Ergebnis')}</tr></thead>
             <tbody>{rows.map(x => <tr key={x.security.id} className={splits.has(x.security.id) ? 'attention' : undefined} onClick={() => go(`aktie/${x.security.id}`)}>
               <td className="c-name"><a href={`#/aktie/${x.security.id}`} onClick={e => e.stopPropagation()}>{x.security.name}</a><small>{x.security.symbol}{x.sellTargetHit && <em className="tag">Verkaufsziel erreicht</em>}{splits.has(x.security.id) && <em className="tag warn">Split {splits.get(x.security.id)!.map(s => ratioText(s.ratio)).join(', ')} fehlt</em>}{x.quote?.stale && <em className="tag warn">Kurs veraltet</em>}</small></td>
               <td className="r c-qty">{qty(x.ledger.quantity)}<span className="only-small"> Stück</span></td>
@@ -65,6 +66,7 @@ export function Portfolio() {
         {d.cash.on && <p className="summary">Verrechnungskonto: <b className={d.cash.balance.lt(0) ? 'neg' : undefined}>{eur(d.cash.balance)}</b> <a href="#/depots">Bewegungen ansehen</a></p>}
       </section>
       {d.totals.openCount > 0 && <Allocation d={d} />}
+      <Targets />
     </>)
 }
 /** Leerer Zustand für Dashboard und Portfolio */

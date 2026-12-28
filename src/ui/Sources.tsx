@@ -4,7 +4,7 @@ import { moment } from '../core/format'
 import { useDepot, useStore } from '../data/hooks'
 import { explain, NOT_EXTENDED } from '../data/store'
 
-const SOURCES = [['Yahoo', 'Kurse, Verlauf und Suche'], ['Finnhub', 'Ersatz für US-Aktien, nur mit eigenem Schlüssel'], ['EZB', 'Umrechnungskurse, über Frankfurter']] as const
+const SOURCES = [['Yahoo', 'Kurse, Verlauf und Suche'], ['Finnhub', 'Ersatz und Land für US-Aktien, nur mit eigenem Schlüssel'], ['EZB', 'Umrechnungskurse, über Frankfurter']] as const
 /** Zustand der Kursquellen, wie ihn der Kursdienst zuletzt gemeldet hat. */
 export function Sources() {
   const store = useStore(), q = useQuery({ queryKey: ['safety'], queryFn: () => store.safety(), refetchInterval: 60_000 })

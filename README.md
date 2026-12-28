@@ -5,8 +5,9 @@ Private Anwendung zur Verwaltung, Beobachtung und Auswertung des eigenen Aktienp
 - **Dashboard** und **Portfolio**: Wert, eingesetztes Kapital, nicht realisiertes und realisiertes Ergebnis, Dividenden, Verlauf, zeitgewichtete Rendite
 - **Buchungen**: Käufe, Verkäufe, Dividenden, Aktiensplits mit Gebühren, Steuern und Fremdwährung
 - **Trades**: Gewinnquote, Rendite, Profitfaktor, Haltedauer, Ergebnis je Monat, Jahr und Aktie, nachvollziehbare Rechnung je Verkauf
-- **Marktvergleich**, Aufteilung nach Aktien und Währungen, Tagesbewegungen, 30-Tage-Kurven
-- **Dividenden** mit Rendite auf den Einstand, Orientierung zum **Sparer-Pauschbetrag**
+- **Marktvergleich**, Aufteilung nach Aktien, Währungen, Branche, Land und Anlageklasse, **Risikokennzahlen** (größter Rückgang, Schwankung, bester und schlechtester Monat), Tagesbewegungen, 30-Tage-Kurven
+- **Dividenden** mit Rendite auf den Kaufwert, Orientierung zum **Sparer-Pauschbetrag**
+- **Zielgewichte** je Aktie mit Abweichung und Rechner für neue Einzahlungen, ohne Verkäufe
 - **CSV-Import** von Banken und Brokern mit Vorschau und Doppelschutz
 - **Kursalarme** per E-Mail, **Privatmodus**, Änderungsverlauf der Buchungen
 - **Charts** für jede Aktie, auch ohne Kauf: Kursniveau markieren und direkt einen Alarm anlegen

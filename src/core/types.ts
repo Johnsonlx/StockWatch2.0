@@ -15,9 +15,17 @@ export interface Security {
   sell_target: Num | null
   buy_target: Num | null
   note: string
+  /** eigene Einordnung; null = Vorschlag der Quelle gilt (siehe classify.ts) */
+  sector: string | null
+  country: string | null
+  asset_class: string | null
+  /** Zielanteil in % am Gesamtdepot, null = kein Ziel */
+  target_weight: Num | null
   created_at: string
   updated_at: string
 }
+/** Vorschlag der Quelle in ihrer eigenen Schreibweise */
+export interface Profile { type: string | null; sector: string | null; country: string | null }
 
 export interface Transaction {
   id: string
@@ -74,7 +82,7 @@ export interface SavingsPlan {
 export interface PlanRun { plan_id: string; due_date: IsoDate; status: 'booked' | 'skipped'; transaction_id: string | null }
 
 export type SecurityDraft = Pick<Security, 'symbol' | 'name' | 'currency' | 'exchange'> &
-  Partial<Pick<Security, 'watched' | 'sell_target' | 'buy_target' | 'note'>>
+  Partial<Pick<Security, 'watched' | 'sell_target' | 'buy_target' | 'note' | 'sector' | 'country' | 'asset_class' | 'target_weight'>>
 export type TransactionDraft = Omit<Transaction, 'security_id' | 'created_at' | 'updated_at'>
 
 export interface Quote {

@@ -3,10 +3,10 @@
  *
  * Verfahren (verbindlich, siehe docs/BERECHNUNG.md):
  *  - FIFO: Verkäufe verbrauchen die ältesten Stücke zuerst, und zwar je Depot.
- *  - Ein Depotübertrag verschiebt die ältesten Stücke mit Kaufdatum und Einstand. Er ist kein Verkauf.
+ *  - Ein Depotübertrag verschiebt die ältesten Stücke mit Kaufdatum und Kaufwert. Er ist kein Verkauf.
  *  - Ein Split gilt für die Stücke in allen Depots.
  *  - Kontowährung EUR. Jede Buchung trägt den Umrechnungskurs ihres eigenen Tages.
- *  - Kaufgebühren erhöhen den Einstand, Verkaufsgebühren mindern den Erlös.
+ *  - Kaufgebühren erhöhen den Kaufwert, Verkaufsgebühren mindern den Erlös.
  *  - Steuern werden getrennt ausgewiesen und verändern den Gewinn nicht.
  *  - Es wird nichts zwischengespeichert: Alle Werte entstehen bei jedem Aufruf aus den Buchungen.
  */
@@ -25,7 +25,7 @@ export interface Lot {
   quantity: Dec
   /** ursprünglich gekaufte Stücke, auf den heutigen Split-Stand umgerechnet */
   boughtQuantity: Dec
-  /** Einstand des Restbestands in EUR inkl. anteiliger Gebühren */
+  /** Kaufwert des Restbestands in EUR inkl. anteiliger Gebühren */
   cost: Dec
   price: Dec
   currency: string
@@ -47,7 +47,7 @@ export interface ClosedTrade {
   proceeds: Dec
   cost: Dec
   profit: Dec
-  /** Rendite auf den Einstand in %, null wenn der Einstand 0 ist */
+  /** Rendite auf den Kaufwert in %, null wenn der Kaufwert 0 ist */
   roi: Dec | null
   /** nach Stückzahl gewichtete Haltedauer in Tagen */
   holdingDays: number

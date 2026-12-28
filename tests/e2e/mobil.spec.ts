@@ -23,7 +23,7 @@ test('Demo: Verkauf mit Vorschau und Tastaturbedienung des Diagramms', async ({ 
   await expect(page.locator('.tip')).toContainText('Eingesetztes Kapital')
   await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await page.locator('.positions').getByRole('link', { name: 'Kranwerk' }).click()
   await page.getByRole('button', { name: 'Verkaufen' }).click(); await page.getByRole('button', { name: 'Alle verkaufen' }).click()
-  await page.getByLabel('Kurs je Stück').fill('130'); await expect(page.locator('.preview')).toContainText('Einstand nach FIFO')
+  await page.getByLabel('Kurs je Stück').fill('130'); await expect(page.locator('.preview')).toContainText('Kaufwert nach FIFO')
   await page.getByRole('button', { name: 'Verkauf buchen' }).click()
   await expect(page.locator('.facts')).toContainText('0 Stück')
 })

@@ -38,7 +38,7 @@ describe('Zeitreihe', () => {
     const r = buildSeries([sec()], [buy('2026-01-01', 1, 100)], {}, {}, '2026-01-02')
     expect(r).toEqual({ points: [], missing: ['AAA.DE'], negative: false })
   })
-  it('aktueller Kurs ersetzt heute den Schlusskurs; Einstand stimmt mit dem Journal überein', () => {
+  it('aktueller Kurs ersetzt heute den Schlusskurs; Kaufwert stimmt mit dem Journal überein', () => {
     const h = { 'AAA.DE': hist([['2026-01-01', 100]]) }
     const { points } = buildSeries([sec()], [buy('2026-01-01', 3, 100, { fee: '3' }), sell('2026-01-02', 1, 100)], h, {}, '2026-01-02', { 'AAA.DE': { price: 105, currency: 'EUR' } })
     expect(points[1]!.value).toBe(210)

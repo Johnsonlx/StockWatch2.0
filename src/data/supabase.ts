@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { Alert, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, Intraday, LogEntry, PlanRun, Prefs, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
+import type { Alert, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, Intraday, LogEntry, PlanRun, Prefs, Profile, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Depot, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -8,7 +8,8 @@ export const configured = !!URL && !!KEY && !URL.includes('DEIN-PROJEKT')
 export const client: SupabaseClient | null = configured ? createClient(URL!, KEY!) : null
 
 // Dezimalzahlen als Text laden, damit unterwegs keine Stelle verloren geht.
-const SEC = 'id,symbol,name,currency,exchange,watched,sell_target::text,buy_target::text,note,created_at,updated_at'
+const OLD_SEC = 'id,symbol,name,currency,exchange,watched,sell_target::text,buy_target::text,note,created_at,updated_at'
+const SEC = `${OLD_SEC},sector,country,asset_class,target_weight::text`
 const OLD_TX = 'id,security_id,kind,trade_date,trade_time,quantity::text,price::text,amount::text,ratio::text,currency,fx_rate::text,fee::text,tax::text,note,import_ref,created_at,updated_at'
 const TX = `${OLD_TX},depot_id,to_depot_id`
 const DEPOT = 'id,name,is_main,archived,cash_since,import_ref,created_at'
@@ -45,7 +46,7 @@ export function supabaseStore(sb: SupabaseClient): Store {
     if (error) {
       const status = (error as { context?: Response }).context?.status
       if (status === 404) throw new AppError('Der Kursdienst ist noch nicht eingerichtet (Funktion „market“ fehlt).')
-      if (status) throw new AppError('Die Kursquelle ist gerade nicht erreichbar.')
+      if (status) throw Object.assign(new AppError('Die Kursquelle ist gerade nicht erreichbar.'), { status })
       throw error
     }
     return data as T
@@ -63,18 +64,24 @@ export function supabaseStore(sb: SupabaseClient): Store {
       }
       const version = v.error ? null : (v.data as string) // Datenbank ohne diese Funktion: wie bisher immer alles laden
       if (version && last?.version === version) return last.depot
-      const securities = all<Security>('securities', SEC)
+      let classified = true
+      const securities = all<Security>('securities', SEC).catch(async (e: { code?: string }) => {
+        if (e?.code !== '42703') throw e
+        // Datenbank vor Version 5.6
+        classified = false
+        return (await all<Security>('securities', OLD_SEC)).map(s => ({ ...s, sector: null, country: null, asset_class: null, target_weight: null }))
+      })
       const depot = await Promise.all([securities, all<Transaction>('transactions', TX), all<DepotInfo>('depots', DEPOT, 'created_at'), all<CashEntry>('cash_entries', CASH), all<SavingsPlan>('savings_plans', PLAN), all<PlanRun>('plan_runs', 'plan_id,due_date,status,transaction_id', 'plan_id,due_date')])
         .then(async ([securities, transactions, depots, cash, plans, runs]): Promise<Depot> => {
-          if (depots.length) return { securities, transactions, depots, cash, plans, runs, extended: true }
+          if (depots.length) return { securities, transactions, depots, cash, plans, runs, extended: true, classified }
           // neues Konto: das Hauptdepot entsteht beim ersten Laden
           check(await sb.rpc('my_main_depot'))
-          return { securities, transactions, depots: await all<DepotInfo>('depots', DEPOT, 'created_at'), cash, plans, runs, extended: true }
+          return { securities, transactions, depots: await all<DepotInfo>('depots', DEPOT, 'created_at'), cash, plans, runs, extended: true, classified }
         }, async (e: { code?: string }): Promise<Depot> => {
           if (!['42703', '42P01', 'PGRST204', 'PGRST205'].includes(e?.code ?? '')) throw e
           // Datenbank vor Version 5.5: alles liegt in einem Depot
           const old = await all<Transaction>('transactions', OLD_TX)
-          return { securities: await securities, transactions: old.map(t => ({ ...t, depot_id: 'main', to_depot_id: null })), depots: [{ id: 'main', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: '' }], cash: [], plans: [], runs: [], extended: false }
+          return { securities: await securities, transactions: old.map(t => ({ ...t, depot_id: 'main', to_depot_id: null })), depots: [{ id: 'main', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: '' }], cash: [], plans: [], runs: [], extended: false, classified }
         })
       last = version ? { version, depot } : null
       return depot
@@ -161,6 +168,10 @@ export function supabaseStore(sb: SupabaseClient): Store {
     history: (symbols, from) => market({ action: 'history', symbols, from }),
     fx: (currencies, from) => market({ action: 'fx', currencies, from }),
     intraday: async (symbol, range) => (await market<{ intraday: Intraday | null }>({ action: 'intraday', symbol, range })).intraday,
+    async profiles(symbols) {
+      try { return (await market<{ profiles: Record<string, Profile> }>({ action: 'profile', symbols })).profiles }
+      catch (e) { if ((e as { status?: number }).status === 400) return null; throw e } // Kursdienst vor 5.6 kennt die Aktion nicht
+    },
     search: async q => (await market<{ hits: [] }>({ action: 'search', q })).hits,
   }
 }

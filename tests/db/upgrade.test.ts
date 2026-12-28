@@ -21,3 +21,14 @@ it('Aktualisieren von 5.4: Buchungen, Änderungsdatum und Verlauf bleiben Zeiche
     await expect(db.pool.query(`update public.transactions set quantity = 1000, kind = 'sell'`)).rejects.toThrow('OVERSOLD')
   } finally { await db.stop() }
 }, 60_000)
+
+it('Aktualisieren von 5.5: vorhandene Aktien, Buchungen und Kennung bleiben gleich, neue Angaben sind leer', async () => {
+  const db = await startPostgres(55434, 6)
+  try {
+    const u = (await db.pool.query(`insert into auth.users (email) values ('u') returning id`)).rows[0].id
+    await asRole(db.pool, 'authenticated', u, c => c.query('select public.record_transaction($1, $2)', [{ symbol: 'S', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: '2026-01-10', quantity: '3.123456789', price: '10.000000001', currency: 'EUR', fx_rate: '1' }]))
+    const snap = async () => [(await db.pool.query(`select (to_jsonb(s) - '{sector,country,asset_class,target_weight}'::text[])::text x from public.securities s`)).rows, (await db.pool.query('select to_jsonb(t)::text x from public.transactions t')).rows, await asRole(db.pool, 'authenticated', u, async c => (await c.query('select public.depot_version() v')).rows)]
+    const before = await snap(); for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[6]}`, 'utf8')); expect(await snap()).toEqual(before)
+    expect((await db.pool.query('select sector, country, asset_class, target_weight from public.securities')).rows).toEqual([{ sector: null, country: null, asset_class: null, target_weight: null }])
+  } finally { await db.stop() }
+}, 60_000)

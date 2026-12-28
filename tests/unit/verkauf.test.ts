@@ -21,7 +21,7 @@ describe('Nachgetragene Verkäufe', () => {
       expect(l.trades.map(t => t.profit.toFixed(2))).toEqual(soll); expect([l.quantity.toFixed(), l.cost.toFixed(2), l.realized.toFixed(2)]).toEqual(['5', '3029.72', '3360.23'])
     }
   })
-  it('ändern Einstand und Ergebnis späterer Verkäufe, sobald andere Kauflots an der Reihe sind', () => {
+  it('ändern Kaufwert und Ergebnis späterer Verkäufe, sobald andere Kauflots an der Reihe sind', () => {
     const ohne = buildLedger(META.filter(t => t.trade_date !== '2026-08-04')), mit = buildLedger(META)
     expect(changedTrades(ohne, mit).map(c => [c.date, c.before.toFixed(2), c.after.toFixed(2)])).toEqual([['2026-12-15', '1467.78', '325.68']])
   })

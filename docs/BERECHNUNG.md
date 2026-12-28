@@ -6,13 +6,13 @@ Umgesetzt in `src/core`, geprüft in `tests/unit`. Alle Ergebnisse in EUR.
 
 Nach Datum. Am selben Tag: Split, Kauf, Verkauf, Dividende; danach Uhrzeit und Eingabereihenfolge. Die Datenbank verwendet dieselbe Reihenfolge.
 
-## Einstand und Gewinn (FIFO)
+## Kaufwert und Gewinn (FIFO)
 
 - Kosten = Stück × Kurs ÷ Umrechnungskurs + Gebühr
 - Erlös = Stück × Kurs ÷ Umrechnungskurs − Gebühr
 - Ein Verkauf verbraucht die ältesten Stücke zuerst, mit anteiliger Kaufgebühr
-- Realisiertes Ergebnis = Erlös − Einstand der verbrauchten Stücke
-- Nicht realisiertes Ergebnis = aktueller Wert − Einstand der übrigen Stücke
+- Realisiertes Ergebnis = Erlös − Kaufwert der verbrauchten Stücke
+- Nicht realisiertes Ergebnis = aktueller Wert − Kaufwert der übrigen Stücke
 - Gesamtergebnis = realisiert + nicht realisiert + Dividenden (vor Steuern)
 - Steuern werden gespeichert und angezeigt, verändern das Ergebnis aber nicht
 
@@ -23,16 +23,16 @@ Nach Datum. Am selben Tag: Split, Kauf, Verkauf, Dividende; danach Uhrzeit und E
 
 | Buchung | Rechnung |
 |---|---|
-| Kauf 10 × 100 €, Gebühr 10 € | Einstand 1.010 € |
-| Kauf 10 × 150,50 € | Einstand 1.505 € |
-| Verkauf 15 × 180 €, Gebühr 5 € | Erlös 2.695 €; Einstand 1.010 + 5 × 150,50 = 1.762,50 € |
+| Kauf 10 × 100 €, Gebühr 10 € | Kaufwert 1.010 € |
+| Kauf 10 × 150,50 € | Kaufwert 1.505 € |
+| Verkauf 15 × 180 €, Gebühr 5 € | Erlös 2.695 €; Kaufwert 1.010 + 5 × 150,50 = 1.762,50 € |
 | Ergebnis | realisiert **932,50 €**, Restbestand 5 Stück mit 752,50 € |
 
 ### Mehrere Depots
 
 FIFO gilt je Depot. Beispiel: Kauf 10 zu 100 € in A, Kauf 10 zu 120 € in B, Verkauf 5 zu 150 € in B: 750 − 600 = 150 €. Über alle Depots gerechnet wären es 250 €. Mit nur einem Depot sind alle Ergebnisse unverändert.
 
-Ein **Depotübertrag** ist eine Buchung mit zwei Depots. Er nimmt die ältesten Stücke mit Kaufdatum und Einstand mit und ist kein Verkauf. Im neuen Depot reihen sich die Stücke nach ihrem Kaufdatum ein. Reihenfolge am selben Tag: Split, Kauf, Übertrag, Verkauf, Dividende. Ob dein Broker dieselbe Reihenfolge verwendet, steht in seinen Abrechnungen; maßgeblich sind seine Werte.
+Ein **Depotübertrag** ist eine Buchung mit zwei Depots. Er nimmt die ältesten Stücke mit Kaufdatum und Kaufwert mit und ist kein Verkauf. Im neuen Depot reihen sich die Stücke nach ihrem Kaufdatum ein. Reihenfolge am selben Tag: Split, Kauf, Übertrag, Verkauf, Dividende. Ob dein Broker dieselbe Reihenfolge verwendet, steht in seinen Abrechnungen; maßgeblich sind seine Werte.
 
 Ein Aktiensplit gilt für die Stücke in allen Depots.
 
@@ -46,15 +46,24 @@ Der Umrechnungskurs wird wie bei der EZB angegeben: Fremdwährung je 1 EUR. Vorg
 
 ## Aktiensplit
 
-Stücke × Verhältnis, Einstand unverändert. Historische Kurse werden auf die damals gehandelten Werte zurückgerechnet. Meldet die Kursquelle einen nicht gebuchten Split, ist die Aktie auf der Startseite markiert und ihr Ergebnis als vorläufig gekennzeichnet. Wer Stückzahl und Kurs schon nach dem Split eingetragen hat, bestätigt das einmal; der Verlauf vor dem Split bleibt dann ungenau.
+Stücke × Verhältnis, Kaufwert unverändert. Historische Kurse werden auf die damals gehandelten Werte zurückgerechnet. Meldet die Kursquelle einen nicht gebuchten Split, ist die Aktie auf der Startseite markiert und ihr Ergebnis als vorläufig gekennzeichnet. Wer Stückzahl und Kurs schon nach dem Split eingetragen hat, bestätigt das einmal; der Verlauf vor dem Split bleibt dann ungenau.
 
 ## Rendite
 
 - **Zeitgewichtet (TTWROR)** für Zeiträume: je Tag (Wert + Abflüsse) ÷ (Vortageswert + Zuflüsse), verkettet. Käufe gelten als Zufluss zu Tagesbeginn. Ein- und Auszahlungen verfälschen den Wert nicht.
 - **Interner Zinsfuß** pro Jahr für das gesamte Depot, erst ab einem Jahr Laufzeit
-- **Rendite eines Verkaufs** = Ergebnis ÷ Einstand
+- **Rendite eines Verkaufs** = Ergebnis ÷ Kaufwert
 - **Gewinnquote** = Verkäufe mit Ergebnis über 0 ÷ alle Verkäufe. Jede Verkaufsbuchung ist ein Trade.
 - **Profitfaktor** = Summe Gewinne ÷ Summe Verluste
+
+### Risiko im gewählten Zeitraum
+
+Grundlage ist allein die zeitgewichtete Rendite (`src/core/risk.ts`), nie der Depotwert. Einzahlungen, Käufe und Verkäufe verändern die Kennzahlen deshalb nicht. Wochenenden und Tage ohne Bestand zählen nicht mit, sonst sähe das Depot ruhiger aus, als es war.
+
+- **Größter Rückgang** = tiefster Stand ÷ letzter Höchststand davor − 1. Beispiel: Hoch 1,20, Tief 0,90: 0,90 ÷ 1,20 − 1 = **−25 %**. Erholt ist er am ersten Tag, an dem der alte Höchststand wieder erreicht ist. Es zählen nur Höchststände im gewählten Zeitraum, samt dem Stand unmittelbar davor.
+- **Schwankung pro Jahr** = Standardabweichung der Tagesrenditen (geteilt durch n − 1) × √252. Beispiel: 20 Tage abwechselnd +1 % und −1 %: √(20 × 0,01² ÷ 19) × √252 = **16,29 %**.
+- **Bester und schlechtester Monat** = Rendite vom letzten Handelstag des Vormonats bis zum letzten des Monats, nur für volle Kalendermonate mit Bestand. Der laufende Monat zählt nicht.
+- Unter 20 Handelstagen (Rückgang, Schwankung) oder zwei vollen Kalendermonaten (Monate) steht dort „noch nicht genug Daten“.
 
 ### Mit Verrechnungskonto
 
@@ -73,7 +82,21 @@ Stück = (Sparrate − Gebühr) × Umrechnungskurs / Kurs, auf sechs Nachkommast
 
 ## Aufteilung und Konzentration
 
-Anteil = Marktwert der Position in EUR ÷ Summe aller bewerteten Positionen, wahlweise nach Einstand. Die Währungsaufteilung nutzt dieselben Marktwerte und die Handelswährung des Kurses. Hinweise ab 15 % und 25 % je Aktie, 60 % für die drei größten (bei mehr als fünf Positionen) und 50 % für eine Fremdwährung. „So verteilt wie N gleich große“ ist der Kehrwert der Summe der quadrierten Anteile.
+Anteil = Marktwert der Position in EUR ÷ Summe aller bewerteten Positionen, wahlweise nach Kaufwert. Die Währungsaufteilung nutzt dieselben Marktwerte und die Handelswährung des Kurses. Hinweise ab 15 % und 25 % je Aktie, 60 % für die drei größten (bei mehr als fünf Positionen) und 50 % für eine Fremdwährung. „So verteilt wie N gleich große“ ist der Kehrwert der Summe der quadrierten Anteile.
+
+**Branche, Land und Anlageklasse:** Es gilt die eigene Angabe, sonst der Vorschlag der Quelle, sonst „nicht zugeordnet“. Bei ETFs steht für Branche und Land „ETF, gemischt“, bis etwas Eigenes gewählt ist. Das Land meint den Sitz des Unternehmens, nicht die Börse.
+
+## Zielgewichte
+
+Abweichung = Anteil − Ziel in Prozentpunkten. Gerechnet wird immer über alle Depots zusammen, ohne Guthaben auf dem Verrechnungskonto. Fehlt ein Kurs, wird nichts gerechnet.
+
+**Neuen Betrag verteilen** (`src/core/targets.ts`), ohne Verkäufe: Soll = Ziel × (Bestand + Betrag), Lücke = Soll − Wert. Reicht der Betrag nicht für alle Lücken, werden alle um denselben Eurobetrag gekürzt; wer dabei auf null fällt, bekommt nichts. Damit ist die Summe der quadrierten Abstände zum Soll so klein wie möglich.
+
+Beispiel: A 6.000 €, B 3.000 €, C 1.000 €, Ziele 50, 30 und 20 %, neuer Betrag 1.000 €. Soll 5.500, 3.300 und 2.200 €, Lücken 0, 300 und 1.200 €, zusammen 1.500 €. Beide werden um 250 € gekürzt: **B 50 €, C 950 €**.
+
+- Nur ganze Stücke: erst abrunden, dann vom Übrigen jeweils das Stück, das dem Soll am meisten hilft. Im Beispiel mit Kursen von 40 € (B) und 300 € (C): 2 × 40 + 3 × 300 = 980 €, 20 € bleiben übrig.
+- Aktien ohne Ziel bekommen nichts. Bleibt deshalb Geld übrig, wird es genannt und zählt beim Anteil „danach“ zur Summe.
+- Gebühren sind nicht berücksichtigt. Das ist eine Rechenhilfe, keine Empfehlung.
 
 ## Tagesbewegungen
 
@@ -87,7 +110,7 @@ Depot: zeitgewichtete Rendite wie oben. Vergleichswert: Schlusskurse in EUR, Aus
 
 - Netto = brutto − Gebühr − Steuer
 - Dividende je Aktie = Bruttobetrag ÷ Stücke vor dem Ex-Tag (ohne bekannten Ex-Tag: vor dem Zahltag), auf heutigen Split-Stand umgerechnet
-- Rendite auf Einstand = Dividenden je Aktie im letzten Jahr ÷ aktueller Einstand je Aktie
+- Rendite auf Kaufwert = Dividenden je Aktie im letzten Jahr ÷ aktueller Kaufwert je Aktie
 - Rendite am Kurs = Ausschüttungen des letzten Jahres laut Kursquelle ÷ aktueller Kurs; Werte über 25 % werden nicht angezeigt
 - „Letztes Jahr“ = 350 Tage, ersatzweise die letzte Zahlung innerhalb von 400 Tagen. So zählen bei leicht verschobenen Terminen nicht zwei Jahreszahlungen.
 

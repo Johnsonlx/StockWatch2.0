@@ -37,7 +37,7 @@ export interface DividendRow {
   gross: Dec; net: Dec; count: number
   /** eigene Brutto-Dividende je Aktie im letzten Jahr in EUR */
   perShare: Dec | null
-  /** Rendite auf den eigenen Einstand je Aktie, nur bei offenem Bestand */
+  /** Rendite auf den eigenen Kaufwert je Aktie, nur bei offenem Bestand */
   yieldOnCost: number | null
   /** Rendite am heutigen Kurs laut Kursquelle */
   marketYield: number | null

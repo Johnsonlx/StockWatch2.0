@@ -10,7 +10,7 @@ import { KINDS } from './TransactionForm'
 
 /**
  * Der eine Aktienchart der Anwendung: im Reiter Charts und auf der Seite jeder Aktie.
- * Funktioniert ohne Bestand; Käufe, Verkäufe, Einstand, Ziele und Alarme kommen dazu, wenn es sie gibt.
+ * Funktioniert ohne Bestand; Käufe, Verkäufe, Kaufwert, Ziele und Alarme kommen dazu, wenn es sie gibt.
  */
 export function StockChart({ security, position, quote, today }: { security: SecurityDraft; position?: Position | undefined; quote: Quote | null | undefined; today: string }) {
   const extras = useExtras(), [alarm, setAlarm] = useState<number | null>(null)

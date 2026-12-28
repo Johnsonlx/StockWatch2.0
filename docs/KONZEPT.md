@@ -2,7 +2,7 @@
 
 ## Leitidee
 
-**Gespeichert werden nur Buchungen. Alles andere wird berechnet.** Bestand, Einstand, Gewinn und Rendite können dadurch nicht auseinanderlaufen. Jede Zahl lässt sich bis zur Buchung zurückverfolgen.
+**Gespeichert werden nur Buchungen. Alles andere wird berechnet.** Bestand, Kaufwert, Gewinn und Rendite können dadurch nicht auseinanderlaufen. Jede Zahl lässt sich bis zur Buchung zurückverfolgen.
 
 ## Architektur
 

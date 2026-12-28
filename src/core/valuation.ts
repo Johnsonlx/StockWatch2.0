@@ -67,7 +67,7 @@ export interface Totals {
   realized: Dec; dividends: Dec; openCount: number
   /** offene Positionen ohne Kurs; sie fehlen in value/unrealized/dayChange */
   missing: Position[]
-  /** Einstand nur der bewerteten Positionen */
+  /** Kaufwert nur der bewerteten Positionen */
   valuedCost: Dec
 }
 export function totals(positions: Position[]): Totals {

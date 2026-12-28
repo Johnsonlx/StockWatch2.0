@@ -13,7 +13,7 @@ import { buildPositions } from '../../src/core/valuation'
 import { alertMail, reached, type OpenAlert } from '../../supabase/functions/market/providers'
 import { buy, data, div, sell, split } from './helpers'
 
-const sec = (id: string, currency = 'EUR'): Security => ({ id, symbol: id.toUpperCase(), name: id, currency, exchange: '', watched: false, sell_target: null, buy_target: null, note: '', created_at: '', updated_at: '' })
+const sec = (id: string, currency = 'EUR'): Security => ({ id, symbol: id.toUpperCase(), name: id, currency, exchange: '', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, created_at: '', updated_at: '' })
 const quote = (id: string, price: number, prev: number | null, o: Partial<Quote> = {}): Quote => ({ symbol: id.toUpperCase(), name: id, exchange: '', currency: 'EUR', price, previousClose: prev, asOf: '2026-12-23T16:35:00Z', source: 'T', stale: false, ...o })
 const on = (id: string) => ({ security_id: id })
 const fx = { USD: [['2025-01-01', 1.25]] as [string, number][] }
@@ -27,7 +27,7 @@ describe('Aufteilung', () => {
     expect(a.currencies.map(c => [c.key, c.share])).toEqual([['EUR', 75], ['USD', 25]])
     expect(a.missing).toEqual(['C'])
   })
-  it('nach Einstand sind alle offenen Positionen dabei', () => {
+  it('nach Kaufwert sind alle offenen Positionen dabei', () => {
     const a = allocation(p, 'cost')
     expect(a.missing).toEqual([]); expect(a.total.toNumber()).toBe(480) // 300 + 80 + 100
     expect(a.securities.reduce((s, x) => s + x.share, 0)).toBeCloseTo(100)
@@ -83,7 +83,7 @@ describe('Dividenden', () => {
     expect(marketYield(hist, quote('a', 100, 99), '2026-12-26')).toBeCloseTo(2.5)
     expect(marketYield({ ...hist, dividends: undefined }, quote('a', 100, 99), '2026-12-26')).toBeNull()
   })
-  it('Teilverkauf nach dem Ex-Tag verfälscht Rendite auf Einstand nicht', () => {
+  it('Teilverkauf nach dem Ex-Tag verfälscht Rendite auf Kaufwert nicht', () => {
     const t = [buy('2025-01-02', 100, 50, on('a')), sell('2026-05-07', 60, 80, on('a')), div('2026-05-11', 250, on('a'))]
     expect(entitledShares(t, '2026-05-11', hist).toNumber()).toBe(100)
     const [r] = dividendRows(buildPositions([sec('a')], t, { A: quote('a', 100, 99) }, {}, '2026-12-26'), { A: hist }, '2026-12-26', () => true)

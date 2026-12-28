@@ -66,6 +66,12 @@ export function parseSearch(json: any): { symbol: string; name: string; exchange
     .filter((q: any) => typeof q.symbol === 'string' && SYMBOL.test(q.symbol.toUpperCase()) && kinds.has(q.quoteType))
     .slice(0, 8).map((q: any) => ({ symbol: q.symbol.toUpperCase(), name: q.longname ?? q.shortname ?? q.symbol, exchange: q.exchDisp ?? q.exchange ?? '', type: q.typeDisp ?? q.quoteType }))
 }
+/** Vorschlag für die Einordnung. Nur das genau gleiche Symbol zählt, ähnliche Treffer sind andere Firmen oder Börsen. */
+export function parseProfile(json: any, wanted: string): { type: string | null; sector: string | null } {
+  const q = (Array.isArray(json?.quotes) ? json.quotes : []).find((x: any) => String(x?.symbol).toUpperCase() === wanted)
+  return { type: typeof q?.quoteType === 'string' ? q.quoteType : null, sector: typeof q?.sector === 'string' && q.sector ? q.sector : null }
+}
+export const parseCountry = (json: any): string | null => (typeof json?.country === 'string' && /^[A-Z]{2}$/.test(json.country) ? json.country : null)
 export function parseFx(json: any, currency: string): Series {
   if (json?.base !== 'EUR' || typeof json.rates !== 'object') throw new Error('Frankfurter: unerwartete Antwort')
   const s = Object.entries(json.rates as Record<string, Record<string, number>>)

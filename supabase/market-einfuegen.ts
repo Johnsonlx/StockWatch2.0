@@ -72,6 +72,12 @@ function parseSearch(json: any): { symbol: string; name: string; exchange: strin
     .filter((q: any) => typeof q.symbol === 'string' && SYMBOL.test(q.symbol.toUpperCase()) && kinds.has(q.quoteType))
     .slice(0, 8).map((q: any) => ({ symbol: q.symbol.toUpperCase(), name: q.longname ?? q.shortname ?? q.symbol, exchange: q.exchDisp ?? q.exchange ?? '', type: q.typeDisp ?? q.quoteType }))
 }
+/** Vorschlag für die Einordnung. Nur das genau gleiche Symbol zählt, ähnliche Treffer sind andere Firmen oder Börsen. */
+function parseProfile(json: any, wanted: string): { type: string | null; sector: string | null } {
+  const q = (Array.isArray(json?.quotes) ? json.quotes : []).find((x: any) => String(x?.symbol).toUpperCase() === wanted)
+  return { type: typeof q?.quoteType === 'string' ? q.quoteType : null, sector: typeof q?.sector === 'string' && q.sector ? q.sector : null }
+}
+const parseCountry = (json: any): string | null => (typeof json?.country === 'string' && /^[A-Z]{2}$/.test(json.country) ? json.country : null)
 function parseFx(json: any, currency: string): Series {
   if (json?.base !== 'EUR' || typeof json.rates !== 'object') throw new Error('Frankfurter: unerwartete Antwort')
   const s = Object.entries(json.rates as Record<string, Record<string, number>>)
@@ -105,7 +111,7 @@ const YAHOO = env('YAHOO_BASE', 'https://query1.finance.yahoo.com')
 const FINNHUB = env('FINNHUB_BASE', 'https://finnhub.io')
 const FX = env('FX_BASE', 'https://api.frankfurter.dev')
 const FINNHUB_KEY = env('FINNHUB_API_KEY')
-const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400 }
+const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400, profile: 30 * 86400 }
 
 const CORS = { 'Access-Control-Allow-Origin': env('ALLOWED_ORIGIN', '*'), 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -259,6 +265,24 @@ async function handle(b: any) {
       } catch { errors[c] = 'Kein Umrechnungskurs verfügbar' }
     })
     return { rates, errors }
+  }
+  if (b?.action === 'profile') {
+    const symbols = symbolsOf(b.symbols, 200), keyed = !!FINNHUB_KEY
+    const hits = await readCache(symbols.map(s => `profile:${s}`))
+    const profiles: Record<string, unknown> = {}
+    await pool(symbols, 4, async s => {
+      try {
+        const { data } = await cached(`profile:${s}`, TTL.profile, async () => {
+          const p = parseProfile(await getJson('Yahoo', `${YAHOO}/v1/finance/search?q=${encodeURIComponent(s)}&quotesCount=6&newsCount=0`, { 'User-Agent': 'Mozilla/5.0' }), s)
+          // Das Land kennt nur Finnhub, im kostenlosen Tarif nur für Aktien an US-Börsen. Ohne Antwort beim nächsten Mal erneut fragen.
+          let country: string | null = null, asked = keyed
+          if (keyed && p.type === 'EQUITY' && !/[.^=-]/.test(s)) try { country = parseCountry(await getJson('Finnhub', `${FINNHUB}/api/v1/stock/profile2?symbol=${s}`, { 'X-Finnhub-Token': FINNHUB_KEY })) } catch { asked = false }
+          return { ...p, country, asked }
+        }, hits.get(`profile:${s}`), p => p.asked === keyed)
+        profiles[s] = { type: data.type, sector: data.sector, country: data.country }
+      } catch { errors[s] = 'Kein Vorschlag verfügbar' }
+    })
+    return { profiles, errors }
   }
   if (b?.action === 'search') {
     const q = String(b.q ?? '').trim().slice(0, 60)

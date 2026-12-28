@@ -6,6 +6,7 @@ import { inDepot } from '../core/ledger'
 import { buildSeries } from '../core/performance'
 import { buildPositions, totals } from '../core/valuation'
 import { toast } from '../ui/basics'
+import type { Profile, Security } from '../core/types'
 import { explain, type Store } from './store'
 
 export const StoreContext = createContext<Store>(null!)
@@ -35,7 +36,7 @@ export function useDepot(view: string | null = null) {
   const positions = useMemo(() => buildPositions(securities, every, quotes.data?.quotes ?? {}, fx.data?.rates ?? {}, today, depotId), [securities, every, quotes.data, fx.data, today, depotId])
   return {
     depot, quotes, fx, securities, transactions, every, positions, today, from, depots, depotId, book,
-    extended: depot.data?.extended ?? false, plans: depot.data?.plans ?? NONE, runs: depot.data?.runs ?? NONE,
+    extended: depot.data?.extended ?? false, classified: depot.data?.classified ?? false, plans: depot.data?.plans ?? NONE, runs: depot.data?.runs ?? NONE,
     /** ohne archivierte, für neue Buchungen */
     active: useMemo(() => depots.filter(d => !d.archived), [depots]),
     main: depots.find(d => d.is_main)?.id ?? '',
@@ -69,6 +70,15 @@ export function useSeries(d: DepotState) {
   }, [history.data, d.securities, d.every, d.book, d.quotes.data, d.fx.data, d.today])
   return { history, series }
 }
+
+/** Einordnung der Aktien. `ready` ist false, solange der Kursdienst keine Vorschläge liefern kann. */
+export function useClasses(securities: Security[]) {
+  const store = useStore()
+  const symbols = useMemo(() => securities.map(s => s.symbol).sort(), [securities])
+  const q = useQuery({ queryKey: ['profiles', symbols], queryFn: () => store.profiles(symbols), enabled: symbols.length > 0, staleTime: 86_400_000, placeholderData: keepPreviousData })
+  return { profiles: q.data ?? EMPTY, loading: q.isPending && symbols.length > 0, ready: !!q.data, failed: !!q.error }
+}
+const EMPTY: Record<string, Profile> = {}
 
 /** Speichern -> Erfolgsmeldung -> Daten neu laden; Fehler werden verständlich angezeigt. */
 export function useSave<A>(run: (store: Store, a: A) => Promise<unknown>, done?: string | ((a: A) => string)) {

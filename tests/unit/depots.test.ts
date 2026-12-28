@@ -44,9 +44,9 @@ describe('Mehrere Depots', () => {
 })
 
 describe('Depotübertrag', () => {
-  // Von Hand: 10 zu 100 und 10 zu 120 in A, 15 gehen nach B: 10 zu 100 und 5 zu 120, Einstand 1.600. In A bleiben 5 zu 120 = 600.
+  // Von Hand: 10 zu 100 und 10 zu 120 in A, 15 gehen nach B: 10 zu 100 und 5 zu 120, Kaufwert 1.600. In A bleiben 5 zu 120 = 600.
   const txs = [buy('2026-01-02', 10, 100, A), buy('2026-01-05', 10, 120, A), move('2026-02-02', 15, 'd1', 'd2')]
-  it('nimmt die ältesten Stücke mit Kaufdatum und Einstand mit und ist kein Verkauf', () => {
+  it('nimmt die ältesten Stücke mit Kaufdatum und Kaufwert mit und ist kein Verkauf', () => {
     const a = buildLedger(txs, 'd1'), b = buildLedger(txs, 'd2'), all = buildLedger(txs)
     expect([f(a.cost), f(b.cost), f(all.cost), all.trades.length, f(all.realized)]).toEqual(['600.00', '1600.00', '2200.00', 0, '0.00'])
     expect(b.lots.map(l => [l.date, l.quantity.toFixed(), f(l.cost)])).toEqual([['2026-01-02', '10', '1000.00'], ['2026-01-05', '5', '600.00']])

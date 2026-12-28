@@ -8,6 +8,7 @@ import { LineChart } from '../ui/charts'
 import { Compare } from '../ui/Compare'
 import { EmptyDepot, useDepotView } from '../ui/depotView'
 import { Largest, Movers } from '../ui/Movers'
+import { Risk } from '../ui/Risk'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
 import { PlanNotice } from './Plans'
 import { NoBookings } from './Portfolio'
@@ -45,7 +46,7 @@ export function Overview() {
           <Fact label="Gesamtergebnis" hint={<>{splits.size > 0 ? 'vorläufig, ein Aktiensplit fehlt' : complete ? cash.on ? 'Kursgewinne, Verkäufe, Dividenden, Zinsen' : 'Kursgewinne, Verkäufe und Dividenden' : 'ohne Positionen ohne Kurs'}{!splits.size && whole && whole.points.length > 1 && !series!.missing.length && !series!.negative && <>, Rendite <span className={tone(whole.ttwror)}>{pctSigned(whole.ttwror)}</span> zeitgewichtet</>}</>}>{splits.size > 0 ? <span className="doubt">{eurSigned(t.unrealized.add(t.realized).add(t.dividends).add(extra))}</span> : <Gain v={t.unrealized.add(t.realized).add(t.dividends).add(extra)} />}</Fact>
         </dl>
         <details className="more" open={more} onToggle={e => { setMore(e.currentTarget.open); saveMore(e.currentTarget.open) }}><summary>Weitere Kennzahlen</summary><dl className="facts">
-          <Fact label="Eingesetztes Kapital" hint="Einstand offener Stücke">{eur(t.cost)}</Fact>
+          <Fact label="Eingesetztes Kapital" hint="Kaufwert offener Stücke">{eur(t.cost)}</Fact>
           <Fact label="Nicht realisiert" hint="Kursgewinn offener Stücke">{t.value.gt(0) ? <Gain v={t.unrealized} p={t.unrealizedPct} /> : t.openCount ? <Value v={null} pricing={d.pricing} /> : eur(0)}</Fact>
           <Fact label="Realisiert" hint={<a href="#/auswertung">aus Verkäufen</a>}><Gain v={t.realized} /></Fact>
           <Fact label="Dividenden" hint={<a href="#/auswertung/dividenden">vor Steuern</a>}>{eur(t.dividends)}</Fact>
@@ -61,6 +62,7 @@ export function Overview() {
           {series!.negative && <p className="notice">Das Verrechnungskonto war zeitweise höher im Minus, als die Aktien wert waren. Die Rendite stimmt erst, wenn die fehlenden Einzahlungen erfasst sind.</p>}
           {series!.missing.length > 0 && <p className="hint">Tage ohne Kurs sind ausgelassen, betroffen: {series!.missing.join(', ')}.</p>}
         </> : <p className={`placeholder${history.isFetching || d.pricing ? " loading" : ""}`}>{history.isFetching || d.pricing ? 'Kurshistorie wird geladen …' : history.error || series?.missing.length ? <>Der Verlauf lässt sich gerade nicht berechnen, weil die Kurshistorie fehlt. <button className="link" onClick={() => history.refetch()}>Erneut laden</button></> : 'Der Verlauf erscheint ab dem zweiten Handelstag.'}</p>}
+        {p && line.length > 1 && !series!.negative && <Risk points={p.points} />}
       </section>
       </div>
       <div className="row"><Movers d={d} /><Largest d={d} /></div>

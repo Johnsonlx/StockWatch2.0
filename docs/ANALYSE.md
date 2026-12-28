@@ -24,7 +24,7 @@ Für die Prüfung der Beta-Logik (Nr. 2 bis 10 und 17) wurden die zwei fehlenden
 | 8 | Selbst gewählte Währung EUR bei US-Symbol bleibt erhalten | "EUR" | "USD" |
 | 9 | JSON-Export enthält das Verkaufsprotokoll | true | false |
 | 10 | Reset löscht auch das Verkaufsprotokoll in der Cloud (Tabellen) | ["sw_portfolio","sw_userdata"] | ["sw_portfolio"] |
-| 11 | stockwatch.html: Einstand je Stück nach Verkauf und Nachkauf | 166.67 | 150 |
+| 11 | stockwatch.html: Kaufwert je Stück nach Verkauf und Nachkauf | 166.67 | 150 |
 | 12 | Trade öffnen und unverändert speichern verändert den Gewinn nicht | 2000 | 1500 |
 | 13 | Ergebnis 0 zählt nicht als Gewinn (Trefferquote) | 0 | 100 |
 | 14 | 100 EUR + 110 USD (1 EUR = 1,10 USD) ergeben 200 EUR | 200 | 210 |
@@ -61,7 +61,7 @@ Für die Prüfung der Beta-Logik (Nr. 2 bis 10 und 17) wurden die zwei fehlenden
 - **Cloud-Abgleich:** Eigene Änderungen lösen ein komplettes Neuladen aus und verwerfen Kurse. Gleichzeitige Änderungen überschreiben sich. Ab 1.000 Positionen würden Daten fehlen.
 - **Finnhub-Schlüssel** liegt offen im Browser und wird in die Cloud kopiert.
 - **Marktzeiten:** Geprüft wird 8 bis 22 Uhr mit gesetzlichen Feiertagen. Xetra handelt aber an Tagen wie dem 3. Oktober oder Pfingstmontag. Beta, Chart und Trades verwenden drei verschiedene Regeln.
-- **Zielkurs** muss über dem Einstand liegen; ein Ziel zur Verlustbegrenzung ist unmöglich.
+- **Zielkurs** muss über dem Kaufwert liegen; ein Ziel zur Verlustbegrenzung ist unmöglich.
 - `stockwatch.html` und `stockwatch_beta.html` sind zu großen Teilen Kopien, fünf Farbthemen sind je Datei doppelt gepflegt.
 
 ## 4. Funktionsübersicht

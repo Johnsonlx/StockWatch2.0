@@ -37,10 +37,12 @@ export function demoStore(now = new Date()): Store {
   const extras: Extras = { prefs: {}, alertEmail: 'demo@example.org', taxYears: [], alerts: [], lastRun: now.toISOString(), lastResult: 'Demobetrieb' }
   let n = 0
   const stamp = () => new Date(now.getTime() + ++n).toISOString()
-  let securities: Security[] = FIRMS.map(f => ({ id: f.symbol, symbol: f.symbol, name: f.name, currency: f.currency, exchange: 'Demobörse', watched: false, sell_target: null, buy_target: null, note: '', created_at: stamp(), updated_at: stamp() }))
+  let securities: Security[] = FIRMS.map(f => ({ id: f.symbol, symbol: f.symbol, name: f.name, currency: f.currency, exchange: 'Demobörse', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, created_at: stamp(), updated_at: stamp() }))
   Object.assign(securities[0]!, { sell_target: '70', note: 'Beispielnotiz: Halten, solange die Auftragslage wächst.' })
   Object.assign(securities[3]!, { watched: true, buy_target: '32' })
   Object.assign(securities[5]!, { watched: true, buy_target: '80' })
+  ;['40', '25', '25', '10'].forEach((w, i) => Object.assign(securities[i]!, { target_weight: w }))
+  Object.assign(securities[1]!, { country: 'AT' })
   let transactions: Transaction[] = []
   let depots: DepotInfo[] = [{ id: 'd1', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: stamp() }, { id: 'd2', name: 'Zweitdepot (Demo)', is_main: false, archived: false, cash_since: ago(80), import_ref: null, created_at: stamp() }]
   let cash: CashEntry[] = [{ id: 'c1', depot_id: 'd2', kind: 'deposit', entry_date: ago(80), amount: '1500', tax: '0', note: '', import_ref: null, created_at: stamp() }, { id: 'c2', depot_id: 'd2', kind: 'interest', entry_date: ago(20), amount: '4.2', tax: '0', note: '', import_ref: null, created_at: stamp() }]
@@ -64,7 +66,7 @@ export function demoStore(now = new Date()): Store {
   const verify = (list: Transaction[]) => { for (const s of securities) { try { buildLedger(list.filter(t => t.security_id === s.id)) } catch (e) { throw new AppError(`Nicht gespeichert: ${(e as Error).message}`) } } transactions = list }
   const ensure = (s: SecurityDraft): Security => {
     let x = securities.find(y => y.symbol === s.symbol)
-    if (!x) { x = { watched: false, sell_target: null, buy_target: null, note: '', ...s, id: crypto.randomUUID(), created_at: stamp(), updated_at: stamp() }; securities = [...securities, x] }
+    if (!x) { x = { watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, ...s, id: crypto.randomUUID(), created_at: stamp(), updated_at: stamp() }; securities = [...securities, x] }
     return x
   }
   const all = () => ({ securities: [...securities], transactions: [...transactions], depots: [...depots], cash: [...cash], plans: [...plans], runs: [...runs] })
@@ -72,7 +74,7 @@ export function demoStore(now = new Date()): Store {
   const full = (t: TransactionDraft, security_id: string): Transaction => ({ ...t, security_id, created_at: stamp(), updated_at: stamp() })
   return {
     demo: true,
-    load: async () => ({ ...all(), extended: true }),
+    load: async () => ({ ...all(), extended: true, classified: true }),
     async addTransaction(s, t, plan) {
       if (plan && runs.some(r => r.plan_id === plan.id && r.due_date === plan.due)) throw new AppError('Dieser Termin ist schon erledigt. Es wurde nichts gebucht.')
       if (!transactions.some(x => x.id === t.id)) verify([...transactions, full(t, ensure(s).id)])
@@ -144,6 +146,7 @@ export function demoStore(now = new Date()): Store {
       }
       return { symbol, currency: f.currency, previous: days[0]![1], points, stale: false }
     },
+    profiles: async symbols => Object.fromEntries(FIRMS.map((f, i) => [f.symbol, { type: 'EQUITY', sector: ['Energy', 'Industrials', 'Technology', 'Consumer Defensive', 'Technology', 'Healthcare'][i]!, country: ['DE', 'DE', 'NO', null, 'US', 'DE'][i]! }] as const).filter(([s]) => symbols.includes(s))),
     async search(q) { const x = q.toLowerCase(); return FIRMS.filter(f => (f.symbol + f.name).toLowerCase().includes(x)).map(f => ({ symbol: f.symbol, name: f.name, exchange: 'Demobörse', type: 'Aktie' })) },
   }
 }

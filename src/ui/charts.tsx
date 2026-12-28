@@ -33,7 +33,7 @@ export interface LinePoint { date: string; value: number; base?: number }
 export interface ChartLine { value: number; name: string; tone?: 'buy' | 'sell' | 'picked' }
 export interface Mark { date: string; kind: 'buy' | 'sell'; text: string }
 /** Verlaufslinie; mit `base` wird die Fläche zwischen Wert und eingesetztem Kapital als Gewinn/Verlust getönt. */
-export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday, sensitive, second, formatDiff = format, lines = [], onPick }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean; /** Achse zeigt eigene Beträge und wird im Privatmodus leer */ sensitive?: boolean; /** `base` ist eine zweite Kurve statt des Einstands */ second?: boolean; formatDiff?: (v: number) => string; /** Kursmarken wie Alarme; ändern die Skala nicht und entfallen außerhalb */ lines?: ChartLine[]; onPick?: ((v: number) => void) | undefined }) {
+export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday, sensitive, second, formatDiff = format, lines = [], onPick }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean; /** Achse zeigt eigene Beträge und wird im Privatmodus leer */ sensitive?: boolean; /** `base` ist eine zweite Kurve statt des Kaufwerts */ second?: boolean; formatDiff?: (v: number) => string; /** Kursmarken wie Alarme; ändern die Skala nicht und entfallen außerhalb */ lines?: ChartLine[]; onPick?: ((v: number) => void) | undefined }) {
   const [ref, w] = useWidth(), uid = useId().replace(/[^a-z0-9]/gi, ''), [hover, setHover] = useState<number | null>(null)
   const g = useMemo(() => {
     if (!w || points.length < 2) return null
@@ -48,7 +48,7 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
     const x = (d: string) => box.l + ((time(d) - t0) / (t1 - t0 || 1)) * (box.r - box.l)
     const y = (v: number) => box.b - ((v - ys[0]!) / (ys.at(-1)! - ys[0]!)) * (box.b - box.t)
     const path = (f: (p: LinePoint) => number) => points.map((p, i) => `${i ? 'L' : 'M'}${x(p.date).toFixed(1)} ${y(f(p)).toFixed(1)}`).join('')
-    // Einstand ändert sich sprunghaft an Buchungstagen
+    // Kaufwert ändert sich sprunghaft an Buchungstagen
     const steps = points.map((p, i) => (i ? `H${x(p.date).toFixed(1)}V${y(p.base ?? 0).toFixed(1)}` : `M${x(p.date).toFixed(1)} ${y(p.base ?? 0).toFixed(1)}`)).join('')
     const days = (t1 - t0) / 86_400_000
     const xt: { x: number; text: string }[] = []

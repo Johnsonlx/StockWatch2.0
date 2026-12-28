@@ -13,7 +13,7 @@ import { fxAt, lookup } from './valuation'
 export interface DayPoint {
   date: string
   value: number
-  /** Einstand der offenen Stücke (FIFO) */
+  /** Kaufwert der offenen Stücke (FIFO) */
   invested: number
   inflow: number
   outflow: number

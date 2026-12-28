@@ -19,7 +19,7 @@ export function Depots() {
   if (!d.extended) return <><h1>Depots</h1><p className="notice">{NOT_EXTENDED}</p></>
   return <>
     <div className="bar-head"><h1>Depots</h1><div className="filters">{d.active.length > 1 && d.securities.length > 0 && <button onClick={() => setMove(true)}>Aktien übertragen</button>}<button className="primary" onClick={() => setEdit('new')}>Neues Depot</button></div></div>
-    <p>Verkäufe verbrauchen die ältesten Stücke im selben Depot (FIFO). Ein Übertrag nimmt Kaufdatum und Einstand mit und zählt nicht als Verkauf.</p>
+    <p>Verkäufe verbrauchen die ältesten Stücke im selben Depot (FIFO). Ein Übertrag nimmt Kaufdatum und Kaufwert mit und zählt nicht als Verkauf.</p>
     {d.depots.map(x => <One key={x.id} id={x.id} info={x} onEdit={() => setEdit(x)} />)}
     {edit && <DepotForm d={d} info={edit === 'new' ? null : edit} onClose={() => setEdit(null)} />}
     {move && <TransactionForm preset={{ kind: 'transfer' }} onClose={() => setMove(false)} />}

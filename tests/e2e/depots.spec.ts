@@ -47,14 +47,14 @@ async function form(page: Page, o: { kind?: string; date: string; qty: string; p
 }
 
 // Hauptdepot 10 zu 100, Zweitdepot 10 zu 150, heute 200. Verkauf 5 zu 180 im Zweitdepot: 900 - 750 = 150 (über alle Depots gerechnet wären es 400).
-// Übertrag 4 aus dem Hauptdepot: Einstand 400 geht mit.
+// Übertrag 4 aus dem Hauptdepot: Kaufwert 400 geht mit.
 test('Zwei Depots: FIFO je Depot, Auswahl, Übertrag ohne Gewinn, Löschschutz', async ({ page }) => {
   const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 100]]); await expect(page.locator('.big')).toHaveText('2.000,00 €'); await expect(page.getByLabel('Depot', { exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Buchung erfassen' }).click(); await expect(page.getByRole('dialog').getByRole('radio')).toHaveCount(4); await page.keyboard.press('Escape') // mit einem Depot ändert sich nichts
   await addDepot(page, 'Zweitdepot'); let d = await form(page, { date: '2025-02-03', qty: '10', price: '150', depot: 'Zweitdepot' }); await d.getByRole('button', { name: 'Kauf buchen' }).click(); await done(page)
   d = await form(page, { kind: 'Verkauf', date: '2025-03-03', qty: '11', price: '180', depot: 'Zweitdepot' }); await expect(d).toContainText('Verfügbar: 10'); await d.getByRole('button', { name: 'Verkauf buchen' }).click(); await expect(d).toContainText('höchstens 10 Stück verkaufen')
   await d.getByLabel('Stück', { exact: true }).fill('5'); await expect(d.locator('.preview')).toContainText('+150,00 €'); await d.getByRole('button', { name: 'Verkauf buchen' }).click(); await done(page)
-  d = await form(page, { kind: 'Depotübertrag', date: '2025-04-07', qty: '4', depot: 'Hauptdepot' }); await expect(d.getByLabel('In Depot')).toHaveValue(/.+/); await expect(d.locator('.preview')).toContainText('Einstand, der mitgeht: 400,00 €'); await expect(d.locator('.preview')).toContainText('4 Stück vom 06.01.2025'); await noOverflow(page); await d.getByRole('button', { name: 'Depotübertrag buchen' }).click(); await done(page)
+  d = await form(page, { kind: 'Depotübertrag', date: '2025-04-07', qty: '4', depot: 'Hauptdepot' }); await expect(d.getByLabel('In Depot')).toHaveValue(/.+/); await expect(d.locator('.preview')).toContainText('Kaufwert, der mitgeht: 400,00 €'); await expect(d.locator('.preview')).toContainText('4 Stück vom 06.01.2025'); await noOverflow(page); await d.getByRole('button', { name: 'Depotübertrag buchen' }).click(); await done(page)
 
   await goto(page, ''); await expect(page.locator('.big')).toHaveText('3.000,00 €'); await page.getByText('Weitere Kennzahlen').click(); await expect(fact(page, 'Realisiert')).toHaveText('+150,00 €')
   await pick(page, 'Zweitdepot'); await expect(page.locator('.big')).toHaveText('1.800,00 €'); await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('1.150,00 €')

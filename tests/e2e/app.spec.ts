@@ -53,7 +53,7 @@ test('Kauf, Nachkauf, Teilverkauf, Komplettverkauf und Neukauf rechnen richtig',
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('2.515,00 €')
   await expect(page.locator('.lead-main .changed')).toHaveText('4.000,00 €') // geänderter Betrag wird kurz hervorgehoben
   await expect(fact(page, 'Nicht realisiert')).toContainText('+1.485,00 €')
-  // 15 Stück zu 180: Erlös 2.700 - 5 Gebühr; Einstand 1.010 + 5*150,5 = 1.762,50 -> 932,50
+  // 15 Stück zu 180: Erlös 2.700 - 5 Gebühr; Kaufwert 1.010 + 5*150,5 = 1.762,50 -> 932,50
   await book(page, { kind: 'Verkauf', qty: '15', price: '180', fee: '5', date: '2025-03-03' }); await done(page)
   await expect(fact(page, 'Realisiert')).toHaveText('+932,50 €')
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('752,50 €')
@@ -72,7 +72,7 @@ test('Kauf, Nachkauf, Teilverkauf, Komplettverkauf und Neukauf rechnen richtig',
   await expect(page.locator('.big')).toHaveText('+932,50 €')
   await expect(fact(page, 'Gewinnquote')).toHaveText('50,0 %') // zweiter Verkauf exakt ausgeglichen
   await page.getByRole('button', { name: 'Rechnung zeigen' }).last().click()
-  await expect(page.locator('.calc')).toContainText('Einstand 10 Stück vom 06.01.2025')
+  await expect(page.locator('.calc')).toContainText('Kaufwert 10 Stück vom 06.01.2025')
 })
 
 test('Überverkauf wird im Formular und in der Datenbank verhindert', async ({ page }) => {
@@ -209,7 +209,7 @@ test('Watchlist: beobachten, Kauflimit, ins Depot übernehmen, entfernen', async
   await expect(page.locator('.entries li')).toContainText('80,00 €')
   await page.getByRole('link', { name: 'Kauflimit oder Notiz hinterlegen' }).click()
   await page.getByLabel('Kauflimit in EUR').fill('85'); await page.getByRole('textbox', { name: 'Notiz' }).fill('<img src=x onerror=alert(1)>')
-  await page.getByRole('button', { name: 'Speichern' }).click(); await expect(page.getByRole('status')).toContainText('gespeichert')
+  await page.getByRole('button', { name: 'Speichern', exact: true }).click(); await expect(page.getByRole('status')).toContainText('gespeichert')
   await page.getByRole('link', { name: 'Watchlist' }).click()
   await expect(page.locator('.entries li')).toContainText('Kauflimit erreicht')
   await expect(page.locator('.entries li')).toContainText('<img src=x') // als Text, nicht als HTML

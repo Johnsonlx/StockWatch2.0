@@ -52,12 +52,14 @@ tests/altsystem Nachweis der Altfehler
 
 ## Kursdienst
 
-`POST /functions/v1/market` mit Anmeldung, Aktionen `quotes`, `history`, `intraday`, `fx`, `search`, `test-alert-mail`. Mit dem Schlüssel des Zeitplans (`x-alarm-key`) zusätzlich `check-alerts`.
+`POST /functions/v1/market` mit Anmeldung, Aktionen `quotes`, `history`, `intraday`, `fx`, `search`, `profile`, `test-alert-mail`. Mit dem Schlüssel des Zeitplans (`x-alarm-key`) zusätzlich `check-alerts`.
 
 | Anbieter | Verwendung | Zwischenspeicher | Hinweis |
 |---|---|---|---|
 | Yahoo Finance `v8/finance/chart` | Kurse, Historie, Splits | 60 s, 6 h | **inoffiziell**, kann ohne Ankündigung ausfallen; nur private Nutzung |
 | Yahoo Finance `v1/finance/search` | Suche | 24 h | inoffiziell |
+| Yahoo Finance `v1/finance/search` | Vorschlag für Branche und Anlageklasse (`profile`) | 30 Tage | inoffiziell; kein Land, bei ETFs keine Branche |
+| Finnhub `stock/profile2` | Vorschlag für das Land | 30 Tage | freiwillig, eigener Schlüssel, kostenlos nur Aktien an US-Börsen |
 | Finnhub `quote` | Reserve für US-Aktien | 60 s | freiwillig, eigener Schlüssel |
 | Frankfurter `v1` | EZB-Referenzkurse | 3 h | kostenlos, ohne Schlüssel, täglich |
 
@@ -68,6 +70,10 @@ Bei Ausfall wird der letzte bekannte Kurs geliefert und in der Oberfläche als v
 `pg_cron` ruft den Kursdienst werktags von 6 bis 21:59 Uhr UTC alle 15 Minuten auf. Jedes Symbol wird je Lauf höchstens einmal abgefragt. Ein Alarm löst nur mit frischem Kurs in der Währung der Aktie aus. `trigger_alert` setzt den Auslösezeitpunkt in einem Schritt, deshalb kann derselbe Alarm nicht zweimal auslösen. Fehlgeschlagene E-Mails werden bis zu fünfmal wiederholt, `Idempotency-Key` verhindert dabei doppelten Versand. Nach „Erneut aktivieren“ wird der Alarm erst scharf, wenn der Kurs die Grenze wieder verlassen hat.
 
 Geheimnisse der Funktion: `RESEND_API_KEY`, optional `ALERT_FROM` (Absender mit eigener, bei Resend bestätigter Domain).
+
+## Einordnung und Zielgewichte
+
+`securities` hat ab 5.6 vier freiwillige Spalten: `sector`, `country`, `asset_class` (leer = Vorschlag gilt) und `target_weight` in Prozent. Vorschläge werden nie gespeichert, sondern in `src/core/classify.ts` mit den eigenen Angaben zusammengeführt; so kann eine Quelle nichts überschreiben. Fehlen die Spalten noch, lädt `load()` ohne sie und meldet `classified: false`; kennt der Kursdienst `profile` noch nicht, liefert `profiles()` null. Beides zeigt die Oberfläche als Hinweis.
 
 ## Depots, Konto und Sparpläne
 

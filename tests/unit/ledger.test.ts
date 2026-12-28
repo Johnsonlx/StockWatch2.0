@@ -3,7 +3,7 @@ import { buildLedger, dec, OversoldError } from '../../src/core/ledger'
 import { buy, div, sell, split, tx } from './helpers'
 const n = (d: { toNumber(): number }) => Number(d.toNumber().toFixed(8))
 
-describe('Bestand und Einstand', () => {
+describe('Bestand und Kaufwert', () => {
   it('mehrere Käufe zu unterschiedlichen Kursen', () => {
     const l = buildLedger([buy('2026-01-01', 10, 100), buy('2026-01-02', 10, 200)])
     expect([n(l.quantity), n(l.cost)]).toEqual([20, 3000])
@@ -26,7 +26,7 @@ describe('Bestand und Einstand', () => {
     const cost = l.trades.reduce((s, t) => s.add(t.cost), dec(0))
     expect(cost.toFixed(12)).toBe(dec('0.333333').mul('33.37').add(1).toFixed(12))
   })
-  it('Neukauf nach Komplettverkauf startet mit neuem Einstand', () => {
+  it('Neukauf nach Komplettverkauf startet mit neuem Kaufwert', () => {
     const l = buildLedger([buy('2026-01-01', 10, 100), sell('2026-02-01', 10, 150), buy('2026-03-01', 4, 80)])
     expect([n(l.quantity), n(l.cost), n(l.realized)]).toEqual([4, 320, 500])
   })
@@ -69,7 +69,7 @@ describe('Gebühren, Steuern, Währung', () => {
 })
 
 describe('Splits und Haltedauer', () => {
-  it('4:1-Split vervierfacht Stücke, Einstand bleibt gleich', () => {
+  it('4:1-Split vervierfacht Stücke, Kaufwert bleibt gleich', () => {
     const l = buildLedger([buy('2026-01-01', 10, 400), split('2026-02-01', 4), sell('2026-03-01', 20, 150)])
     expect([n(l.quantity), n(l.cost), n(l.realized)]).toEqual([20, 2000, 1000])
   })
@@ -84,12 +84,12 @@ describe('Splits und Haltedauer', () => {
     const l = buildLedger([buy('2026-01-01', 1, 1), buy('2026-01-11', 3, 1), sell('2026-01-21', 4, 1)])
     expect(l.trades[0]!.holdingDays).toBe(13) // (20 + 3*10) / 4 = 12,5
   })
-  it('Rendite ist null statt unendlich, wenn kein Einstand existiert', () => {
+  it('Rendite ist null statt unendlich, wenn kein Kaufwert existiert', () => {
     expect(buildLedger([tx({ kind: 'buy', trade_date: '2026-01-01', quantity: '1', price: '0' }), sell('2026-01-02', 1, 5)]).trades[0]!.roi).toBeNull()
   })
 })
 
-it('Invariante: Zuflüsse = Einstand Restbestand + Einstand verkaufter Stücke (300 Zufallsläufe)', () => {
+it('Invariante: Zuflüsse = Kaufwert Restbestand + Kaufwert verkaufter Stücke (300 Zufallsläufe)', () => {
   let seed = 42
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648
   for (let run = 0; run < 300; run++) {

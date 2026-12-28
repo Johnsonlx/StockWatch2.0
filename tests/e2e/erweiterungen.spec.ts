@@ -47,7 +47,7 @@ test('Startseite: Kennzahlen, Tagesbewegungen, Mini-Kurven, Aufteilung nach Akti
   await expect(a.locator('li .share-num').first()).toHaveText('60,0 % 600,00 €'); await expect(a.locator('.risk')).toContainText('SAP.DE AG (60 %)')
   await a.getByRole('button', { name: 'Währungen' }).click()
   await expect(a.locator('.shares li')).toHaveCount(2); await expect(a.locator('.shares li').last()).toContainText('USD'); await expect(a.locator('.shares li').last()).toContainText('20,0 %')
-  await a.getByLabel('Grundlage').selectOption('cost'); await expect(a.locator('.shares li').first()).toContainText('600,00 €') // Einstand 200 + 400
+  await a.getByLabel('Grundlage').selectOption('cost'); await expect(a.locator('.shares li').first()).toContainText('600,00 €') // Kaufwert 200 + 400
   await page.screenshot({ path: '/tmp/start.png', fullPage: true })
 })
 
