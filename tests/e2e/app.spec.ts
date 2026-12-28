@@ -85,7 +85,7 @@ test('Überverkauf wird im Formular und in der Datenbank verhindert', async ({ p
   await page.getByRole('link', { name: 'Buchungen' }).click()
   await page.locator('.entries li', { has: page.getByText(/^Kauf:/) }).getByRole('button', { name: 'Löschen' }).click()
   // Die Vorschau sagt es vorher; die Datenbank lehnt es unabhängig davon ab (tests/db).
-  await expect(page.getByRole('dialog')).toContainText('Am 03.02.2025 sind 3 Stück verkauft, ohne sie wären nur 0 vorhanden')
+  await expect(page.getByRole('dialog')).toContainText('Am 03.02.2025 sind 3 Stück verkauft oder übertragen, ohne sie wären nur 0 im Depot')
   await expect(page.getByRole('button', { name: 'Buchung löschen' })).toBeDisabled(); await page.getByRole('button', { name: 'Abbrechen' }).click()
   await expect(page.locator('.entries li')).toHaveCount(2)
 })

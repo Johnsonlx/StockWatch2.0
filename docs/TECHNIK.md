@@ -20,7 +20,10 @@ tests/altsystem Nachweis der Altfehler
 | Tabelle | Zweck |
 |---|---|
 | `securities` | Aktie je Konto: Symbol, Name, Währung, Watchlist, Verkaufsziel, Kauflimit, Notiz |
-| `transactions` | Buchungsjournal: Art, Datum, Stück, Kurs, Betrag, Verhältnis, Währung, Umrechnungskurs, Gebühr, Steuer |
+| `depots` | Depots je Konto; genau eines ist das Hauptdepot; `cash_since` schaltet das Verrechnungskonto ein |
+| `cash_entries` | Einzahlung, Auszahlung, Zinsen, Kontogebühr. Käufe und Verkäufe stehen nur in `transactions` |
+| `savings_plans`, `plan_runs` | Sparpläne und erledigte Termine (gebucht oder ausgelassen) |
+| `transactions` | Buchungsjournal: Depot, beim Übertrag das aufnehmende Depot, Art, Datum, Stück, Kurs, Betrag, Verhältnis, Währung, Umrechnungskurs, Gebühr, Steuer |
 | `user_settings` | Vergleichswert, gemerkte Import-Zuordnungen, E-Mail für Alarme |
 | `tax_years` | Freibetrag, weitere Erträge und Angabe der Bank je Jahr |
 | `alerts` | Kursalarme mit Auslösezeitpunkt und Versandstatus |
@@ -36,13 +39,15 @@ tests/altsystem Nachweis der Altfehler
 |---|---|
 | `record_transaction` | Aktie und Buchung in einem Schritt; dieselbe Kennung bucht nie doppelt |
 | `import_data` | Import ganz oder gar nicht, wiederholbar |
+| `book_plan` | Kauf aus einem Sparplan und erledigter Termin in einem Schritt, jeder Termin höchstens einmal |
+| `main_depot`, `fill_depot` (Trigger) | Hauptdepot, wenn eine Buchung keines nennt |
 | `delete_all_data` | löscht die Daten des angemeldeten Kontos |
 | `depot_version` | Kennung des Datenstands für den Abgleich |
 | `mfa_ok` | wahr, wenn kein Code eingerichtet ist oder die Sitzung mit Code bestätigt wurde |
 | `weekly_backup`, `build_backup` | wöchentliche Sicherung, Inhalt wie `makeBackup` in `src/core/transfer.ts` |
 | `source_result` | vermerkt den Zustand einer Kursquelle |
 | `log_transaction`, `log_security_delete` (Trigger) | füllen den Änderungsverlauf |
-| `check_holdings` (Trigger) | Bestand darf an keinem Tag negativ werden |
+| `check_holdings` (Trigger) | Bestand darf in keinem Depot an einem Tag negativ werden |
 | `lock_security` (Trigger) | verhindert gleichzeitigen Verkauf desselben Bestands |
 
 ## Kursdienst
@@ -63,6 +68,10 @@ Bei Ausfall wird der letzte bekannte Kurs geliefert und in der Oberfläche als v
 `pg_cron` ruft den Kursdienst werktags von 6 bis 21:59 Uhr UTC alle 15 Minuten auf. Jedes Symbol wird je Lauf höchstens einmal abgefragt. Ein Alarm löst nur mit frischem Kurs in der Währung der Aktie aus. `trigger_alert` setzt den Auslösezeitpunkt in einem Schritt, deshalb kann derselbe Alarm nicht zweimal auslösen. Fehlgeschlagene E-Mails werden bis zu fünfmal wiederholt, `Idempotency-Key` verhindert dabei doppelten Versand. Nach „Erneut aktivieren“ wird der Alarm erst scharf, wenn der Kurs die Grenze wieder verlassen hat.
 
 Geheimnisse der Funktion: `RESEND_API_KEY`, optional `ALERT_FROM` (Absender mit eigener, bei Resend bestätigter Domain).
+
+## Depots, Konto und Sparpläne
+
+`buildLedger(alle Buchungen einer Aktie, depot)` rechnet immer über alle Depots und wählt danach aus, weil Überträge Stücke verschieben. `useDepotView()` liefert die Daten für das gewählte Depot, `useDepot()` alle zusammen; `every` enthält immer alle Buchungen. Das Konto rechnet `src/core/cash.ts`, die Termine `src/core/plans.ts`. Eine Datenbank vor 5.5 erkennt `load()` und legt alles in ein Depot.
 
 ## Automatische Sicherung
 

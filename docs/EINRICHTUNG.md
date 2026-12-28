@@ -15,7 +15,7 @@ npx supabase db push
 
 Ohne Kommandozeile: Inhalt von `supabase/migrations/20261226120000_stockwatch.sql` im SQL-Editor ausführen. Die alten Tabellen `sw_portfolio` und `sw_userdata` bleiben unberührt.
 
-Danach ebenso `supabase/migrations/20261226200000_erweiterungen.sql` ausführen. Zuletzt `supabase/migrations/20261226210000_verlauf.sql`. Danach `supabase/migrations/20261226220000_alarmprotokoll.sql`. Zum Schluss `supabase/migrations/20261228100000_sicherheit.sql`. Alle legen nur Neues an und dürfen mehrfach laufen. Wird eine ältere Datei wiederholt, danach immer die neueste noch einmal ausführen.
+Danach ebenso `supabase/migrations/20261226200000_erweiterungen.sql` ausführen. Zuletzt `supabase/migrations/20261226210000_verlauf.sql`. Danach `supabase/migrations/20261226220000_alarmprotokoll.sql`. Zum Schluss `supabase/migrations/20261228100000_sicherheit.sql`. Danach `supabase/migrations/20261228200000_depots.sql`. Alle legen nur Neues an und dürfen mehrfach laufen. Wird eine ältere Datei wiederholt, danach immer die neueste noch einmal ausführen.
 
 ## 2. Kursdienst bereitstellen
 

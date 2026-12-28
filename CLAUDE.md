@@ -18,8 +18,9 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Kein Datenverlust, bestehende Buchungen nie unbemerkt ändern.
 - Keine Geheimnisse im Frontend oder im Repository.
 - Bestehende Funktionen erweitern statt parallele zu bauen. `src/ui/StockChart.tsx` ist der einzige Aktienchart.
+- FIFO gilt je Depot. Seiten mit Depotauswahl nutzen `useDepotView()`, alle anderen `useDepot()`.
 - Daten nur über `useDepot()` und `useExtras()` lesen, nie direkt aus Supabase.
-- Rechenregeln: erst der Test in `tests/unit`, dann `src/core`. Betrifft es die Reihenfolge von Buchungen, auch `check_holdings` in der Datenbank anpassen.
+- Rechenregeln: erst der Test in `tests/unit`, dann `src/core`. Betrifft es die Reihenfolge von Buchungen, auch `check_holdings` und `build_backup` in der Datenbank anpassen.
 - Datenbank: immer eine neue Datei in `supabase/migrations`, bestehende nie ändern. Supabase lehnt UPDATE und DELETE ohne WHERE ab. Jede neue Tabelle braucht `own_rows` und `mfa_gate`. Ändert sich das Sicherungsformat, auch `build_backup` angleichen.
 - Nach Änderungen an `supabase/functions/market` auch `supabase/market-einfuegen.ts` angleichen. Das ist dieselbe Funktion in einer Datei zum Einfügen im Supabase-Dashboard.
 - Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Alle drei Designs (Hell, Alternativ, Dunkel) und das Hauptfeld im Dashboard prüfen.
@@ -46,8 +47,9 @@ Die Kursanbieter sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 28. Dezember 2026, Version 5.4)
+## Noch offen (Stand 28. Dezember 2026, Version 5.5)
 
+- Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
 - Alarm mit einem echten Kurs an einem Handelstag
 - CSV-Export des eigenen Brokers

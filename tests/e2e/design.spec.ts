@@ -88,7 +88,7 @@ test('Aktienreihe in den Charts: schlanke Leiste ziehen, anklicken, Reihe ziehen
   const url = page.url(), r = (await track.boundingBox())!
   await page.mouse.move(r.x + 200, r.y + 25); await page.mouse.down(); await page.mouse.move(r.x + 120, r.y + 25, { steps: 5 }); await page.mouse.up(); await expect.poll(left).toBeGreaterThan(30); expect(page.url()).toBe(url)
   // Auswahl rückt ganz ins Bild
-  await row.getByRole('link').first().focus(); await page.keyboard.press('Tab'); await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await expect(row.getByRole('link').last()).toHaveAttribute('aria-current', 'true'); await page.waitForTimeout(500)
+  await row.getByRole('link').first().focus(); for (let i = 1; i < await row.getByRole('link').count(); i++) await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await expect(row.getByRole('link').last()).toHaveAttribute('aria-current', 'true'); await page.waitForTimeout(500)
   const l = (await row.getByRole('link').last().boundingBox())!; expect(l.x + l.width).toBeLessThanOrEqual(r.x + r.width + 1)
   await page.setViewportSize({ width: 1700, height: 900 }); await expect(bar).toHaveCount(0)
 })

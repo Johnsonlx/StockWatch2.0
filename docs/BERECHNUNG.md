@@ -28,6 +28,14 @@ Nach Datum. Am selben Tag: Split, Kauf, Verkauf, Dividende; danach Uhrzeit und E
 | Verkauf 15 × 180 €, Gebühr 5 € | Erlös 2.695 €; Einstand 1.010 + 5 × 150,50 = 1.762,50 € |
 | Ergebnis | realisiert **932,50 €**, Restbestand 5 Stück mit 752,50 € |
 
+### Mehrere Depots
+
+FIFO gilt je Depot. Beispiel: Kauf 10 zu 100 € in A, Kauf 10 zu 120 € in B, Verkauf 5 zu 150 € in B: 750 − 600 = 150 €. Über alle Depots gerechnet wären es 250 €. Mit nur einem Depot sind alle Ergebnisse unverändert.
+
+Ein **Depotübertrag** ist eine Buchung mit zwei Depots. Er nimmt die ältesten Stücke mit Kaufdatum und Einstand mit und ist kein Verkauf. Im neuen Depot reihen sich die Stücke nach ihrem Kaufdatum ein. Reihenfolge am selben Tag: Split, Kauf, Übertrag, Verkauf, Dividende. Ob dein Broker dieselbe Reihenfolge verwendet, steht in seinen Abrechnungen; maßgeblich sind seine Werte.
+
+Ein Aktiensplit gilt für die Stücke in allen Depots.
+
 ### Löschen einer Buchung
 
 Vor dem Löschen wird das Journal einmal mit und einmal ohne die Buchung gerechnet. Beispiel: Kauf 10 zu 100 €, Kauf 10 zu 150 €, Verkauf 6 zu 180 € (Ergebnis 480 €), Verkauf 8 zu 200 € (4 aus dem ersten, 4 aus dem zweiten Kauf: 1.600 − 1.000 = 600 €). Ohne den ersten Verkauf stammen alle 8 Stück aus dem ersten Kauf: 1.600 − 800 = 800 €. Angezeigt werden Abweichungen ab einem halben Cent.
@@ -47,6 +55,21 @@ Stücke × Verhältnis, Einstand unverändert. Historische Kurse werden auf die 
 - **Rendite eines Verkaufs** = Ergebnis ÷ Einstand
 - **Gewinnquote** = Verkäufe mit Ergebnis über 0 ÷ alle Verkäufe. Jede Verkaufsbuchung ist ein Trade.
 - **Profitfaktor** = Summe Gewinne ÷ Summe Verluste
+
+### Mit Verrechnungskonto
+
+Das Konto gilt ab seinem Starttag. Ab dann gehört das Guthaben zum Depotwert und zum eingesetzten Kapital, und nur Ein- und Auszahlungen sind Geldzufluss. Käufe, Verkäufe, Dividenden, Zinsen, Gebühren und Steuern verschieben nur Geld innerhalb des Depots. Steuern mindern deshalb die Rendite, ohne Konto tun sie das nicht.
+
+Beispiel: 2.000 € eingezahlt, davon 1.000 € investiert, der Kurs steigt um 20 %. Ohne Konto zählt nur das investierte Geld: 1.200 / 1.000 = **+20 %**. Mit Konto zählt auch das ungenutzte Guthaben: 2.200 / 2.000 = **+10 %**. Der Gewinn ist beide Male 200 €.
+
+- Ein- und Auszahlungen desselben Tages heben sich auf, etwa beim Umbuchen zwischen zwei Depots.
+- In der Ansicht eines einzelnen Depots ist ein Übertrag Zu- oder Abfluss zum Schlusskurs des Tages, über alle Depots ist er ohne Wirkung. Der interne Zinsfuß wird für ein Depot mit Überträgen nicht berechnet.
+- Der Kontostand darf negativ sein. Ist das Depot dadurch insgesamt nichts mehr wert, zeigt StockWatch einen Hinweis statt einer erfundenen Rendite.
+- Zinsen zählen vor Steuern zum Gesamtergebnis und zum Sparer-Pauschbetrag, wie Dividenden.
+
+## Sparpläne
+
+Stück = (Sparrate − Gebühr) × Umrechnungskurs / Kurs, auf sechs Nachkommastellen gerundet. Beispiel: (100 − 1,50) / 48 = 2,052083. Ausführungstag ist der erste Tag am oder nach dem Termin, für den es einen Kurs gibt. Deshalb braucht es keinen Feiertagskalender. Fehlt mehr als zehn Tage lang ein Kurs, macht StockWatch keinen Vorschlag. Der 31. wird in kürzeren Monaten zum letzten Tag des Monats.
 
 ## Aufteilung und Konzentration
 

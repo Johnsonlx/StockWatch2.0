@@ -97,7 +97,7 @@ test('CSV-Import: Zuordnen, Korrigieren, Abwählen, Bestätigen; Wiederholung ve
   await rows.nth(4).getByRole('button', { name: 'Korrigieren' }).click()
   const d = page.getByRole('dialog'); await d.getByLabel('Stück', { exact: true }).fill('1'); await d.getByLabel('Kurs je Stück').fill('110'); await d.getByRole('button', { name: 'Übernehmen', exact: true }).click(); await done(page)
   await rows.nth(0).getByRole('checkbox').uncheck() // Kauf fehlt: Verkauf wäre ungedeckt
-  await expect(page.getByRole('alert')).toContainText('vorhanden wären 0'); await expect(page.getByRole('button', { name: /Buchungen importieren/ })).toBeDisabled()
+  await expect(page.getByRole('alert')).toContainText('im Depot wären 0'); await expect(page.getByRole('button', { name: /Buchungen importieren/ })).toBeDisabled()
   await rows.nth(0).getByRole('checkbox').check(); await page.screenshot({ path: '/tmp/import.png', fullPage: true })
   expect(await sql(page, `select count(*)::int n from public.transactions t join auth.users u on u.id=t.user_id where email='${email}'`)).toEqual([{ n: 0 }]) // vor der Bestätigung nichts gespeichert
   await page.getByRole('button', { name: '4 Buchungen importieren' }).click(); await expect(page.getByRole('dialog')).toContainText('2 × Kauf, 1 × Verkauf, 1 × Dividende')

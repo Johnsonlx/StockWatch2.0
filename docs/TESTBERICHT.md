@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 28. Dezember 2026, Version 5.4, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
+Stand 28. Dezember 2026, Version 5.5, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 126 | 0 |
-| Datenbank auf echtem PostgreSQL | 50 | 0 |
-| Browser (Chromium) | 59 | 0 |
-| **Summe** | **235** | **0** |
+| Rechenkern, Import, Anbieterformate | 162 | 0 |
+| Datenbank auf echtem PostgreSQL | 64 | 0 |
+| Browser (Chromium) | 64 | 0 |
+| **Summe** | **290** | **0** |
 
-Der Browserlauf umfasst 54 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 59 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -35,6 +35,7 @@ Der Browserlauf umfasst 54 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | API mit echten Anbietern | Format angesehen | Antworten von Yahoo und Frankfurter im Browser geprüft, automatische Tests laufen gegen Nachbildungen |
 | Synchronisierung | gegen Nachbau getestet | zwei Geräte, Änderungskonflikt, gleichzeitiger Verkauf (20 Läufe), abgebrochene Verbindung |
 | Sicherheit | erfolgreich getestet | fremde Daten unsichtbar, ohne Anmeldung kein Zugriff, Skript-Einschleusung in einer Notiz, keine Geheimnisse in der Auslieferung, `npm audit` ohne Fund |
+| Depots, Konto, Sparpläne | erfolgreich getestet | nachgerechnete Beispiele, 300 Zufallsläufe mit einem Depot, Datenbankregeln, fremder Zugriff, gleichzeitiges Buchen, Sicherung in anderes Konto, Datenbank vor 5.5 |
 | Anmeldung in zwei Schritten | Sperre auf echtem PostgreSQL, Anmeldedienst nachgebildet | Einrichten, Abbrechen, falscher Code, zweites Gerät, schon angemeldetes anderes Gerät, Entfernen, direkter Zugriff ohne Code, Alarmlauf |
 | Automatische Sicherung | erfolgreich getestet | echter Zeitplaner, gleicher Inhalt wie die Datei, höchstens acht, leeres Depot, Vorschau, Erinnerung |
 | Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
@@ -57,8 +58,8 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 
 ## Nicht getestet
 
-- **WebKit für 5.4**: Der Browser stürzt in der Testumgebung ab, die unveränderte Version 5.3 dort ebenso. Zuletzt vollständig mit 5.2 geprüft
-- **Neuerungen aus 5.4 im echten Supabase-Projekt**, der QR-Code mit einer echten Authenticator-App
+- **WebKit für 5.4 und 5.5**: Der Browser stürzt in der Testumgebung ab, die unveränderte Version 5.3 dort ebenso. Zuletzt vollständig mit 5.2 geprüft
+- **Neuerungen aus 5.4 und 5.5 im echten Supabase-Projekt**, der QR-Code mit einer echten Authenticator-App
 - **Alarm mit echtem Kurs** von der Auslösung bis zur E-Mail und der Zeitplan an einem Werktag
 - **Exportdateien echter Broker**: Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen
 - **Marktvergleich, Dividendenrendite und Tageskurse in der App mit echten Kursen**: Das Antwortformat der Quelle wurde angesehen und stimmt, die Anzeige nicht geprüft

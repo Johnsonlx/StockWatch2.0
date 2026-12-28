@@ -29,7 +29,7 @@ export function Depots() {
 function One({ id, info, onEdit }: { id: string; info: DepotInfo; onEdit: () => void }) {
   const d = useDepot(id), [account, setAccount] = useState(false), t = d.totals, balance = d.cash.byDepot.get(id)
   const save = useSave<DepotDraft>((s, x) => s.saveDepot(x), x => (x.archived ? 'Depot archiviert' : 'Depot wieder aktiv'))
-  return <section aria-label={info.name}><div className="bar-head"><h2>{info.name}{info.is_main && <em className="tag mute">Hauptdepot</em>}{info.archived && <em className="tag mute">archiviert</em>}</h2>
+  return <section aria-label={info.name}><div className="bar-head"><h2>{info.name}{info.is_main && info.name !== 'Hauptdepot' && <em className="tag mute">Hauptdepot</em>}{info.archived && <em className="tag mute">archiviert</em>}</h2>
     <div className="row-actions"><button className="link" onClick={onEdit}>Ändern</button>{!info.is_main && <button className="link" disabled={save.isPending} onClick={() => save.mutate({ id, name: info.name, cash_since: info.cash_since, archived: !info.archived })}>{info.archived ? 'Wieder aktivieren' : 'Archivieren'}</button>}<a href="#/portfolio" onClick={() => chooseDepot(id)}>Positionen zeigen</a></div></div>
     <dl className="facts"><Fact label="Wert der Aktien" hint={`${t.openCount} ${t.openCount === 1 ? 'Position' : 'Positionen'}`}>{t.openCount && !t.value.gt(0) ? <Value v={null} pricing={d.pricing} /> : eur(t.value)}</Fact>
       <Fact label="Nicht realisiert">{t.value.gt(0) ? <Gain v={t.unrealized} p={t.unrealizedPct} /> : eur(0)}</Fact><Fact label="Realisiert"><Gain v={t.realized} /></Fact>
