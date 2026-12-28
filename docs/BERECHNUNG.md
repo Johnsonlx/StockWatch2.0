@@ -46,6 +46,12 @@ Der Umrechnungskurs wird wie bei der EZB angegeben: Fremdwährung je 1 EUR. Vorg
 
 ## Aktiensplit
 
+Beim CSV-Import wird ein Split nur aus der Datei abgeleitet, wenn das Verhältnis eindeutig ist, und zur Prüfung angezeigt:
+
+- Gratisaktien: (Bestand vorher + Zugang) ÷ Bestand vorher. Beispiel: (20 + 40) ÷ 20 = 3.
+- Zusammenlegung mit neuer ISIN bei gleichem Unternehmen: Aus 286 alten werden 0,028 neue Stück. Broker schneiden ab, möglich sind also 9.862 bis 10.400 zu 1; verwendet wird die runde Zahl 10.000.
+- Alles andere, etwa der Umtausch in ein anderes Unternehmen, wird erklärt und nicht gebucht.
+
 Stücke × Verhältnis, Kaufwert unverändert. Historische Kurse werden auf die damals gehandelten Werte zurückgerechnet. Meldet die Kursquelle einen nicht gebuchten Split, ist die Aktie auf der Startseite markiert und ihr Ergebnis als vorläufig gekennzeichnet. Wer Stückzahl und Kurs schon nach dem Split eingetragen hat, bestätigt das einmal; der Verlauf vor dem Split bleibt dann ungenau.
 
 ## Rendite

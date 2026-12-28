@@ -89,7 +89,7 @@ test('CSV-Import: Zuordnen, Korrigieren, Abwählen, Bestätigen; Wiederholung ve
   const email = await login(page)
   await goto(page, 'import'); await csv(page, 'scalable.csv', SCALABLE)
   await expect(page.getByText('erkannt: Scalable Capital')).toBeVisible()
-  const groups = page.locator('section[aria-labelledby=papiere]'); await expect(groups).toContainText('Nicht gefunden') // Testquelle kennt keine ISIN
+  const groups = page.locator('section[aria-labelledby=papiere]'); await expect(groups).toContainText('Über den Namen gefunden') // Testquelle kennt keine ISIN, der Treffer ist nur ein Vorschlag
   await groups.getByRole('button', { name: 'Aktie zuordnen' }).click()
   await page.getByRole('dialog').getByRole('combobox').fill('SAP'); await page.getByRole('dialog').getByRole('option').first().click(); await done(page)
   const rows = page.locator('.rows li'); await expect(rows).toHaveCount(5)
@@ -227,4 +227,20 @@ test('Fehlender Aktiensplit ist auf der Startseite sichtbar, lässt sich dort bu
   await sql(page, `delete from public.user_settings s using auth.users u where u.id=s.user_id and u.email='${email}'`); await page.reload()
   await note.getByRole('button', { name: 'Split buchen' }).click(); await page.getByRole('dialog').getByRole('button', { name: 'Aktiensplit buchen' }).click(); await done(page)
   await expect(note).toHaveCount(0); await expect(row).toContainText('20 Stück'); await expect(row.locator('.c-gain .pos').first()).toBeVisible(); await expect(row).not.toContainText('fehlt') // 20 × 120 statt 2 × 120 USD
+})
+
+test('CSV-Import: Umzug, Gratisaktien, Storno, verschwundene Aktie ohne Kurs', async ({ page }) => {
+  const email = await login(page), l = (date: string, type: string, ref: string, name: string, isin: string, q: string, p: string, a: string, asset = 'Security') => `${date};10:00:00;Executed;"${ref}";"${name}";${asset};${type};${isin};${q};${p};${a};0,00;0,00;EUR`
+  const S = 'DE0007164600', X = 'US9999999994', text = ['date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency',
+    l('2026-06-06', 'Security transfer', 'u2', 'SAP SE', S, '30', '100,00', '3.000,00'), l('2026-06-05', 'Security transfer', 'u1', 'SAP SE', S, '-30', '100,00', '-3.000,00'),
+    l('2026-05-20', 'Distribution', 'CANCEL-d1', 'SAP SE', S, '', '', '-8,00', 'Cash'), l('2026-05-13', 'Distribution', 'd1', 'SAP SE', S, '', '', '8,00', 'Cash'),
+    l('2026-04-10', 'Corporate action', 'k1', 'SAP SE', S, '20', '0,00', '0,00'), l('2026-03-10', 'Sell', 'v1', 'Verschwunden Corp', X, '4', '60,00', '240,00'), l('2026-02-10', 'Buy', 'x1', 'Verschwunden Corp', X, '4', '50,00', '-200,00'), l('2026-02-03', 'Buy', 'b1', 'SAP SE', S, '10', '300,00', '-3.000,00')].join('\n') + '\n'
+  await goto(page, 'import'); await csv(page, 'umzug.csv', text)
+  const groups = page.locator('section[aria-labelledby=papiere] li'), sap = groups.filter({ hasText: 'SAP' }), gone = groups.filter({ hasText: 'Verschwunden' })
+  await sap.getByRole('button', { name: 'Vorschlag übernehmen' }).click(); await gone.getByRole('button', { name: 'Ohne Kurs übernehmen' }).click(); await expect(gone).toContainText('Ohne Kurs.')
+  const rows = page.locator('.rows li'); await expect(rows.nth(0)).toContainText('Umzug'); await expect(rows.nth(3)).toContainText('storniert'); await expect(rows.nth(4)).toContainText('also 1 zu 3'); await noOverflow(page); await page.screenshot({ path: '/tmp/import59.png', fullPage: true })
+  await page.getByRole('button', { name: '4 Buchungen importieren' }).click(); await page.getByRole('button', { name: 'Jetzt importieren' }).click(); await expect(page.locator('.result')).toBeVisible()
+  expect(await sql(page, `select t.kind, t.ratio::float r from public.transactions t join auth.users u on u.id=t.user_id where email='${email}' order by trade_date`)).toEqual([{ kind: 'buy', r: null }, { kind: 'buy', r: null }, { kind: 'sell', r: null }, { kind: 'split', r: 3 }])
+  await goto(page, ''); await expect(page.locator('main')).toContainText(/6\.000,00\s€/) // 30 × 200
+  await expect(fact(page, 'Realisiert')).toHaveText('+40,00 €'); await expect(page.locator('main')).not.toContainText('Ohne Kurs und deshalb')
 })

@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { toCsv } from '../core/csv'
-import { check, decode, detect, FIELDS, fingerprint, oversold, readRows, readTable, type Checked, type FieldKey, type Mapping, type Options, type Row, type State, type Table } from '../core/csvImport'
+import { check, decode, detect, FIELDS, fingerprint, KNOWN, oversold, readRows, readTable, type Checked, type FieldKey, type Mapping, type Options, type Row, type State, type Table } from '../core/csvImport'
 import { amount, day, eur, money, parseNumber, qty, toInput } from '../core/format'
-import { eurValue } from '../core/ledger'
+import { dec, eurValue } from '../core/ledger'
 import type { ImportPayload, ImportResult } from '../core/transfer'
 import type { Kind, SecurityDraft, Transaction } from '../core/types'
 import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
@@ -40,7 +40,7 @@ export function Import() {
     </>)
 }
 
-interface Group { key: string; name: string; isin: string; symbol: string; currency: string; count: number }
+interface Group { key: string; name: string; isin: string; symbol: string; currency: string; count: number; /** Käufe und Verkäufe der Datei gleichen sich aus */ closed: boolean }
 type Suggestion = { hit: SecurityDraft | null; sure: boolean }
 
 function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
@@ -56,7 +56,8 @@ function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
   const rows = useMemo(() => raw.map(r => (edits[r.line] ? { ...r, problems: [], hints: ['Von dir korrigiert.'], ...edits[r.line] } : r)), [raw, edits])
   const groups = useMemo(() => {
     const m = new Map<string, Group>()
-    for (const r of rows) if (!r.ignored && r.security) { const g = m.get(r.security); if (g) g.count++; else m.set(r.security, { key: r.security, name: r.name || r.symbol || r.isin, isin: r.isin, symbol: r.symbol, currency: r.currency, count: 1 }) }
+    for (const r of rows) if (!r.ignored && r.security) { const g = m.get(r.security); if (g) g.count++; else m.set(r.security, { key: r.security, name: r.name || r.symbol || r.isin, isin: r.isin, symbol: r.symbol, currency: r.currency, count: 1, closed: false }) }
+    for (const g of m.values()) { const own = rows.filter(r => r.security === g.key && !r.ignored); g.closed = own.some(r => r.kind === 'sell') && !own.some(r => r.kind === 'split') && own.reduce((s, r) => (r.kind === 'buy' ? s.add(r.quantity || 0) : r.kind === 'sell' ? s.sub(r.quantity || 0) : s), dec(0)).isZero() }
     return [...m.values()]
   }, [rows])
 
@@ -71,10 +72,13 @@ function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
         const own = d.securities.find(s => s.symbol === (remembered[g.key]?.symbol ?? g.symbol))
         if (own) { out[g.key] = { hit: { symbol: own.symbol, name: own.name, currency: own.currency, exchange: own.exchange }, sure: true }; return }
         if (remembered[g.key]) { out[g.key] = { hit: remembered[g.key]!, sure: true }; return }
-        const hits = await store.search(g.isin || g.symbol || g.name).catch(() => [])
+        const known = KNOWN[g.isin], find = (q: string) => store.search(q).catch(() => [])
+        let hits = await find(known ?? (g.isin || g.symbol || g.name)), byName = !g.isin && !g.symbol
+        // ISIN unbekannt, etwa nach Umbenennung: über den Namen suchen, aber nur als Vorschlag zum Bestätigen
+        for (const q of [g.name, g.name.replace(/\s+[A-Z]$/, ''), g.name.split(/\s+/).slice(0, 2).join(' ')].filter((x, i, l) => x.length > 2 && l.indexOf(x) === i)) if (!hits.length && q !== g.key) { hits = await find(q); byName = true }
         const hit = hits.find(h => d.securities.some(s => s.symbol === h.symbol)) ?? (g.symbol && !g.isin ? hits.find(h => h.symbol === g.symbol) : undefined) ?? (g.currency === 'EUR' ? hits.find(h => h.symbol.endsWith('.DE')) : undefined) ?? hits[0]
         const quote = hit && (await store.quotes([hit.symbol]).then(x => x.quotes[hit.symbol], () => undefined))
-        out[g.key] = { hit: hit && quote ? { symbol: hit.symbol, name: hit.name, exchange: hit.exchange, currency: quote.currency } : null, sure: !!g.isin || hit?.symbol === g.symbol }
+        out[g.key] = { hit: hit && quote ? { symbol: hit.symbol, name: hit.name, exchange: hit.exchange, currency: quote.currency } : null, sure: !byName && (!!g.isin || hit?.symbol === g.symbol) }
       }
       await Promise.all(Array.from({ length: 4 }, async () => { while (queue.length) await one(queue.shift()!) }))
       return out
@@ -135,8 +139,11 @@ function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
       <section aria-labelledby="papiere"><h2 id="papiere">2. Aktien prüfen</h2><p className="hint">Der Broker nennt meist nur die ISIN. Prüfe bitte, ob Name und Börse stimmen.{lookup.isFetching && ' Suche läuft …'}</p>
         <ul className="entries">{groups.map(g => { const p = picks[g.key], m = maybe[g.key]; return <li key={g.key}><div><b>{g.name}</b> <span className="quiet">{(g.isin || g.symbol) && `${g.isin || g.symbol}, `}{g.count} {g.count === 1 ? 'Zeile' : 'Zeilen'}</span>
           <p>{p ? <>→ {p.name} <span className="quiet">({p.symbol}{p.exchange && `, ${p.exchange}`})</span></> : m ? <>Vorschlag: {m.name} <span className="quiet">({m.symbol}, {m.exchange})</span></> : lookup.isFetching ? <span className="quiet">wird gesucht …</span> : <span className="error">Nicht gefunden. Bitte zuordnen.</span>}</p>
+          {!p && m && <p className="hint">Über den Namen gefunden, die Kursquelle kennt die ISIN nicht. Bitte prüfen, ob es dieselbe Aktie und Gattung ist, etwa A oder C.</p>}
+          {p && p.symbol === g.isin && <p className="hint">Ohne Kurs. Gewinn und Dividenden zählen, im Verlauf fehlen aber die Tage, an denen du das Papier hattest.</p>}
+          {!p && !lookup.isFetching && g.closed && g.isin && <p className="hint">Verkauft und bei der Kursquelle nicht mehr zu finden? Du kannst die Buchungen ohne Kurs übernehmen.</p>}
           {p && p.currency !== g.currency && <p className="hint">Diese Börse handelt in {p.currency}, die Datei nennt {g.currency}. Der Wert stimmt trotzdem, für Euro-Kurse eine deutsche Börse wählen (Symbol mit .DE).</p>}</div>
-          <div className="row-actions">{!p && m && <button className="link" onClick={() => setPicks({ ...picks, [g.key]: m })}>Vorschlag übernehmen</button>}<button className="link" onClick={() => setAssign(g)}>{p ? 'Ändern' : 'Aktie zuordnen'}</button></div></li> })}</ul></section>
+          <div className="row-actions">{!p && m && <button className="link" onClick={() => setPicks({ ...picks, [g.key]: m })}>Vorschlag übernehmen</button>}{!p && !lookup.isFetching && g.closed && g.isin && <button className="link" onClick={() => setPicks({ ...picks, [g.key]: { symbol: g.isin, name: g.name, currency: g.currency, exchange: '' } })}>Ohne Kurs übernehmen</button>}<button className="link" onClick={() => setAssign(g)}>{p ? 'Ändern' : 'Aktie zuordnen'}</button></div></li> })}</ul></section>
       <section aria-labelledby="zeilen"><div className="bar-head"><h2 id="zeilen">3. Buchungen prüfen</h2><select aria-label="Zeilen anzeigen" value={filter} onChange={e => { setFilter(e.target.value as State | 'all'); setShown(100) }}><option value="all">Alle Zeilen ({checked.length})</option>{(Object.keys(STATES) as State[]).filter(count).map(s => <option key={s} value={s}>{STATES[s]} ({count(s)})</option>)}</select></div>
         <ul className="entries rows">{view.slice(0, shown).map(c => { const r = c.row, t = c.tx; return <li key={r.line} className={c.state}>
           <div><label className="check"><input type="checkbox" checked={isOn(c)} disabled={!t} onChange={e => setChosen({ ...chosen, [r.line]: e.target.checked })} /><span><b>{r.kind ? KINDS[r.kind] : 'Ohne Art'}</b> {picks[r.security]?.name ?? (r.name || r.security)} <span className="quiet">{r.date && day(r.date)}, Zeile {r.line}</span></span></label>

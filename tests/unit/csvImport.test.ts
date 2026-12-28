@@ -43,8 +43,8 @@ describe('Profile', () => {
   it('Trade Republic: Kontobewegungen ausgelassen, Storno gemeldet', () => {
     const h = 'datetime,date,account_type,category,type,asset_class,name,symbol,shares,price,amount,fee,tax,currency,original_amount,original_currency,fx_rate,description,transaction_id'
     const { d, c } = run(`${h}\n"2026-02-03T09:00:00.000Z","2026-02-03","DEFAULT","TRADING","BUY","STOCK","SAP","DE0007164600","2.5","100.00","-250.00","-1.00","","EUR","","","","","a1"\n"2026-05-13T09:00:00.000Z","2026-05-13","DEFAULT","CASH","DIVIDEND","STOCK","SAP","DE0007164600","2.5","","5.88","","-1.55","EUR","","","","","a2"\n"2026-05-14T09:00:00.000Z","2026-05-14","DEFAULT","CASH","DIVIDEND","STOCK","SAP","DE0007164600","2.5","","-5.88","","1.55","EUR","","","","","a3"\n"2026-06-01T09:00:00.000Z","2026-06-01","DEFAULT","CASH","TRANSFER_INSTANT_INBOUND","","","","","","500.00","","","EUR","","","","","a4"\n`)
-    expect(d.profile).toBe('Trade Republic'); expect(c.map(x => x.state)).toEqual(['ready', 'ready', 'problem', 'ignored'])
-    expect(c[0]!.tx).toMatchObject({ quantity: '2.5', price: '100', fee: '1' }); expect(c[1]!.tx).toMatchObject({ amount: '5.88', tax: '1.55' }); expect(c[2]!.messages[0]).toContain('Stornierung')
+    expect(d.profile).toBe('Trade Republic'); expect(c.map(x => x.state)).toEqual(['ready', 'ignored', 'ignored', 'ignored'])
+    expect(c[0]!.tx).toMatchObject({ quantity: '2.5', price: '100', fee: '1' }); expect(c[1]!.messages[0]).toContain('storniert'); expect(c[2]!.messages[0]).toContain('Stornierung')
   })
   it('DEGIRO: Vorzeichen bestimmt die Art, Währung steht neben dem Kurs, Gebühren in EUR', () => {
     const { d, c } = run('Datum,Uhrzeit,Produkt,ISIN,Referenzbörse,Anzahl,Kurs,,Wert in Lokalwährung,,Wert,,Wechselkurs,Transaktionsgebühren,,Gesamt,,Order-ID\n03-02-2026,15:31,APPLE,US0378331005,NDQ,-4,"200,00",USD,"800,00",USD,"727,27",EUR,"1,1000","-2,00",EUR,"725,27",EUR,o1\n', none, { USD: [['2026-01-01', 1.1]] })
@@ -85,4 +85,44 @@ describe('Prüfung', () => {
     expect(oversold(c, none).get('SAP.DE')!.available.toNumber()).toBe(0)
     expect(oversold(c, { transactions: [buy('2026-01-05', 5, 90)], idOf: () => 's1' }).size).toBe(0)
   })
+})
+
+/** Aufbau wie im Export von Scalable Capital, Firmen und Zahlen erfunden */
+describe('Sonderfälle im Broker-Export (5.9)', () => {
+  const H = 'date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency\n', A = 'DE0001111117', B = 'FR0002222223', C = 'US3333333330'
+  const row = (date: string, type: string, isin: string, shares: string, price: string, amount: string, name = 'Muster', ref = 'R' + Math.random()) => `${date};10:00:00;Executed;"${ref}";"${name}";Security;${type};${isin};${shares};${price};${amount};0,00;0,00;EUR`
+  const states = (...rows: string[]) => run(H + rows.join('\n') + '\n').c
+  it('Umzug zwischen zwei Verwahrstellen ändert nichts', () => {
+    const c = states(row('2025-12-06', 'Security transfer', A, '8', '100,00', '800,00'), row('2025-12-05', 'Security transfer', A, '-8', '99,00', '-792,00'), row('2025-01-10', 'Buy', A, '8', '50,00', '-400,00'))
+    expect(c.map(x => x.state)).toEqual(['ignored', 'ignored', 'ready']); expect(c[0]!.messages[0]).toContain('Umzug')
+  })
+  it('einseitiger Übertrag bleibt zur Prüfung stehen', () => { expect(states(row('2025-12-06', 'Security transfer', A, '8', '100,00', '800,00'))[0]!.state).toBe('problem') })
+  it('Gratisaktien werden zum Split: 20 + 24 + 16 = 60, also 1 zu 3; Korrekturpaar hebt sich auf', () => {
+    // Von Hand: Bestand 20, zugebucht 24 und 16, (20 + 40) / 20 = 3
+    const c = states(row('2025-09-12', 'Corporate action', C, '-16', '0,00', '0,00'), row('2025-09-12', 'Corporate action', C, '16', '0,00', '0,00'), row('2025-06-10', 'Corporate action', C, '16', '0,00', '0,00'), row('2025-06-10', 'Corporate action', C, '24', '0,00', '0,00'), row('2025-01-10', 'Buy', C, '20', '50,00', '-1.000,00'))
+    const split = c.filter(x => x.tx?.kind === 'split'); expect(split).toHaveLength(1); expect(split[0]!.tx).toMatchObject({ ratio: '3', trade_date: '2025-06-10', quantity: null }); expect(split[0]!.messages.join()).toContain('prüfen')
+    expect(c.filter(x => x.state === 'ignored')).toHaveLength(3); expect(c.filter(x => x.state === 'ready')).toHaveLength(2)
+  })
+  it('krummes Verhältnis oder kein Bestand: nichts wird geraten', () => {
+    expect(states(row('2025-06-10', 'Corporate action', C, '7', '0,00', '0,00'), row('2025-01-10', 'Buy', C, '20', '50,00', '-1.000,00'))[0]!.state).toBe('problem')
+    expect(states(row('2025-06-10', 'Corporate action', C, '40', '0,00', '0,00'))[0]!.state).toBe('problem')
+  })
+  it('Zusammenlegung mit neuer ISIN: 286 alte werden 0,028 neue, also 10.000 zu 1', () => {
+    // Von Hand: 286 / 10.000 = 0,0286, der Broker schneidet auf 0,028 ab
+    const c = states(row('2025-04-24', 'Corporate action', B, '0,028', '22,50', '0,63', 'Beispiel SE'), row('2025-04-24', 'Corporate action', A, '-286', '0,0022', '-0,63', 'Beispiel'), row('2025-02-10', 'Buy', A, '286', '0,0022', '-0,6292', 'Beispiel'))
+    expect(c.map(x => x.state)).toEqual(['ignored', 'ready', 'ready']); expect(c[1]!.tx).toMatchObject({ kind: 'split', ratio: '0.0001', trade_date: '2025-04-24' })
+  })
+  it('Umtausch in ein anderes Unternehmen wird erklärt, nicht gebucht', () => {
+    const c = states(row('2025-04-24', 'Corporate action', B, '10', '20,00', '200,00', 'Käufer AG'), row('2025-04-24', 'Corporate action', A, '-20', '10,00', '-200,00', 'Ziel AG'), row('2025-02-10', 'Buy', A, '20', '10,00', '-200,00', 'Ziel AG'))
+    expect(c.map(x => x.state)).toEqual(['problem', 'problem', 'ready']); expect(c[0]!.messages.join()).toContain('Käufer AG'); expect(c[0]!.messages.join()).toContain('Ziel AG')
+  })
+  it('ein- und wieder ausgebuchte Rechte fallen weg', () => { expect(states(row('2026-05-14', 'Corporate action', B, '-507,833333', '0,00', '0,00'), row('2026-04-27', 'Corporate action', B, '507,833333', '0,00', '0,00')).map(x => x.state)).toEqual(['ignored', 'ignored']) })
+  it('stornierte Dividende fällt weg, die neu gebuchte bleibt', () => {
+    const div = (date: string, amount: string, ref: string) => `${date};01:00:00;Executed;"${ref}";"Muster";Cash;Distribution;${A};;;${amount};0,00;0,00;EUR`
+    const text = H + [div('2025-09-15', '-8,66', 'CANCEL-W 1'), div('2025-09-15', '8,46', 'W 2'), div('2025-08-01', '8,66', 'W 3'), div('2025-07-30', '8,66', 'W 1')].join('\n') + '\n', { c, rows } = run(text)
+    expect(c.map(x => x.state)).toEqual(['ignored', 'ready', 'ready', 'ignored']) // Zuordnung über die Auftragsnummer, nicht nur über den Betrag
+    const old = { ...buy('2025-07-30', 1, 1), import_ref: rows[3]!.ref }, again = run(text, { transactions: [old], idOf: () => old.security_id }).c
+    expect(again[3]!.state).toBe('imported'); expect(again[3]!.messages[0]).toContain('löschen')
+  })
+  it('Storno ohne passende Zahlung bleibt zur Prüfung stehen', () => { expect(run(H + `2025-09-15;01:00:00;Executed;"X";"Muster";Cash;Distribution;${A};;;-5,00;0,00;0,00;EUR\n`).c[0]!.state).toBe('problem') })
 })

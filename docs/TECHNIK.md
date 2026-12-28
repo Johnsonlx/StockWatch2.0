@@ -103,6 +103,8 @@ Der gewählte Weg für Kursalarme, die Geräte und das Fehlerprotokoll gehören 
 
 `src/core/csvImport.ts` liest, erkennt und prüft, `src/pages/Import.tsx` zeigt. Ein neuer Broker ist ein Eintrag in `PROFILES`. Jede Zeile erhält eine Kennung aus ihrem unveränderten Inhalt (`import_ref`), die je Konto eindeutig ist. Geschrieben wird über `import_data`, ganz oder gar nicht.
 
+Zeilen, die nur zusammen einen Sinn ergeben, deutet `settle()`: Umzug zwischen Verwahrstellen, Buchung mit Gegenbuchung, Gratisaktien, Zusammenlegung mit neuer ISIN und stornierte Zahlungen. ISINs, die die Suche der Kursquelle nicht kennt, stehen in `KNOWN`; sonst wird über den Namen gesucht und der Treffer nur vorgeschlagen.
+
 ## Sicherheit
 
 - Jede Zeile gehört einem Konto. Zugriffsregeln (Row Level Security) prüfen das in der Datenbank, nicht in der Oberfläche.

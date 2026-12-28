@@ -1,4 +1,4 @@
-# Abschlussbericht StockWatch 5.8
+# Abschlussbericht StockWatch 5.9
 
 Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 
@@ -18,7 +18,7 @@ Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | E-Mail-Versand | Testmail bestätigt. Alarm-Mail mit nachgebildetem Anbieter getestet. |
 | Dividenden | Getestet: Renditen, Teilverkauf, Split, Währung, Doppelschutz |
 | Benchmark | Getestet: gleicher Start, Einzahlungen ohne Einfluss, Dividenden, Währung, fehlende Daten |
-| CSV-Import | Getestet mit selbst geschriebenen Beispielen für fünf Formate. Echte Exportdateien offen. |
+| CSV-Import | Getestet mit selbst geschriebenen Beispielen für fünf Formate, dazu mit echten Dateien von Scalable Capital und Trade Republic. |
 | Mehrere Depots | Getestet: FIFO je Depot, Übertrag, Auswahl, Import, Sicherung, Aktualisieren von 5.4 ohne veränderte Buchung. Im echten Projekt offen. |
 | Verrechnungskonto | Getestet mit nachgerechneten Beispielen. Im echten Betrieb offen. |
 | Sparpläne | Getestet: Termine, handelsfreie Tage, Bruchstücke, kein doppeltes Buchen auf zwei Geräten. Mit echten Kursen offen. |
@@ -31,13 +31,13 @@ Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Anmeldung in zwei Schritten | Getestet mit echten zeitbasierten Codes gegen einen nachgebildeten Anmeldedienst; die Sperre selbst auf echtem PostgreSQL. Im echten Projekt offen. |
 | Automatische Sicherung | Getestet mit echtem Zeitplaner (pg_cron): Inhalt wie die Datei, die letzten acht, Wiederherstellen mit Vorschau. Im echten Projekt offen. |
 | Start vom Symbol, Offline-Ansicht | Getestet in Chromium: letzter Stand mit Datum, Buchen gesperrt, abgelaufene Anmeldung, Löschen beim Abmelden. Auf echten Geräten offen. |
-| Push | Getestet: Verschlüsselung am Beispiel der Norm, Versand an einen nachgebildeten Push-Dienst, Ersatz per E-Mail. Auf einem echten iPhone offen. |
+| Push | Getestet: Verschlüsselung am Beispiel der Norm, Versand an einen nachgebildeten Push-Dienst, Ersatz per E-Mail. Testnachricht auf einem echten iPhone vom Nutzer bestätigt. |
 | Hinweis auf neue Version | Getestet: erscheint, Neuladen wechselt, alte Dateien verschwinden |
 | Fehlerprotokoll | Getestet: ohne Beträge und Namen, begrenzt, nach 30 Tagen leer |
 | Sicherheit | Getestet: fremde Daten unsichtbar, Serverfunktionen gesperrt, keine Schlüssel in der Auslieferung, `npm audit` ohne Fund |
 | Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit, alle Bedienungstests in Chromium, Firefox und WebKit. Echte Geräte offen. |
 | Design | Getestet: Hell, Alternativ und Dunkel auf 12 Ansichten, je 1.107 Texte gegen ihren Hintergrund gemessen, Umschalten, Speichern, reduzierte Bewegung. Beschreibung in [DESIGN](DESIGN.md) |
-| Tests | 377 von 377 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
+| Tests | 387 von 387 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
 | Bekannte Einschränkungen | siehe unten |
 
 ## Einstufung der vorhandenen Funktionen vor Version 4.3

@@ -186,6 +186,14 @@ export interface Row {
   ignored: string | null
   problems: string[]
   hints: string[]
+  /** Umzug oder Kapitalmaßnahme mit Vorzeichen der Stückzahl; settle() deutet sie im Zusammenhang */
+  event?: { type: 'move' | 'action'; shares: string; price: string } | undefined
+  /** Zahlung mit Minus: Stornierung einer früheren */
+  reversal?: boolean
+  /** später vom Broker storniert */
+  cancelled?: boolean
+  /** Auftragsnummer der Datei */
+  order: string
 }
 const MINOR: Record<string, string> = { GBX: 'GBP', GBp: 'GBP', ILA: 'ILS', ZAc: 'ZAR' }
 type Reading = { kind: Kind } | { ignored: string } | { problem: string }
@@ -212,7 +220,7 @@ export function fingerprint(s: string): string {
 }
 export function readRows(t: Table, m: Mapping, o: Options): Row[] {
   const seen = new Map<string, number>()
-  return t.rows.map(({ line, cells }) => {
+  return settle(t.rows.map(({ line, cells }) => {
     const cell = (f: FieldKey) => (m[f] == null ? '' : (cells[m[f]!] ?? '').trim())
     const problems: string[] = [], hints: string[] = []
     const number = (f: FieldKey) => { try { return readNumber(cell(f), o.numbers) } catch (e) { problems.push(`${FIELDS[f]}: ${(e as Error).message}`); return null } }
@@ -253,10 +261,81 @@ export function readRows(t: Table, m: Mapping, o: Options): Row[] {
     return {
       line, kind, date: when?.date ?? '', time: time ? `${time[1]!.padStart(2, '0')}:${time[2]}` : when?.time ?? null, security: isin || symbol || wkn || name, symbol, isin, wkn, name,
       quantity, price, amount, ratio: abs(ratio), currency, fx: zero(abs(fx)) ? '' : abs(fx), fee: abs(fee) || '0', tax: abs(tax) || '0', note: cell('note'),
-      ref: `csv:${fingerprint(`${key}#${n}`)}`, repeated: n > 1, ignored, problems: ignored ? [] : problems, hints: ignored ? [] : hints,
+      ref: `csv:${fingerprint(`${key}#${n}`)}`, repeated: n > 1, ignored, problems: ignored ? [] : problems, hints: ignored ? [] : hints, order: cell('ref'),
+      event: ignored || !q || q === '0' ? undefined : /^security transfer$/i.test(cell('kind')) ? { type: 'move', shares: q, price: abs(p) } : /^(corporate action|kapitalma(ß|ss)nahme)$/i.test(cell('kind')) ? { type: 'action', shares: q, price: abs(p) } : undefined,
+      reversal: kind === 'dividend' && !!a?.startsWith('-'),
     }
-  })
+  }))
 }
+
+// ---------- Umzug, Kapitalmaßnahmen, Stornos ----------
+/** glattes Verhältnis im Bereich, das runden kann: 9.862 bis 10.400 ergibt 10.000. Sonst null. */
+function roundest(lo: number, hi: number): number | null {
+  if (!(lo > 0) || hi / lo > 1.1) return null
+  for (let step = 10 ** Math.floor(Math.log10(hi)); step >= 1; step /= 10) for (const s of [step, step / 2]) { const n = Math.ceil(lo / s - 1e-9) * s; if (Number.isInteger(n) && n > 1 && n <= hi + 1e-9) return n }
+  return null
+}
+const digits = (s: string) => (s.split('.')[1] ?? '').length
+const word = (s: string) => /[a-zäöüß0-9]{3,}/i.exec(s)?.[0].toLowerCase() ?? ''
+const show = (s: string | number) => String(s).replace('-', '').replace('.', ',')
+/** Zeilen, die nur zusammen einen Sinn ergeben. Was nicht eindeutig ist, bleibt zur Prüfung stehen. */
+function settle(rows: Row[]): Row[] {
+  const skip = (r: Row, why: string) => { r.ignored = why; r.problems = []; r.hints = [] }
+  const group = (list: Row[], by: (r: Row) => string) => { const m = new Map<string, Row[]>(); for (const r of list) m.set(by(r), [...(m.get(by(r)) ?? []), r]); return [...m.values()] }
+  const sum = (l: Row[]) => l.reduce((s, r) => s.add(r.event!.shares), dec(0))
+  for (const l of group(rows.filter(r => r.event?.type === 'move'), r => r.security)) if (sum(l).isZero()) l.forEach(r => skip(r, 'Umzug zu einer anderen Verwahrstelle, der Bestand bleibt gleich'))
+
+  // Stornierte Zahlungen: erst über die Auftragsnummer, sonst die letzte mit demselben Betrag
+  for (const r of rows.filter(x => x.reversal && !x.ignored)) {
+    const same = rows.filter(x => x.kind === 'dividend' && !x.ignored && !x.reversal && x.security === r.security && x.currency === r.currency && x.date <= r.date && dec(x.amount || 0).sub(r.amount || 0).abs().lte(0.005))
+    const hit = same.find(x => x.order && r.order.endsWith(x.order)) ?? same.sort((a, b) => (a.date < b.date ? 1 : -1))[0]
+    if (!hit) continue
+    hit.cancelled = true; skip(hit, `Vom Broker am ${r.date.split('-').reverse().join('.')} storniert`); skip(r, `Stornierung der Zahlung vom ${hit.date.split('-').reverse().join('.')}`)
+  }
+
+  let open = rows.filter(r => r.event?.type === 'action')
+  // Buchung und Gegenbuchung heben sich auf; Paare vom selben Tag zuerst
+  for (const near of [true, false]) for (const r of open.filter(x => x.event!.shares.startsWith('-'))) {
+    const twin = open.find(x => !x.ignored && !r.ignored && x.security === r.security && x.event!.shares === r.event!.shares.slice(1) && (!near || x.date === r.date))
+    if (twin) for (const x of [r, twin]) skip(x, 'Kapitalmaßnahme mit Gegenbuchung, der Bestand bleibt gleich')
+  }
+  open = open.filter(r => !r.ignored).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+  const asSplit = (r: Row, ratio: string, hint: string) => Object.assign(r, { kind: 'split', ratio, quantity: '', price: '', amount: '', fee: '0', tax: '0', problems: [], hints: [hint] })
+  const ratioOf = new Map<Row, string>()
+  const held = (security: string, date: string) => {
+    let q = dec(0)
+    const list = rows.filter(r => !r.ignored && r.security === security && r.date && r.date <= date && (r.kind === 'buy' || r.kind === 'sell' || ratioOf.has(r))).sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
+    for (const r of list) { const s = ratioOf.get(r); if (s) q = q.mul(s); else if (r.date < date) q = r.kind === 'buy' ? q.add(r.quantity || 0) : q.sub(r.quantity || 0) }
+    return q
+  }
+  for (const day of group(open, r => r.date)) {
+    const out = day.filter(r => r.event!.shares.startsWith('-')), into = day.filter(r => !r.event!.shares.startsWith('-'))
+    const swap = out.length === 1 && into.length === 1 && out[0]!.security !== into[0]!.security ? [out[0]!, into[0]!] as const : null
+    if (swap) {
+      const [from, to] = swap, a = Number(from.event!.shares.slice(1)), b = Number(to.event!.shares), unit = 10 ** -digits(to.event!.shares), text = `${show(from.event!.shares)} Stück ${from.name || from.security} wurden ${show(to.event!.shares)} Stück ${to.name || to.security}`
+      if (word(from.name) && word(from.name) === word(to.name)) {
+        const merge = b < a, n = merge ? (Number.isInteger(a / b) ? a / b : roundest(a / (b + unit), a / Math.max(b - unit / 2, unit / 2))) : Number.isInteger(b / a) ? b / a : roundest((b - unit / 2) / a, (b + unit) / a)
+        if (n) {
+          const ratio = merge ? dec(1).div(n).toDecimalPlaces(10).toFixed() : String(n)
+          asSplit(from, ratio, `Aus der Datei abgeleitet: ${text}. Das entspricht ${merge ? `${n.toLocaleString('de-DE')} zu 1` : `1 zu ${n.toLocaleString('de-DE')}`}. Bitte prüfen.`); ratioOf.set(from, ratio); skip(to, 'Im Aktiensplit der alten Aktie enthalten'); continue
+        }
+      }
+      for (const r of swap) r.problems = [`Umtausch: ${text}. Das lässt sich nicht eindeutig buchen. Zeile auslassen oder die Art selbst festlegen.`]
+      continue
+    }
+    for (const l of group(into, r => r.security)) {
+      const had = held(l[0]!.security, l[0]!.date), plus = sum(l)
+      const factor = had.gt(0) ? had.add(plus).div(had) : dec(0), simple = [1, 2, 3, 4, 5, 10].some(k => factor.mul(k).sub(factor.mul(k).round()).abs().lt(1e-6))
+      if (!had.gt(0) || !simple || out.some(r => r.security === l[0]!.security) || l.some(r => Number(r.event!.price || 0) !== 0)) { for (const r of l) r.problems = [`Kapitalmaßnahme: ${show(r.event!.shares)} Stück zugebucht. Das lässt sich nicht eindeutig buchen. Bitte beim Broker nachsehen.`]; continue }
+      const ratio = factor.toDecimalPlaces(10).toFixed(); asSplit(l[0]!, ratio, `Aus der Datei abgeleitet: ${show(had.toFixed())} Stück vorher, ${show(plus.toFixed())} kostenlos dazu, also 1 zu ${show(ratio)}. Bitte prüfen.`); ratioOf.set(l[0]!, ratio)
+      l.slice(1).forEach(r => skip(r, 'Im Aktiensplit vom selben Tag enthalten'))
+    }
+    for (const r of out) if (!r.problems[0]?.startsWith('Umtausch')) r.problems = [`Kapitalmaßnahme: ${show(r.event!.shares)} Stück ausgebucht. Das lässt sich nicht eindeutig buchen. Bitte beim Broker nachsehen.`]
+  }
+  return rows
+}
+/** ISINs, die die Suche der Kursquelle nicht kennt (geprüft am 28.12.2026) */
+export const KNOWN: Record<string, string> = { US02079K3059: 'ABEA.DE' }
 
 // ---------- Prüfung gegen Bestand und Kursquelle ----------
 export type State = 'ready' | 'problem' | 'duplicate' | 'imported' | 'ignored'
@@ -280,6 +359,7 @@ export function check(rows: Row[], picks: Record<string, SecurityDraft | null | 
   const bySecurity = new Map<string, Transaction[]>()
   for (const t of existing.transactions) { const l = bySecurity.get(t.security_id); if (l) l.push(t); else bySecurity.set(t.security_id, [t]) }
   return rows.map((row): Checked => {
+    if (row.cancelled && refs.has(row.ref)) return { row, state: 'imported', messages: ['Schon importiert, der Broker hat diese Zahlung aber storniert. Bitte unter „Buchungen“ löschen.'], tx: null }
     if (row.ignored) return { row, state: 'ignored', messages: [row.ignored], tx: null }
     if (refs.has(row.ref)) return { row, state: 'imported', messages: ['Wurde schon importiert.'], tx: null }
     const bad = [...row.problems], messages = [...row.hints], pick = picks[row.security]

@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 28. Dezember 2026, Version 5.8, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
+Stand 28. Dezember 2026, Version 5.9, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 214 | 0 |
+| Rechenkern, Import, Anbieterformate | 223 | 0 |
 | Datenbank auf echtem PostgreSQL | 77 | 0 |
-| Browser (Chromium) | 86 | 0 |
-| **Summe** | **377** | **0** |
+| Browser (Chromium) | 87 | 0 |
+| **Summe** | **387** | **0** |
 
-Der Browserlauf umfasst 81 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 81 Tests am Desktop, in WebKit alle 86. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 82 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 82 Tests am Desktop, in WebKit alle 87. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 
@@ -62,12 +62,12 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 
 ## Nicht getestet
 
-- **Push auf einem echten iPhone**, Offline-Ansicht und Hinweis auf eine neue Version auf echten Geräten
+- Offline-Ansicht und Hinweis auf eine neue Version auf echten Geräten
 - **Neuerungen aus 5.7 und 5.8 im echten Supabase-Projekt**, von 5.4 und 5.5 die automatische Sicherung, der QR-Code mit einer echten Authenticator-App
 - **Vorschläge für das Land**: gegen einen nachgebildeten Finnhub-Dienst geprüft, nicht mit echtem Schlüssel. Branche und Wertpapierart wurden für einzelne Aktien und einen ETF an der echten Quelle angesehen.
 - **Termine für Quartalszahlen**: Aufbau laut Dokumentation von Finnhub, nicht mit echtem Schlüssel geprüft. **Druck** nur als PDF aus Chromium, nicht am iPhone oder auf Papier.
 - **Alarm mit echtem Kurs** von der Auslösung bis zur E-Mail und der Zeitplan an einem Werktag
-- **Exportdateien echter Broker**: Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen
+- **Exportdateien echter Broker**: Scalable Capital und Trade Republic mit den Dateien des Nutzers geprüft, die Stückzahlen stimmen mit dem Depot überein. Die übrigen Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen
 - **Marktvergleich, Dividendenrendite und Tageskurse in der App mit echten Kursen**: Das Antwortformat der Quelle wurde angesehen und stimmt, die Anzeige nicht geprüft
 - **Zwei echte Geräte** gegen das echte Projekt, Passwort zurücksetzen
 - **Echte Smartphones und Safari unter iOS**: nur über WebKit angenähert. Screenreader.

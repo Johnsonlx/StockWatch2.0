@@ -54,14 +54,12 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 28. Dezember 2026, Version 5.8)
+## Noch offen (Stand 28. Dezember 2026, Version 5.9)
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
 - Alarm mit einem echten Kurs an einem Handelstag
-- CSV-Export des eigenen Brokers
 - Branche, Land und Zielgewichte im echten Supabase-Projekt; Land über einen echten Finnhub-Schlüssel
 - Verlusttöpfe und Teilfreistellung gegen eine echte Steuerbescheinigung, Jahresbericht am iPhone drucken, Quartalstermine mit echtem Finnhub-Schlüssel
 - Charts, Marktvergleich und Dividendenvorschau mit echten Kursen
-- Push auf einem echten iPhone, Funktion `market` ab 5.8 im echten Supabase-Projekt
 - Offline-Ansicht und Hinweis auf eine neue Version auf echten Smartphones
