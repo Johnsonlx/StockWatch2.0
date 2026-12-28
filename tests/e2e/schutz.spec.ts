@@ -16,6 +16,7 @@ async function login(page: Page, email = '') {
 const seed = (page: Page, email: string) => sql(page, `with u as (select id from auth.users where email='${email}'), s as (insert into public.securities (user_id,symbol,name,currency) select id,'SAP.DE','SAP SE','EUR' from u returning id, user_id) insert into public.transactions (id,user_id,security_id,kind,trade_date,quantity,price,currency,fx_rate) select gen_random_uuid(), user_id, id, 'buy', '2026-01-05', 10, 150, 'EUR', 1 from s returning 1 as ok`)
 test.beforeEach(async ({ page }) => { await page.request.post('/__mock', { data: { cut: false, down: false, fxDown: false, mailDown: false, price: {}, clearCache: true } }) })
 
+// Ohne Bildschirmfotos: Dafür fügt Playwright in WebKit selbst eine Formatierung ein, die der Schutz sperrt. Die übrigen Tests sehen über diese eine Meldung hinweg, hier zählt jeder Verstoß.
 test('Fremder Code und fremde Server sind gesperrt, die App selbst meldet keinen Verstoß', async ({ page }) => {
   await page.addInitScript(() => { const w = window as unknown as { hits: string[] }; w.hits = []; document.addEventListener('securitypolicyviolation', e => w.hits.push(`${e.effectiveDirective} ${e.blockedURI}`)) })
   const hits = () => page.evaluate(() => (window as unknown as { hits: string[] }).hits)

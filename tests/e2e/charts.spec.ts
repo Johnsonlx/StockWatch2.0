@@ -14,7 +14,7 @@ async function login(page: Page) {
 const find = async (page: Page, text: string) => { await page.getByRole('main').getByRole('combobox').fill(text); await page.getByRole('main').getByRole('option').first().click() }
 test.beforeEach(async ({ page }) => {
   await mock(page, { down: false, fxDown: false, mailDown: false, price: {}, clearCache: true }); await sql(page, 'truncate public.alerts')
-  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|interactive-widget/.test(m.text())) errors.push(m.text()) }); (page as Page & { errors: string[] }).errors = errors
+  const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|interactive-widget|Refused to apply a stylesheet/.test(m.text())) errors.push(m.text()) }); (page as Page & { errors: string[] }).errors = errors
 })
 test.afterEach(async ({ page }) => { expect((page as Page & { errors: string[] }).errors).toEqual([]) })
 
