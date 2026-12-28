@@ -80,8 +80,8 @@ test('Dividenden: Übersicht, Renditen, Schutz vor doppelter Buchung, Freibetrag
   await page.getByRole('link', { name: 'Freibetrag' }).click()
   await expect(fact(page, 'Erfasste Erträge')).toHaveText('180,00 €'); await expect(page.locator('.big')).toHaveText('820,00 €') // Verkauf 5 × 20 + 80
   await page.getByLabel('Freibetrag in EUR').fill('2000'); await page.getByLabel('Weitere Kapitalerträge in EUR').fill('120,50'); await page.getByLabel('Laut Bank ausgeschöpft in EUR').fill('250')
-  await page.getByRole('button', { name: 'Speichern' }).click(); await expect(page.locator('.big')).toHaveText('1.699,50 €')
-  await page.reload(); await expect(page.locator('.big')).toHaveText('1.699,50 €'); await expect(page.locator('.lead')).toContainText('danach noch frei: 1.750,00 €')
+  await page.getByRole('button', { name: 'Speichern' }).click(); await expect(page.locator('.big')).toHaveText('1.750,00 €')
+  await page.reload(); await expect(page.locator('.big')).toHaveText('1.750,00 €'); await expect(page.locator('.lead')).toContainText('nach StockWatch noch frei: 1.699,50 €')
 })
 
 const SCALABLE = 'date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency\n2026-02-03;10:11:12;Executed;R1;SAP;Security;Buy;DE0007164600;5;100,50;-502,50;0,99;0,00;EUR\n2026-03-04;10:11:12;Executed;R2;SAP;Security;Sell;DE0007164600;2;120,00;240,00;0,99;5,00;EUR\n2026-05-13;01:00:00;Executed;R3;SAP;Cash;Distribution;DE0007164600;;;11,75;0,00;3,10;EUR\n2026-05-14;01:00:00;Executed;R4;Einzahlung;Cash;Deposit;;;;100,00;0,00;0,00;EUR\n2026-05-15;01:00:00;Executed;R5;SAP;Security;Buy;DE0007164600;;abc;;0,00;0,00;EUR\n'
@@ -151,7 +151,7 @@ test('Privatmodus: keine Beträge in keiner Ansicht, Prozente bleiben, Daten unv
   await expect(page.locator('.big')).toHaveText('•••••• €'); await page.getByText('Weitere Kennzahlen').click()
   const id = await page.locator('section[aria-labelledby=groesste] li a').first().getAttribute('href')
   // Geldbeträge in Euro dürfen nur noch als Börsenkurs vorkommen
-  for (const h of ['', 'portfolio', id!.slice(2), 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'buchungen']) {
+  for (const h of ['', 'portfolio', id!.slice(2), 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen']) {
     await goto(page, h); await page.waitForTimeout(400)
     for (const s of await page.locator('details').all()) await s.evaluate(e => { (e as HTMLDetailsElement).open = true })
     const leaks = await page.evaluate(() => {
@@ -185,7 +185,7 @@ test('Neue Seiten auf 320 und 390 px ohne Überlauf', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click()
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 844 })
-    for (const h of ['', 'portfolio', 'charts', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'watchlist/alarme', 'import']) { await goto(page, h); await page.waitForTimeout(300); await noOverflow(page); if (width === 390) await page.screenshot({ path: `/tmp/m-${h.replace('/', '-') || 'start'}.png`, fullPage: true }) }
+    for (const h of ['', 'portfolio', 'charts', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'watchlist/alarme', 'import']) { await goto(page, h); await page.waitForTimeout(300); await noOverflow(page); if (width === 390) await page.screenshot({ path: `/tmp/m-${h.replace('/', '-') || 'start'}.png`, fullPage: true }) }
     await goto(page, 'import'); await csv(page, 'scalable.csv', SCALABLE.replaceAll('DE0007164600', 'NLE.DEMO').replaceAll('\nSAP', '')); await page.waitForTimeout(500); await noOverflow(page); if (width === 390) await page.screenshot({ path: '/tmp/m-import2.png', fullPage: true })
     await goto(page, '')
     await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible(); await noOverflow(page); await page.reload(); await page.getByRole('button', { name: 'Demo ansehen' }).click()

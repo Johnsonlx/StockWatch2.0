@@ -11,7 +11,7 @@ export const sell = (d: string, q: number | string, p: number | string, o: Parti
 export const move = (d: string, q: number | string, from: string, to: string, o: Partial<Transaction> = {}) => tx({ kind: 'transfer', trade_date: d, quantity: s(q), depot_id: from, to_depot_id: to, ...o })
 export const split = (d: string, r: number | string) => tx({ kind: 'split', trade_date: d, ratio: s(r) })
 export const div = (d: string, a: number, o: Partial<Transaction> = {}) => tx({ kind: 'dividend', trade_date: d, amount: s(a), ...o })
-export const sec = (o: Partial<Security> = {}): Security => ({ id: 's1', symbol: 'AAA.DE', name: 'AAA', currency: 'EUR', exchange: 'XETRA', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, created_at: '', updated_at: '', ...o })
+export const sec = (o: Partial<Security> = {}): Security => ({ id: 's1', symbol: 'AAA.DE', name: 'AAA', currency: 'EUR', exchange: 'XETRA', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, tax_class: null, created_at: '', updated_at: '', ...o })
 export const quote = (o: Partial<Quote> = {}): Quote => ({ symbol: 'AAA.DE', name: 'AAA', exchange: 'XETRA', currency: 'EUR', price: 100, previousClose: 100, asOf: '2026-01-10T16:00:00Z', source: 'Test', stale: false, ...o })
 export const hist = (closes: [string, number][], o: Partial<History> = {}): History => ({ symbol: 'AAA.DE', currency: 'EUR', closes, splits: [], ...o })
 export const main: DepotInfo = { id: 'd1', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: '' }

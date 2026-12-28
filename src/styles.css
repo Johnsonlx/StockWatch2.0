@@ -101,6 +101,8 @@ nav a[aria-current]{color:var(--accent);background:var(--accent-soft);font-weigh
 .tools{position:sticky;bottom:-.9rem;display:flex;gap:.2rem;margin:auto 0 -.9rem;padding:var(--s2) 0 .9rem;background:inherit}
 @media (pointer:coarse){nav a{min-height:44px}}
 @media (min-width:64.01rem) and (max-height:52rem){.top{gap:.7rem;padding-top:.9rem}.top nav{gap:.5rem}.top nav a{min-height:36px}.nav-group>span{padding-bottom:0}}
+/* vierzehn Bereiche auch auf dem kleinen Notebook ohne Scrollen */
+@media (min-width:64.01rem) and (max-height:50rem){.top{gap:.4rem;padding-top:.6rem;padding-bottom:.6rem}.top nav{gap:.2rem}.nav-group>span{line-height:1.25}}
 .page{min-width:0;min-height:100%}
 .page:has(.dash){background:var(--dash)}
 .themes{display:flex;gap:2px;margin-right:auto;padding:0}
@@ -494,3 +496,26 @@ main>*{animation:fade .16s}
 /* Handy quer: Logo, Reiter und Schalter teilen sich eine Zeile */
 @media (min-width:46.01rem) and (max-width:64rem) and (max-height:30rem){.top{flex-wrap:nowrap;padding-top:0}.brand{margin-right:.8rem}.top nav{order:1;flex:1 1 0}}
 @media (max-height:30rem){dialog{max-height:100dvh}.dialog-body.tall{min-height:0}.dialog-head{padding-top:.2rem;padding-bottom:.2rem}}
+
+/* ---------- Jahresbericht und Druck ---------- */
+.estimate{font-size:var(--t-xl);line-height:1.2;font-weight:660}
+.calc .total td,tfoot td{font-weight:620;border-top:2px solid var(--line)}
+.calc.wide td:first-child{overflow-wrap:anywhere}
+.calc.wide+.hint,.scroll+.hint{margin-top:.6rem}
+@media (max-width:25rem){.subnav a{padding:0 .65rem}}
+@media print{
+  @page{size:A4;margin:14mm 12mm}
+  .top,.subnav,.skip,.demo-bar,.toasts,.no-print,.depot-picker,button{display:none!important}
+  .app,.page,main{display:block;margin:0;padding:0;max-width:none;min-height:0}
+  main>section{padding:0;margin:0 0 6mm;border:0;box-shadow:none;break-inside:auto}
+  main>*{animation:none}
+  main .facts{grid-template-columns:repeat(4,minmax(0,1fr))}
+  main .notice{border:1px solid var(--line);padding:.4rem .6rem}
+  .scroll{overflow:visible}
+  main table{width:100%}
+  main tr,main h2,.fact{break-inside:avoid}
+  main h2{break-after:avoid}
+  main thead{display:table-header-group}
+  main tfoot{display:table-row-group}
+  main th,main td{padding:.25rem .3rem}
+}

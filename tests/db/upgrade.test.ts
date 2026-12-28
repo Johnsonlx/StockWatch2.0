@@ -32,3 +32,14 @@ it('Aktualisieren von 5.5: vorhandene Aktien, Buchungen und Kennung bleiben glei
     expect((await db.pool.query('select sector, country, asset_class, target_weight from public.securities')).rows).toEqual([{ sector: null, country: null, asset_class: null, target_weight: null }])
   } finally { await db.stop() }
 }, 60_000)
+
+it('Aktualisieren von 5.6: vorhandene Werte bleiben gleich, Steuerangaben sind leer', async () => {
+  const db = await startPostgres(55435, 7)
+  try {
+    const u = (await db.pool.query(`insert into auth.users (email) values ('u') returning id`)).rows[0].id
+    await asRole(db.pool, 'authenticated', u, c => c.query('select public.record_transaction($1, $2)', [{ symbol: 'S', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: '2026-01-10', quantity: '3', price: '10', currency: 'EUR', fx_rate: '1' }]))
+    await asRole(db.pool, 'authenticated', u, c => c.query(`update public.securities set sector = 'Energy', target_weight = 40 where symbol = 'S'`)); await asRole(db.pool, 'authenticated', u, c => c.query('insert into public.tax_years (year, bank_used) values (2026, 250)'))
+    const snap = async () => [(await db.pool.query(`select (to_jsonb(s) - 'tax_class')::text x from public.securities s`)).rows, (await db.pool.query('select to_jsonb(t)::text x from public.transactions t')).rows, (await db.pool.query(`select (to_jsonb(y) - '{bank_loss_shares,bank_loss_other}'::text[])::text x from public.tax_years y`)).rows]
+    const before = await snap(); for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[7]}`, 'utf8')); expect(await snap()).toEqual(before)
+  } finally { await db.stop() }
+}, 60_000)

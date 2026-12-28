@@ -21,9 +21,13 @@ export interface Security {
   asset_class: string | null
   /** Zielanteil in % am Gesamtdepot, null = kein Ziel */
   target_weight: Num | null
+  /** steuerliche Einordnung (tax.ts); null = aus der Anlageklasse */
+  tax_class: string | null
   created_at: string
   updated_at: string
 }
+/** Angekündigter Termin für Quartalszahlen; bmo vor, amc nach Handelsschluss in den USA */
+export interface EarningsDate { date: IsoDate; hour: string | null }
 /** Vorschlag der Quelle in ihrer eigenen Schreibweise */
 export interface Profile { type: string | null; sector: string | null; country: string | null }
 
@@ -82,7 +86,7 @@ export interface SavingsPlan {
 export interface PlanRun { plan_id: string; due_date: IsoDate; status: 'booked' | 'skipped'; transaction_id: string | null }
 
 export type SecurityDraft = Pick<Security, 'symbol' | 'name' | 'currency' | 'exchange'> &
-  Partial<Pick<Security, 'watched' | 'sell_target' | 'buy_target' | 'note' | 'sector' | 'country' | 'asset_class' | 'target_weight'>>
+  Partial<Pick<Security, 'watched' | 'sell_target' | 'buy_target' | 'note' | 'sector' | 'country' | 'asset_class' | 'target_weight' | 'tax_class'>>
 export type TransactionDraft = Omit<Transaction, 'security_id' | 'created_at' | 'updated_at'>
 
 export interface Quote {
@@ -128,7 +132,7 @@ export interface Alert {
   mail_error: string | null
   created_at: string
 }
-export interface TaxYear { year: number; allowance: Num; external: Num; bank_used: Num | null; /** erteilte Freistellungsaufträge, Summe */ orders?: Num | null; /** einbehaltene ausländische Quellensteuer, nur zur Information */ foreign_tax?: Num | null; note: string }
+export interface TaxYear { year: number; allowance: Num; external: Num; bank_used: Num | null; /** erteilte Freistellungsaufträge, Summe */ orders?: Num | null; /** einbehaltene ausländische Quellensteuer, nur zur Information */ foreign_tax?: Num | null; /** Verlusttöpfe laut Bank am Jahresende, null = es gilt die Berechnung */ bank_loss_shares?: Num | null; bank_loss_other?: Num | null; note: string }
 export interface Prefs {
   benchmark?: { symbol: string; name: string }
   /** vom Nutzer als schon eingerechnet bestätigte Splits, SYMBOL|Datum */

@@ -47,10 +47,10 @@ export function concentration(a: Allocation): Concentration {
   const hhi = s.reduce((x, y) => x + (y.share / 100) ** 2, 0)
   const notes: string[] = [], list = (x: Slice[]) => x.map(y => `${y.name} (${Math.round(y.share)}\u00a0%)`).join(', ')
   const high = s.filter(x => levelOf(x.share) === 'high'), raised = s.filter(x => levelOf(x.share) === 'raised')
-  if (high.length) notes.push(`Ab ${LIMITS.high} % des Depots: ${list(high)}. Ein Kurseinbruch dort trifft das ganze Depot spürbar.`)
-  if (raised.length) notes.push(`Ab ${LIMITS.raised} % des Depots: ${list(raised)}.`)
-  if (s.length > 5 && top3 >= LIMITS.top3) notes.push(`Die drei größten Positionen machen ${Math.round(top3)} % aus.`)
-  for (const c of a.currencies) if (c.key !== 'EUR' && c.share >= LIMITS.foreign) notes.push(`${Math.round(c.share)} % werden in ${c.key} gehandelt. Der Wechselkurs wirkt sich entsprechend stark aus.`)
+  if (high.length) notes.push(`Ab ${LIMITS.high}\u00a0% des Depots: ${list(high)}. Ein Kurseinbruch dort trifft das ganze Depot spürbar.`)
+  if (raised.length) notes.push(`Ab ${LIMITS.raised}\u00a0% des Depots: ${list(raised)}.`)
+  if (s.length > 5 && top3 >= LIMITS.top3) notes.push(`Die drei größten Positionen machen ${Math.round(top3)}\u00a0% aus.`)
+  for (const c of a.currencies) if (c.key !== 'EUR' && c.share >= LIMITS.foreign) notes.push(`${Math.round(c.share)}\u00a0% werden in ${c.key} gehandelt. Der Wechselkurs wirkt sich entsprechend stark aus.`)
   return { top3, effective: hhi > 0 ? 1 / hhi : 0, notes }
 }
 

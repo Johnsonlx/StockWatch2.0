@@ -10,7 +10,7 @@ type Item = { path: string; label: string; icon: IconName; /** auf kleinen Gerä
 const NAV: { title?: string; items: Item[] }[] = [
   { items: [{ path: '', label: 'Dashboard', icon: 'home' }, { path: 'portfolio', label: 'Portfolio', icon: 'depot' }, { path: 'charts', label: 'Charts', icon: 'line' }] },
   { title: 'Beobachten', items: [{ path: 'watchlist', label: 'Watchlist', icon: 'star' }, { path: 'watchlist/alarme', label: 'Kursalarme', icon: 'bell', extra: true }] },
-  { title: 'Auswerten', items: [{ path: 'auswertung', label: 'Trades', icon: 'chart', extra: true }, { path: 'auswertung/dividenden', label: 'Dividenden', icon: 'coins', extra: true }, { path: 'auswertung/freibetrag', label: 'Freibetrag', icon: 'percent', extra: true }] },
+  { title: 'Auswerten', items: [{ path: 'auswertung', label: 'Trades', icon: 'chart', extra: true }, { path: 'auswertung/dividenden', label: 'Dividenden', icon: 'coins', extra: true }, { path: 'auswertung/freibetrag', label: 'Freibetrag', icon: 'percent', extra: true }, { path: 'auswertung/bericht', label: 'Jahresbericht', icon: 'report', extra: true }] },
   { title: 'Verwalten', items: [{ path: 'depots', label: 'Depots', icon: 'wallet', extra: true }, { path: 'sparplaene', label: 'Sparpläne', icon: 'repeat', extra: true }, { path: 'buchungen', label: 'Buchungen', icon: 'list', extra: true }, { path: 'import', label: 'CSV-Import', icon: 'import', extra: true }, { path: 'einstellungen', label: 'Einstellungen', icon: 'gear', extra: true }] },
 ]
 const ITEMS = NAV.flatMap(g => g.items)
@@ -20,7 +20,7 @@ function currentPath(page: string, id?: string) {
   return ITEMS.some(i => i.path === full) ? full : ITEMS.some(i => i.path === page) ? page : ''
 }
 /** Seiten, die sich nach dem gewählten Depot richten */
-const BY_DEPOT = ['', 'portfolio', 'auswertung', 'auswertung/dividenden', 'buchungen']
+const BY_DEPOT = ['', 'portfolio', 'auswertung', 'auswertung/dividenden', 'auswertung/bericht', 'buchungen']
 export const Logo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#0d1c42" /><path d="M10 45 24 32l10 7 20-23v31H10z" fill="#9cd5ff" opacity=".25" /><path d="M10 45 24 32l10 7 20-23" fill="none" stroke="#9cd5ff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
 
 export function Shell({ page, id, children, leaveDemo }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined }) {

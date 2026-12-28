@@ -24,6 +24,7 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Datenbank: immer eine neue Datei in `supabase/migrations`, bestehende nie ändern. Supabase lehnt UPDATE und DELETE ohne WHERE ab. Jede neue Tabelle braucht `own_rows` und `mfa_gate`. Ändert sich das Sicherungsformat, auch `build_backup` angleichen.
 - Nach Änderungen an `supabase/functions/market` auch `supabase/market-einfuegen.ts` angleichen. Das ist dieselbe Funktion in einer Datei zum Einfügen im Supabase-Dashboard.
 - Branche, Land und Anlageklasse nur über `classify()` lesen. Vorschläge nie in die Datenbank schreiben, eigene Angaben haben Vorrang.
+- Steuerregeln nur in `LAW`, `SOURCES` und `CHECKED` in `src/core/tax.ts`, jede Änderung mit amtlicher Fundstelle. Werte der Bank haben Vorrang.
 - Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Alle drei Designs (Hell, Alternativ, Dunkel) und das Hauptfeld im Dashboard prüfen.
 
 ## Prüfen
@@ -48,12 +49,13 @@ Die Kursanbieter sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 28. Dezember 2026, Version 5.6)
+## Noch offen (Stand 28. Dezember 2026, Version 5.7)
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
 - Alarm mit einem echten Kurs an einem Handelstag
 - CSV-Export des eigenen Brokers
 - Branche, Land und Zielgewichte im echten Supabase-Projekt; Land über einen echten Finnhub-Schlüssel
-- Charts, Marktvergleich, Dividendenrendite und Risikokennzahlen mit echten Kursen
+- Verlusttöpfe und Teilfreistellung gegen eine echte Steuerbescheinigung, Jahresbericht am iPhone drucken, Quartalstermine mit echtem Finnhub-Schlüssel
+- Charts, Marktvergleich und Dividendenvorschau mit echten Kursen
 - Firefox, echte Smartphones

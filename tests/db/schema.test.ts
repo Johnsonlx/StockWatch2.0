@@ -150,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -299,16 +299,16 @@ describe('Wöchentliche Sicherung 5.4', () => {
   it('hat genau den Inhalt der heruntergeladenen Datei', async () => {
     await record(a, { price: '1.123456789012', trade_time: '09:30' }); await record(a, { kind: 'sell', quantity: '2.50', trade_date: '2026-01-02' }); await record(a, { kind: 'split', trade_date: '2026-01-02', quantity: null, price: null, ratio: '2' })
     const sid = await record(a, { currency: 'USD', fx_rate: '1.0850', note: 'ä"\\' }, { ...S, symbol: 'AAPL', currency: 'USD' })
-    await as(a, c => c.query(`update public.securities set sell_target = 250.50, watched = true, sector = 'Technology', country = 'US', asset_class = 'stock', target_weight = 12.50 where id = $1`, [sid])); await as(a, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 300.10)`, [sid]))
-    await as(a, c => c.query(`insert into public.tax_years (year, allowance, external) values (2026, 1000, 12.5)`)); await as(a, c => c.query(`select public.save_prefs('{"splitsOk":["X"]}')`)); await as(a, c => c.query(`select public.save_alert_email('a@b.de')`))
+    await as(a, c => c.query(`update public.securities set sell_target = 250.50, watched = true, sector = 'Technology', country = 'US', asset_class = 'stock', target_weight = 12.50, tax_class = 'equity' where id = $1`, [sid])); await as(a, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 300.10)`, [sid]))
+    await as(a, c => c.query(`insert into public.tax_years (year, allowance, external, bank_loss_shares) values (2026, 1000, 12.5, 300.10)`)); await as(a, c => c.query(`select public.save_prefs('{"splitsOk":["X"]}')`)); await as(a, c => c.query(`select public.save_alert_email('a@b.de')`))
     await fill(a)
     await run(); const [b1] = await list(a), { makeBackup, readBackup } = await import('../../src/core/transfer')
     const rows = async (q: string) => (await as(a, c => c.query(q))).rows
-    const secs = await rows('select id, symbol, name, currency, exchange, watched, sell_target::text, buy_target::text, note, sector, country, asset_class, target_weight::text from public.securities order by id')
+    const secs = await rows('select id, symbol, name, currency, exchange, watched, sell_target::text, buy_target::text, note, sector, country, asset_class, target_weight::text, tax_class from public.securities order by id')
     const txs = await rows('select id, security_id, kind, trade_date, trade_time::text, quantity::text, price::text, amount::text, ratio::text, currency, fx_rate::text, fee::text, tax::text, note, import_ref, created_at, depot_id, to_depot_id from public.transactions order by id')
     const depots = await rows('select id, name, is_main, archived, cash_since, import_ref, created_at from public.depots'), cash = await rows('select id, depot_id, kind, entry_date, amount::text, tax::text, note, import_ref, created_at from public.cash_entries')
     const plans = await rows('select id, security_id, depot_id, amount::text, fee::text, rhythm, start_date, end_date, active, import_ref, created_at from public.savings_plans'), runs = await rows('select plan_id, due_date, status, transaction_id from public.plan_runs')
-    const x = { prefs: { splitsOk: ['X'] }, alertEmail: 'a@b.de', taxYears: [{ year: 2026, allowance: '1000', external: '12.5', bank_used: null, orders: null, foreign_tax: null, note: '' }], alerts: await rows('select security_id, kind, price::text, enabled from public.alerts'), lastRun: null, lastResult: null }
+    const x = { prefs: { splitsOk: ['X'] }, alertEmail: 'a@b.de', taxYears: [{ year: 2026, allowance: '1000', external: '12.5', bank_used: null, orders: null, foreign_tax: null, bank_loss_shares: '300.1', bank_loss_other: null, note: '' }], alerts: await rows('select security_id, kind, price::text, enabled from public.alerts'), lastRun: null, lastResult: null }
     const file = JSON.parse(JSON.stringify(makeBackup({ securities: secs, transactions: txs, depots, cash, plans, runs }, b1.payload.exported, x as never)))
     expect(b1.payload).toEqual(file); expect(readBackup(b1.payload).transactions).toHaveLength(7); expect(b1.payload.cash).toHaveLength(2); expect(b1.payload.plans[0].runs).toHaveLength(2); expect([b1.securities, b1.transactions]).toEqual([3, 7]); expect(b1.bytes).toBeGreaterThan(500)
   })
@@ -410,5 +410,19 @@ describe('Einordnung und Zielgewichte 5.6', () => {
   it('Kennung ändert sich, damit andere Geräte es mitbekommen; alte Sicherung und App 5.5 funktionieren weiter', async () => {
     const id = await record(a, {}), v = async () => (await as(a, c => c.query('select public.depot_version() v'))).rows[0].v, one = await v(); await as(a, c => c.query(`update public.securities set target_weight = 5 where id = '${id}'`)); expect(await v()).not.toBe(one)
     await as(b, c => c.query('select public.import_data($1::jsonb, $2::jsonb)', [JSON.stringify([{ ...S, watched: true, sell_target: '5', buy_target: null, note: 'x' }]), '[]'])); expect((await sec(b))[0]).toMatchObject({ sector: null, target_weight: null })
+  })
+})
+
+describe('Steuerangaben 5.7', () => {
+  it('Wiederherstellen überträgt Fondsart und Verlusttöpfe, Vorhandenes bleibt; unmögliche Werte werden abgelehnt', async () => {
+    const id = await record(a, {}); await as(a, c => c.query(`update public.securities set tax_class = 'mixed' where id = '${id}'`)); await as(a, c => c.query('insert into public.tax_years (year, bank_loss_shares, bank_loss_other) values (2025, 500, 20.5), (2026, 1, 2)'))
+    const k = (await db.pool.query('select public.build_backup($1) r', [a])).rows[0].r; await as(b, c => c.query('insert into public.tax_years (year, bank_loss_shares) values (2026, 9)'))
+    await as(b, c => c.query('select public.import_data($1::jsonb, $2::jsonb)', [JSON.stringify(k.securities), '[]'])); await as(b, c => c.query('select public.restore_extras($1::jsonb)', [JSON.stringify(k.extras)]))
+    expect((await as(b, c => c.query('select tax_class from public.securities'))).rows).toEqual([{ tax_class: 'mixed' }]); expect((await as(b, c => c.query('select year, bank_loss_shares::text s, bank_loss_other::text o from public.tax_years order by year'))).rows).toEqual([{ year: 2025, s: '500', o: '20.5' }, { year: 2026, s: '9', o: null }])
+    await expect(as(a, c => c.query(`update public.securities set tax_class = 'x' where id = '${id}'`))).rejects.toMatchObject({ code: '23514' }); await expect(as(a, c => c.query('update public.tax_years set bank_loss_other = -1 where year = 2026'))).rejects.toMatchObject({ code: '23514' })
+  })
+  it('alte Sicherung ohne die Angaben und App 5.6 funktionieren weiter', async () => {
+    await as(a, c => c.query('select public.import_data($1::jsonb, $2::jsonb)', [JSON.stringify([{ ...S, watched: true, note: '', sector: 'Energy' }]), '[]'])); await as(a, c => c.query('select public.restore_extras($1::jsonb)', [JSON.stringify({ tax_years: [{ year: 2024, allowance: '1000', external: '0' }] })]))
+    expect((await as(a, c => c.query('select bank_loss_shares from public.tax_years'))).rows).toEqual([{ bank_loss_shares: null }]); await as(a, c => c.query('insert into public.tax_years (year, allowance) values (2024, 900) on conflict (user_id, year) do update set allowance = excluded.allowance'))
   })
 })

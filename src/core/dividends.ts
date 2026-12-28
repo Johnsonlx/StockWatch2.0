@@ -67,3 +67,36 @@ export function similarDividend(txs: Transaction[], t: { id?: string; trade_date
   const eur = (x: { amount: string | null; fx_rate: string }) => dec(x.amount).div(dec(x.fx_rate))
   return txs.find(x => x.kind === 'dividend' && x.id !== t.id && Math.abs(Date.parse(x.trade_date) - Date.parse(t.trade_date)) <= 10 * DAY && eur(x).sub(eur(t)).abs().lte(eur(t).mul(0.35))) ?? null
 }
+
+export interface Expected { position: Position; /** geschätzter Ex-Tag bzw. Zahltag */ date: string; amount: Dec; perShare: number; currency: string; source: 'market' | 'own' }
+const nextYear = (d: string) => new Date(Date.UTC(Number(d.slice(0, 4)) + 1, Number(d.slice(5, 7)) - 1, Number(d.slice(8, 10)))).toISOString().slice(0, 10)
+/** Zahlungen der letzten 365 Tage. Fällt durch einen verschobenen Termin eine zu viel hinein, entfällt die älteste. */
+function lastCycle<T extends { date: string }>(items: T[], today: string): T[] {
+  const list = items.filter(x => x.date <= today && x.date > minus(today, 366)).sort((a, b) => (a.date < b.date ? -1 : 1))
+  while (list.length > 1) {
+    const gaps = list.slice(1).map((x, i) => (Date.parse(x.date) - Date.parse(list[i]!.date)) / DAY).sort((a, b) => a - b), gap = gaps[Math.floor(gaps.length / 2)]!
+    if (list.length * gap <= 365 + gap / 2) break
+    list.shift()
+  }
+  return list
+}
+/**
+ * Schätzung für die nächsten zwölf Monate: Zahlungen des letzten Jahres je Aktie x heutiger Bestand, ein Jahr später, zum heutigen Währungskurs.
+ * Grundlage ist die Kursquelle, ohne deren Angaben die eigenen Buchungen. `unknown`: für diese Aktien gibt es beides nicht.
+ */
+export function forecast(positions: Position[], history: Record<string, History>, today: string): { items: Expected[]; total: Dec; unknown: Position[] } {
+  const items: Expected[] = [], unknown: Position[] = []
+  for (const position of positions) {
+    const { ledger: l, quote, fx } = position, h = history[position.security.symbol]
+    if (!l.quantity.gt(0)) continue
+    if (h?.dividends && fx && quote?.currency === h.currency) {
+      for (const d of lastCycle(h.dividends.map(([date, v]) => ({ date, v })), today)) items.push({ position, date: nextYear(d.date), perShare: d.v, currency: h.currency, amount: l.quantity.mul(d.v).div(fx), source: 'market' })
+    } else {
+      const own = lastCycle(l.income, today).map(i => ({ i, q: entitledShares(position.transactions, i.date, h, i.depotId) })).filter(x => x.q.gt(0))
+      if (!own.length) unknown.push(position)
+      for (const { i, q } of own) items.push({ position, date: nextYear(i.date), perShare: i.gross.div(q).toNumber(), currency: 'EUR', amount: i.gross.div(q).mul(l.quantity), source: 'own' })
+    }
+  }
+  items.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.position.security.name.localeCompare(b.position.security.name, 'de')))
+  return { items, total: sum(items.map(i => i.amount)), unknown }
+}

@@ -114,9 +114,41 @@ Depot: zeitgewichtete Rendite wie oben. Vergleichswert: Schlusskurse in EUR, Aus
 - Rendite am Kurs = Ausschüttungen des letzten Jahres laut Kursquelle ÷ aktueller Kurs; Werte über 25 % werden nicht angezeigt
 - „Letztes Jahr“ = 350 Tage, ersatzweise die letzte Zahlung innerhalb von 400 Tagen. So zählen bei leicht verschobenen Terminen nicht zwei Jahreszahlungen.
 
-## Sparer-Pauschbetrag (Orientierung)
+### Vorschau auf zwölf Monate
 
-Erfasste Erträge = max(0, Verkaufsgewinne − Verkaufsverluste) + Dividenden brutto + eigene Angabe zu weiteren Erträgen. Ein Verlustüberhang mindert Dividenden nicht. Teilfreistellung, Vorabpauschale, Verlusttöpfe und Quellensteuer sind nicht berücksichtigt.
+Schätzung = Ausschüttungen der letzten 365 Tage je Aktie × heutiger Bestand ÷ heutiger Währungskurs, Termin ein Jahr später. Beispiel: 1,20 € am 4. Mai 2026, 10 Stück: rund **12 € um den 4. Mai 2027**.
+
+- Fällt durch einen verschobenen Termin eine Zahlung zu viel in das Jahr, entfällt die älteste: Anzahl × mittlerer Abstand darf höchstens 365 Tage plus einen halben Abstand ergeben.
+- Liefert die Kursquelle keine Ausschüttungen, gelten die eigenen Buchungen je dividendenberechtigter Aktie. Gibt es beides nicht, wird die Aktie als nicht enthalten genannt.
+- Ex-Tage sind abgeleitet, nicht angekündigt. Quartalstermine stammen von Finnhub und sind keine Schätzung von StockWatch.
+
+## Sparer-Pauschbetrag, Verlusttöpfe und Teilfreistellung (Orientierung)
+
+Keine Steuerberechnung und keine Beratung. Regeln an amtlichen Quellen geprüft am 28.12.2026, je Jahr hinterlegt in `LAW` und `SOURCES` in `src/core/tax.ts`:
+
+| Regel | Fundstelle |
+|---|---|
+| Pauschbetrag je Person: 801 € bis 2022, 1.000 € ab 2023; höchstens so hoch wie die Erträge nach Verlustverrechnung | § 20 Abs. 9 EStG |
+| Verluste aus Aktien nur mit Gewinnen aus Aktien, Übertrag ins Folgejahr | § 20 Abs. 6 Satz 2 und 4 EStG |
+| Diese Beschränkung ist verfassungswidrig, gilt bis zu einer Neuregelung weiter, längstens für Erträge bis Ende 2027 | BVerfG 17.11.2026, 2 BvL 3/21 |
+| Verlusttopf und Verlustbescheinigung der Bank | § 43a Abs. 3 EStG |
+| Teilfreistellung ab 2018: Aktienfonds 30 %, Mischfonds 15 %, Immobilienfonds 60 %, Auslands-Immobilienfonds 80 %; kürzt auch Verluste | §§ 20, 21 InvStG |
+
+Ablauf je Jahr, über alle Depots zusammen:
+
+1. **Aktien** = Gewinne − Verluste − Aktienverluste aus dem Vorjahr. Ein Minus bleibt im Aktientopf und geht ins nächste Jahr.
+2. **Übriges** = Verkäufe von Fonds und Sonstigem + Dividenden + Zinsen + eigene Angabe − übrige Verluste aus dem Vorjahr. Bei Fonds zählt nur der Teil nach Teilfreistellung. Ein Minus mindert auch Aktiengewinne, der Rest geht ins nächste Jahr.
+3. **Erfasste Erträge** = Summe, mindestens 0. Erst danach kommt der Pauschbetrag.
+
+Beispiel: 2024 Aktienverlust 500 €, Dividende 300 €: Erträge **300 €**, Aktientopf 500 €. 2025 Aktiengewinn 200 €: Erträge **0 €**, Topf 300 €. 2026 Aktiengewinn 1.000 €: Erträge **700 €**, noch frei 300 €.
+
+- Eigene Werte der Bank (ausgeschöpfter Betrag, Töpfe am Jahresende) haben Vorrang; der berechnete Wert steht daneben. Ein eingetragener Topf gilt auch für den Übertrag ins Folgejahr.
+- Einordnung: eigene Angabe, sonst aus der Anlageklasse, ohne Angabe Aktie. Bei Fonds wird keine Teilfreistellung angenommen, bis die Fondsart gewählt ist. Kryptowährungen zählen nicht.
+- Nicht berücksichtigt: Vorabpauschale, Quellensteuer, Aktien von vor 2009, Fonds von vor 2018, Töpfe je Bank.
+
+## Jahresbericht
+
+`src/core/report.ts` rechnet nichts neu, sondern fasst dieselben Verkäufe, Dividenden und Tageswerte zusammen wie die übrigen Seiten. Beginn = letzter Stand vor dem 1. Januar, Ende = letzter Stand im Jahr. Ergebnis im Jahr = Ende − Beginn − Zuflüsse + Abflüsse.
 
 ## Rundung
 

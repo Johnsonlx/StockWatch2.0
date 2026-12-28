@@ -71,6 +71,12 @@ export function parseProfile(json: any, wanted: string): { type: string | null; 
   const q = (Array.isArray(json?.quotes) ? json.quotes : []).find((x: any) => String(x?.symbol).toUpperCase() === wanted)
   return { type: typeof q?.quoteType === 'string' ? q.quoteType : null, sector: typeof q?.sector === 'string' && q.sector ? q.sector : null }
 }
+/** Termine für Quartalszahlen des genau gleichen Symbols, der nächste zuerst */
+export function parseEarnings(json: any, wanted: string): { date: string; hour: string | null }[] {
+  return (Array.isArray(json?.earningsCalendar) ? json.earningsCalendar : [])
+    .filter((x: any) => x?.symbol === wanted && /^\d{4}-\d{2}-\d{2}$/.test(x?.date)).map((x: any) => ({ date: x.date, hour: ['bmo', 'amc', 'dmh'].includes(x.hour) ? x.hour : null }))
+    .sort((a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : 1))
+}
 export const parseCountry = (json: any): string | null => (typeof json?.country === 'string' && /^[A-Z]{2}$/.test(json.country) ? json.country : null)
 export function parseFx(json: any, currency: string): Series {
   if (json?.base !== 'EUR' || typeof json.rates !== 'object') throw new Error('Frankfurter: unerwartete Antwort')

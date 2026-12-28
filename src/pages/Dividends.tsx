@@ -8,6 +8,7 @@ import { useHistory } from '../data/hooks'
 import { download, Fact } from '../ui/basics'
 import { BarChart } from '../ui/charts'
 import { useDepotView } from '../ui/depotView'
+import { Forecast } from '../ui/Forecast'
 import { TransactionForm } from '../ui/TransactionForm'
 
 const sum = (xs: Dec[]) => xs.reduce<Dec>((s, x) => s.add(x), dec(0))
@@ -35,6 +36,7 @@ export function Dividends() {
           <dl className="facts"><Fact label="Netto" hint="nach erfassten Steuern und Gebühren">{eur(net)}</Fact><Fact label="Steuern auf Dividenden" hint="soweit erfasst">{eur(gross.sub(net))}</Fact>
             <Fact label="Rendite auf Kaufwert" hint="offene Aktien, Zahlungen des letzten Jahres">{cost.gt(0) ? pct(yearly.div(cost).mul(100)) : '–'}</Fact></dl></section>
         <section aria-labelledby="dz"><h2 id="dz">{unit === 'year' ? 'Entwicklung je Jahr' : `Monate ${span}`}</h2><BarChart sensitive bars={bars} head={[unit === 'year' ? 'Jahr' : 'Monat', 'Brutto']} label={`Dividenden je ${unit === 'year' ? 'Jahr' : 'Monat'}, Summe ${eur(gross)}`} /></section></>}
+      {open.length > 0 && <Forecast d={d} history={history.data?.history} loading={history.isPending} />}
       {rows.length > 0 && <section aria-labelledby="da"><h2 id="da">Nach Aktie</h2><div className="scroll"><table><thead><tr><th>Aktie</th><th className="r">Zahlungen</th><th className="r">Brutto</th><th className="r">Netto</th><th className="r">Je Aktie im letzten Jahr</th><th className="r">Rendite auf Kaufwert</th><th className="r">Rendite am Kurs</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.position.security.id}><td><a href={`#/aktie/${r.position.security.id}`}>{r.position.security.name}</a>{!r.position.ledger.quantity.gt(0) && <small className="quiet"> verkauft</small>}</td><td className="r">{r.count}</td><td className="r">{eur(r.gross)}</td><td className="r">{eur(r.net)}</td><td className="r">{r.perShare ? money(r.perShare, 'EUR') : '–'}</td><td className="r">{pct(r.yieldOnCost)}</td><td className="r">{pct(r.marketYield)}</td></tr>)}</tbody></table></div>
         <p className="hint"><b>Rendite auf Kaufwert:</b> deine Brutto-Dividenden je Aktie im letzten Jahr geteilt durch deinen Kaufwert je Aktie. Teilverkäufe verfälschen den Wert nicht, weil je Aktie gerechnet wird. <b>Rendite am Kurs:</b> Ausschüttung des letzten Jahres laut Yahoo Finance geteilt durch den aktuellen Kurs.

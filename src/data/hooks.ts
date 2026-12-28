@@ -36,7 +36,7 @@ export function useDepot(view: string | null = null) {
   const positions = useMemo(() => buildPositions(securities, every, quotes.data?.quotes ?? {}, fx.data?.rates ?? {}, today, depotId), [securities, every, quotes.data, fx.data, today, depotId])
   return {
     depot, quotes, fx, securities, transactions, every, positions, today, from, depots, depotId, book,
-    extended: depot.data?.extended ?? false, classified: depot.data?.classified ?? false, plans: depot.data?.plans ?? NONE, runs: depot.data?.runs ?? NONE,
+    extended: depot.data?.extended ?? false, classified: depot.data?.classified ?? false, taxed: depot.data?.taxed ?? false, plans: depot.data?.plans ?? NONE, runs: depot.data?.runs ?? NONE,
     /** ohne archivierte, für neue Buchungen */
     active: useMemo(() => depots.filter(d => !d.archived), [depots]),
     main: depots.find(d => d.is_main)?.id ?? '',
@@ -57,8 +57,8 @@ export type DepotState = ReturnType<typeof useDepot>
 export function useHistory(d: Pick<DepotState, 'securities' | 'every' | 'from'>) {
   const store = useStore()
   const symbols = useMemo(() => { const used = new Set(d.every.map(t => t.security_id)); return d.securities.filter(s => used.has(s.id)).map(s => s.symbol).sort() }, [d.securities, d.every])
-  // mindestens 45 Tage, damit auch ein junges Depot Mini-Kurven zeigt
-  const early = todayIso(new Date(Date.now() - 45 * 86_400_000)), from = d.from < early ? d.from : early
+  // mindestens 400 Tage: Mini-Kurven und die Ausschüttungen des letzten Jahres, auch bei jungem Depot
+  const early = todayIso(new Date(Date.now() - 400 * 86_400_000)), from = d.from < early ? d.from : early
   return useQuery({ queryKey: ['history', symbols, from], queryFn: () => store.history(symbols, from), enabled: symbols.length > 0, staleTime: 3_600_000, placeholderData: keepPreviousData })
 }
 export function useSeries(d: DepotState) {
@@ -79,6 +79,11 @@ export function useClasses(securities: Security[]) {
   return { profiles: q.data ?? EMPTY, loading: q.isPending && symbols.length > 0, ready: !!q.data, failed: !!q.error }
 }
 const EMPTY: Record<string, Profile> = {}
+
+export function useEarnings(symbols: string[]) {
+  const store = useStore(), list = [...symbols].sort()
+  return useQuery({ queryKey: ['earnings', list], queryFn: () => store.earnings(list), enabled: list.length > 0, staleTime: 3_600_000, placeholderData: keepPreviousData })
+}
 
 /** Speichern -> Erfolgsmeldung -> Daten neu laden; Fehler werden verständlich angezeigt. */
 export function useSave<A>(run: (store: Store, a: A) => Promise<unknown>, done?: string | ((a: A) => string)) {

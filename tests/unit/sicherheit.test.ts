@@ -33,7 +33,7 @@ describe('Vorschau vor dem Löschen', () => {
 })
 
 describe('Vorschau vor dem Wiederherstellen', () => {
-  const sec = (id: string, symbol: string): Security => ({ id, symbol, name: symbol, currency: 'EUR', exchange: '', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, created_at: '', updated_at: '' })
+  const sec = (id: string, symbol: string): Security => ({ id, symbol, name: symbol, currency: 'EUR', exchange: '', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, tax_class: null, created_at: '', updated_at: '' })
   const a = sec('s1', 'A'), b = sec('s2', 'B')
   const t1 = { ...buy('2026-01-02', 10, '100'), security_id: 's1' }, t2 = { ...buy('2026-01-03', 5, '20'), security_id: 's2' }, t3 = { ...buy('2026-01-04', 1, '7'), security_id: 's1', import_ref: 'csv:1' }
   const x: Extras = { prefs: {}, alertEmail: null, taxYears: [{ year: 2026, allowance: '1000', external: '0', bank_used: null, note: '' }], alerts: [], lastRun: null, lastResult: null }

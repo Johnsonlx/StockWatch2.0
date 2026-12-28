@@ -1,12 +1,12 @@
 import { isPrivate, MASK } from '../core/format'
 import type { DepotData, ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
-import type { Alert, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, Profile, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
+import type { Alert, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, Profile, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
-export interface Depot extends DepotData { /** false, solange die Datenbank noch keine Depots kennt */ extended: boolean; /** false, solange die Spalten für Einordnung und Zielgewichte fehlen */ classified: boolean }
+export interface Depot extends DepotData { /** false, solange die Datenbank noch keine Depots kennt */ extended: boolean; /** false, solange die Spalten für Einordnung und Zielgewichte fehlen */ classified: boolean; /** false, solange die Spalten für die Steuer fehlen */ taxed: boolean }
 export type DepotDraft = Pick<DepotInfo, 'id' | 'name' | 'archived' | 'cash_since'>
 export type CashDraft = Omit<CashEntry, 'import_ref' | 'created_at'>
 export type PlanDraft = Omit<SavingsPlan, 'import_ref' | 'created_at'>
-export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note' | 'sector' | 'country' | 'asset_class' | 'target_weight'>>
+export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note' | 'sector' | 'country' | 'asset_class' | 'target_weight' | 'tax_class'>>
 type Errors = Record<string, string>
 
 /** Einzige Schnittstelle zwischen Oberfläche und Datenhaltung. */
@@ -56,6 +56,8 @@ export interface Store {
   intraday(symbol: string, range: '1d' | '5d'): Promise<Intraday | null>
   /** Vorschläge für Branche, Land und Anlageklasse; null, solange der Kursdienst das noch nicht kann */
   profiles(symbols: string[]): Promise<Record<string, Profile> | null>
+  /** Termine für Quartalszahlen; null, solange der Kursdienst das nicht kann, `keyed` false ohne Finnhub-Schlüssel */
+  earnings(symbols: string[]): Promise<{ earnings: Record<string, EarningsDate[]>; keyed: boolean } | null>
   search(q: string): Promise<SearchHit[]>
 }
 

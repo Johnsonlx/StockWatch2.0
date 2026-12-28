@@ -6,7 +6,7 @@ const SCREENS: [string, number, number][] = [
   ['iPhone SE 1 quer', 568, 320], ['iPhone SE 3 quer', 667, 375], ['iPhone 14 quer', 844, 390], ['Pixel quer', 915, 412],
   ['Fold offen', 673, 841], ['iPad mini', 744, 1133], ['iPad', 820, 1180], ['iPad quer', 1180, 820], ['Notebook', 1366, 768], ['Full HD', 1920, 1080], ['4K', 2560, 1440],
 ]
-const PAGES = ['', 'portfolio', 'charts/SAP.DE', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'watchlist', 'watchlist/alarme', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen']
+const PAGES = ['', 'portfolio', 'charts/SAP.DE', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'watchlist', 'watchlist/alarme', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen']
 const TABS = ['Dashboard', 'Portfolio', 'Charts', 'Watchlist', 'Mehr'], RAIL = 1025
 const goto = (page: Page, h: string) => page.evaluate(x => { location.hash = '#/' + x }, h)
 
@@ -20,10 +20,10 @@ async function depot(page: Page) {
   await page.reload(); await expect(page.locator('section[aria-labelledby=groesste] li')).toHaveCount(3)
 }
 async function tabsUsable(page: Page, where: string) {
-  // Am PC stehen alle dreizehn Bereiche in der Leiste, sonst vier Reiter und „Mehr“
+  // Am PC stehen alle vierzehn Bereiche in der Leiste, sonst vier Reiter und „Mehr“
   const rail = page.viewportSize()!.width >= RAIL, nav = page.getByRole('navigation', { name: 'Hauptnavigation' })
-  if (rail) expect(await nav.getByRole('link').count()).toBe(13)
-  for (const t of rail ? ['Dashboard', 'Portfolio', 'Charts', 'Watchlist', 'Kursalarme', 'Trades', 'Dividenden', 'Freibetrag', 'Depots', 'Sparpläne', 'Buchungen', 'CSV-Import', 'Einstellungen'] : TABS) {
+  if (rail) expect(await nav.getByRole('link').count()).toBe(14)
+  for (const t of rail ? ['Dashboard', 'Portfolio', 'Charts', 'Watchlist', 'Kursalarme', 'Trades', 'Dividenden', 'Freibetrag', 'Jahresbericht', 'Depots', 'Sparpläne', 'Buchungen', 'CSV-Import', 'Einstellungen'] : TABS) {
     const link = nav.getByRole(t === 'Mehr' ? 'button' : 'link', { name: t, exact: true })
     const ok = await link.evaluate(e => { const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { in: r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight, h: r.height, hit: !!hit && e.contains(hit) } })
     expect.soft(ok.in && ok.hit, `${where}: Reiter ${t} sichtbar und antippbar ${JSON.stringify(ok)}`).toBe(true); expect(ok.h).toBeGreaterThanOrEqual(rail ? 35.5 : 43.5)

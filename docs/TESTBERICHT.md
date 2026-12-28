@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 28. Dezember 2026, Version 5.6, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
+Stand 28. Dezember 2026, Version 5.7, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 189 | 0 |
-| Datenbank auf echtem PostgreSQL | 68 | 0 |
-| Browser (Chromium) | 69 | 0 |
-| **Summe** | **326** | **0** |
+| Rechenkern, Import, Anbieterformate | 206 | 0 |
+| Datenbank auf echtem PostgreSQL | 71 | 0 |
+| Browser (Chromium) | 73 | 0 |
+| **Summe** | **350** | **0** |
 
-Der Browserlauf umfasst 64 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 68 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
 
 ## Was echt war und was nicht
 
@@ -37,6 +37,7 @@ Der Browserlauf umfasst 64 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Sicherheit | erfolgreich getestet | fremde Daten unsichtbar, ohne Anmeldung kein Zugriff, Skript-Einschleusung in einer Notiz, keine Geheimnisse in der Auslieferung, `npm audit` ohne Fund |
 | Depots, Konto, Sparpläne | erfolgreich getestet | nachgerechnete Beispiele, 300 Zufallsläufe mit einem Depot, Datenbankregeln, fremder Zugriff, gleichzeitiges Buchen, Sicherung in anderes Konto, Datenbank vor 5.5 |
 | Risiko, Einordnung, Zielgewichte | erfolgreich getestet | nachgerechnete Beispiele, Einzahlung ohne Einfluss, eigene Angabe vor Vorschlag, 300 Zufallsläufe der Verteilung, Sicherung und Wiederherstellung, Datenbank und Kursdienst vor 5.6 |
+| Steuer, Jahresbericht, Vorschau | erfolgreich getestet | nachgerechnete Beispiele zu Töpfen und Teilfreistellung, Vorrang der Bankwerte, gleiche Summen wie auf den Seiten, Druckansicht in drei Designs, Datenbank und Kursdienst vor 5.7 |
 | Anmeldung in zwei Schritten | Sperre auf echtem PostgreSQL, Anmeldedienst nachgebildet | Einrichten, Abbrechen, falscher Code, zweites Gerät, schon angemeldetes anderes Gerät, Entfernen, direkter Zugriff ohne Code, Alarmlauf |
 | Automatische Sicherung | erfolgreich getestet | echter Zeitplaner, gleicher Inhalt wie die Datei, höchstens acht, leeres Depot, Vorschau, Erinnerung |
 | Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
@@ -59,9 +60,10 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 
 ## Nicht getestet
 
-- **WebKit für 5.4 bis 5.6**: Der Browser stürzt in der Testumgebung ab, die unveränderte Version 5.3 dort ebenso. Zuletzt vollständig mit 5.2 geprüft
-- **Neuerungen aus 5.6 im echten Supabase-Projekt**, von 5.4 und 5.5 die automatische Sicherung, der QR-Code mit einer echten Authenticator-App
+- **WebKit für 5.4 bis 5.7**: Der Browser stürzt in der Testumgebung ab, die unveränderte Version 5.3 dort ebenso. Zuletzt vollständig mit 5.2 geprüft
+- **Neuerungen aus 5.7 im echten Supabase-Projekt**, von 5.4 und 5.5 die automatische Sicherung, der QR-Code mit einer echten Authenticator-App
 - **Vorschläge für das Land**: gegen einen nachgebildeten Finnhub-Dienst geprüft, nicht mit echtem Schlüssel. Branche und Wertpapierart wurden für einzelne Aktien und einen ETF an der echten Quelle angesehen.
+- **Termine für Quartalszahlen**: Aufbau laut Dokumentation von Finnhub, nicht mit echtem Schlüssel geprüft. **Druck** nur als PDF aus Chromium, nicht am iPhone oder auf Papier.
 - **Alarm mit echtem Kurs** von der Auslösung bis zur E-Mail und der Zeitplan an einem Werktag
 - **Exportdateien echter Broker**: Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen
 - **Marktvergleich, Dividendenrendite und Tageskurse in der App mit echten Kursen**: Das Antwortformat der Quelle wurde angesehen und stimmt, die Anzeige nicht geprüft

@@ -3,7 +3,7 @@
  * Hält Anbieterschlüssel vom Browser fern, umgeht fremde CORS-Proxys, speichert zwischen und
  * liefert bei Ausfällen den letzten bekannten Kurs - ausdrücklich als veraltet gekennzeichnet.
  */
-import { alertMail, type ChartData, type OpenAlert, parseCountry, parseFinnhubQuote, parseFx, parseProfile, parseSearch, parseYahooChart, parseYahooIntraday, reached, type Series, SYMBOL } from './providers.ts'
+import { alertMail, type ChartData, type OpenAlert, parseCountry, parseEarnings, parseFinnhubQuote, parseFx, parseProfile, parseSearch, parseYahooChart, parseYahooIntraday, reached, type Series, SYMBOL } from './providers.ts'
 
 const env = (k: string, d = '') => Deno.env.get(k) || d
 const BASE = env('SUPABASE_URL')
@@ -12,7 +12,7 @@ const YAHOO = env('YAHOO_BASE', 'https://query1.finance.yahoo.com')
 const FINNHUB = env('FINNHUB_BASE', 'https://finnhub.io')
 const FX = env('FX_BASE', 'https://api.frankfurter.dev')
 const FINNHUB_KEY = env('FINNHUB_API_KEY')
-const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400, profile: 30 * 86400 }
+const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400, profile: 30 * 86400, earnings: 86400 }
 
 const CORS = { 'Access-Control-Allow-Origin': env('ALLOWED_ORIGIN', '*'), 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -184,6 +184,19 @@ async function handle(b: any) {
       } catch { errors[s] = 'Kein Vorschlag verfügbar' }
     })
     return { profiles, errors }
+  }
+  if (b?.action === 'earnings') {
+    // Nur Finnhub, im kostenlosen Tarif nur Aktien an US-Börsen; ohne Schlüssel bleibt die Liste leer.
+    const symbols = symbolsOf(b.symbols, 200), earnings: Record<string, unknown> = {}
+    if (!FINNHUB_KEY) return { earnings, keyed: false, errors }
+    const own = symbols.filter(s => !/[.^=-]/.test(s)), hits = await readCache(own.map(s => `earnings:${s}`)), iso = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10)
+    await pool(own, 4, async s => {
+      try {
+        const { data } = await cached(`earnings:${s}`, TTL.earnings, async () => ({ dates: parseEarnings(await getJson('Finnhub', `${FINNHUB}/api/v1/calendar/earnings?from=${iso(0)}&to=${iso(180)}&symbol=${s}`, { 'X-Finnhub-Token': FINNHUB_KEY }), s) }), hits.get(`earnings:${s}`))
+        if (data.dates.length) earnings[s] = data.dates
+      } catch { errors[s] = 'Keine Termine verfügbar' }
+    })
+    return { earnings, keyed: true, errors }
   }
   if (b?.action === 'search') {
     const q = String(b.q ?? '').trim().slice(0, 60)

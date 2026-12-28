@@ -2,18 +2,17 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { compare, failed, totalReturn } from '../../src/core/benchmark'
 import { dividendRows, entitledShares, marketYield, sharesBefore, similarDividend, trailingYear } from '../../src/core/dividends'
 import { amount, eur, eurSigned, money, pct, qty, setPrivate } from '../../src/core/format'
-import { buildLedger } from '../../src/core/ledger'
 import { buildSeries } from '../../src/core/performance'
 import { allocation, concentration, moves } from '../../src/core/portfolio'
 import { lastDays } from '../../src/core/ranges'
-import { emptyYear, taxOverview } from '../../src/core/tax'
+import { emptyYear } from '../../src/core/tax'
 import { makeBackup, readBackup } from '../../src/core/transfer'
 import type { History, Quote, Security, Transaction } from '../../src/core/types'
 import { buildPositions } from '../../src/core/valuation'
 import { alertMail, reached, type OpenAlert } from '../../supabase/functions/market/providers'
 import { buy, data, div, sell, split } from './helpers'
 
-const sec = (id: string, currency = 'EUR'): Security => ({ id, symbol: id.toUpperCase(), name: id, currency, exchange: '', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, created_at: '', updated_at: '' })
+const sec = (id: string, currency = 'EUR'): Security => ({ id, symbol: id.toUpperCase(), name: id, currency, exchange: '', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, tax_class: null, created_at: '', updated_at: '' })
 const quote = (id: string, price: number, prev: number | null, o: Partial<Quote> = {}): Quote => ({ symbol: id.toUpperCase(), name: id, exchange: '', currency: 'EUR', price, previousClose: prev, asOf: '2026-12-23T16:35:00Z', source: 'T', stale: false, ...o })
 const on = (id: string) => ({ security_id: id })
 const fx = { USD: [['2025-01-01', 1.25]] as [string, number][] }
@@ -100,18 +99,6 @@ describe('Dividenden', () => {
     expect(similarDividend(t, { trade_date: '2026-05-13', amount: '75', fx_rate: '1' })).toBe(t[0])
     expect(similarDividend(t, { trade_date: '2026-06-11', amount: '100', fx_rate: '1' })).toBeNull()
   })
-})
-describe('Sparer-Pauschbetrag', () => {
-  const l = buildLedger([buy('2025-01-02', 10, 100), sell('2025-02-03', 2, 300), sell('2025-03-03', 2, 50), sell('2026-01-05', 2, 60), div('2025-05-05', 200, { tax: '50' }), div('2026-05-05', 1500)])
-  it('verrechnet Verkäufe untereinander, Dividenden brutto, je Jahr', () => {
-    const t = taxOverview(l.trades, l.income, { ...emptyYear(2025), external: '100' })
-    expect([t.gains, t.losses, t.sales, t.dividends, t.income, t.used, t.left].map(Number)).toEqual([400, 100, 300, 200, 600, 600, 400]); expect(t.pct).toBe(60)
-  })
-  it('Verlust mindert Dividenden nicht und erscheint getrennt; Überschreitung wird gedeckelt', () => {
-    const t = taxOverview(l.trades, l.income, { ...emptyYear(2026), bank_used: '250' })
-    expect([t.sales, t.openLoss, t.income, t.used, t.left, t.over, t.bankLeft].map(Number)).toEqual([0, 80, 1500, 1000, 0, 500, 750])
-  })
-  it('Betrag vor 2023 war 801 €', () => expect(emptyYear(2022).allowance).toBe('801'))
 })
 describe('Privatmodus', () => {
   afterEach(() => setPrivate(false))

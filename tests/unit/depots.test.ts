@@ -3,7 +3,7 @@ import { cashLines, cashSummary, type Book } from '../../src/core/cash'
 import { sharesBefore } from '../../src/core/dividends'
 import { buildLedger, change, sellable } from '../../src/core/ledger'
 import { buildSeries, irr, period, unbookedSplits } from '../../src/core/performance'
-import { emptyYear, taxOverview } from '../../src/core/tax'
+import { taxYears } from '../../src/core/tax'
 import type { CashEntry, CashKind, DepotInfo, Transaction } from '../../src/core/types'
 import { buildPositions } from '../../src/core/valuation'
 import { buy, div, hist, move, quote, sec, sell, split } from './helpers'
@@ -132,5 +132,5 @@ describe('Verrechnungskonto', () => {
     expect(irr([buy('2025-01-02', 5, 100)], 1100, '2026-01-01', b)).toBeCloseTo(10, 6)
     expect(irr([move('2025-01-02', 5, 'd1', 'd2')], 1, '2027-01-01', { ...b, depot: 'd2' })).toBeNull()
   })
-  it('gebuchte Zinsen zählen vor Steuern zum Sparer-Pauschbetrag', () => { const o = taxOverview([], [], emptyYear(2026), entries); expect([f(o.interest), f(o.income)]).toEqual(['10.00', '10.00']) })
+  it('gebuchte Zinsen zählen vor Steuern zum Sparer-Pauschbetrag', () => { const o = taxYears({ trades: [], income: [], own: [], cash: entries, kindOf: () => 'share', until: 2026 }).get(2026)!; expect([f(o.interest), f(o.income)]).toEqual(['10.00', '10.00']) })
 })

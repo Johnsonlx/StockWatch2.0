@@ -65,7 +65,7 @@ export function Security({ id }: { id: string }) {
             <div className="r">{hasMoney(t) && <b>{eur(eurValue(t))}</b>}{tr && <p><Gain v={tr.profit} p={tr.roi} /></p>}{(dec(t.fee).gt(0) || dec(t.tax).gt(0)) && <p className="hint">{[dec(t.fee).gt(0) && `Gebühr ${eur(t.fee)}`, dec(t.tax).gt(0) && `Steuer ${eur(t.tax)}`].filter(Boolean).join(', ')}</p>}</div>
             <div className="row-actions"><button className="link" onClick={() => setForm({ edit: t })}>Ändern</button><button className="link" onClick={() => setGone(t)}>Löschen</button></div></li> })}</ul>}</section>
       <SecurityAlerts s={s} />
-      <ClassForm key={[s.id, s.sector, s.country, s.asset_class].join('|')} s={s} d={d} />
+      <ClassForm key={[s.id, s.sector, s.country, s.asset_class, s.tax_class].join('|')} s={s} d={d} />
       <Notes key={[s.id, s.sell_target, s.buy_target, s.note, s.watched].join('|')} s={s} price={p.quote?.price ?? null} />
       <section><button className="link danger-text" onClick={() => setGone('all')}>Aktie mit allen Buchungen löschen</button></section>
       {form && <TransactionForm preset={{ ...form, security: s }} onClose={() => setForm(null)} />}

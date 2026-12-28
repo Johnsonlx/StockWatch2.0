@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { Alert, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, Intraday, LogEntry, PlanRun, Prefs, Profile, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
+import type { Alert, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, Intraday, LogEntry, PlanRun, Prefs, Profile, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Depot, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -9,7 +9,7 @@ export const client: SupabaseClient | null = configured ? createClient(URL!, KEY
 
 // Dezimalzahlen als Text laden, damit unterwegs keine Stelle verloren geht.
 const OLD_SEC = 'id,symbol,name,currency,exchange,watched,sell_target::text,buy_target::text,note,created_at,updated_at'
-const SEC = `${OLD_SEC},sector,country,asset_class,target_weight::text`
+const SEC_56 = `${OLD_SEC},sector,country,asset_class,target_weight::text`, SEC = `${SEC_56},tax_class`
 const OLD_TX = 'id,security_id,kind,trade_date,trade_time,quantity::text,price::text,amount::text,ratio::text,currency,fx_rate::text,fee::text,tax::text,note,import_ref,created_at,updated_at'
 const TX = `${OLD_TX},depot_id,to_depot_id`
 const DEPOT = 'id,name,is_main,archived,cash_since,import_ref,created_at'
@@ -20,7 +20,7 @@ const PAGE = 1000
 
 // `*` statt fester Spalten: funktioniert auch, bevor die Spalten aus 4.3 angelegt sind. Beträge mit Cent überstehen das ohne Verlust.
 const text = (v: unknown) => (v == null ? null : String(v))
-const toYear = (r: Record<string, unknown>): TaxYear => ({ year: Number(r.year), allowance: String(r.allowance), external: String(r.external), bank_used: text(r.bank_used), orders: text(r.orders), foreign_tax: text(r.foreign_tax), note: String(r.note ?? '') })
+const toYear = (r: Record<string, unknown>): TaxYear => ({ year: Number(r.year), allowance: String(r.allowance), external: String(r.external), bank_used: text(r.bank_used), orders: text(r.orders), foreign_tax: text(r.foreign_tax), bank_loss_shares: text(r.bank_loss_shares), bank_loss_other: text(r.bank_loss_other), note: String(r.note ?? '') })
 
 /** Ist ein Code eingerichtet, in dieser Anmeldung aber noch nicht eingegeben? Durchgesetzt wird das in der Datenbank. */
 export function needsCode(s: Session | null | undefined): boolean {
@@ -64,24 +64,23 @@ export function supabaseStore(sb: SupabaseClient): Store {
       }
       const version = v.error ? null : (v.data as string) // Datenbank ohne diese Funktion: wie bisher immer alles laden
       if (version && last?.version === version) return last.depot
-      let classified = true
-      const securities = all<Security>('securities', SEC).catch(async (e: { code?: string }) => {
-        if (e?.code !== '42703') throw e
-        // Datenbank vor Version 5.6
-        classified = false
-        return (await all<Security>('securities', OLD_SEC)).map(s => ({ ...s, sector: null, country: null, asset_class: null, target_weight: null }))
-      })
+      let classified = true, taxed = true
+      // Fehlende Spalten einer älteren Datenbank werden leer ergänzt.
+      const older = (columns: string, fill: Partial<Security>) => async (e: { code?: string }) => { if (e?.code !== '42703') throw e; return (await all<Security>('securities', columns)).map(s => ({ ...s, ...fill })) }
+      const securities = all<Security>('securities', SEC)
+        .catch(async e => { const r = await older(SEC_56, { tax_class: null })(e); taxed = false; return r })
+        .catch(async e => { const r = await older(OLD_SEC, { sector: null, country: null, asset_class: null, target_weight: null, tax_class: null })(e); classified = taxed = false; return r })
       const depot = await Promise.all([securities, all<Transaction>('transactions', TX), all<DepotInfo>('depots', DEPOT, 'created_at'), all<CashEntry>('cash_entries', CASH), all<SavingsPlan>('savings_plans', PLAN), all<PlanRun>('plan_runs', 'plan_id,due_date,status,transaction_id', 'plan_id,due_date')])
         .then(async ([securities, transactions, depots, cash, plans, runs]): Promise<Depot> => {
-          if (depots.length) return { securities, transactions, depots, cash, plans, runs, extended: true, classified }
+          if (depots.length) return { securities, transactions, depots, cash, plans, runs, extended: true, classified, taxed }
           // neues Konto: das Hauptdepot entsteht beim ersten Laden
           check(await sb.rpc('my_main_depot'))
-          return { securities, transactions, depots: await all<DepotInfo>('depots', DEPOT, 'created_at'), cash, plans, runs, extended: true, classified }
+          return { securities, transactions, depots: await all<DepotInfo>('depots', DEPOT, 'created_at'), cash, plans, runs, extended: true, classified, taxed }
         }, async (e: { code?: string }): Promise<Depot> => {
           if (!['42703', '42P01', 'PGRST204', 'PGRST205'].includes(e?.code ?? '')) throw e
           // Datenbank vor Version 5.5: alles liegt in einem Depot
           const old = await all<Transaction>('transactions', OLD_TX)
-          return { securities: await securities, transactions: old.map(t => ({ ...t, depot_id: 'main', to_depot_id: null })), depots: [{ id: 'main', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: '' }], cash: [], plans: [], runs: [], extended: false, classified }
+          return { securities: await securities, transactions: old.map(t => ({ ...t, depot_id: 'main', to_depot_id: null })), depots: [{ id: 'main', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: '' }], cash: [], plans: [], runs: [], extended: false, classified, taxed }
         })
       last = version ? { version, depot } : null
       return depot
@@ -134,7 +133,10 @@ export function supabaseStore(sb: SupabaseClient): Store {
     },
     async savePrefs(p) { check(await sb.rpc('save_prefs', { p_prefs: p })) },
     async saveAlertEmail(e) { check(await sb.rpc('save_alert_email', { p_email: e })) },
-    async saveTaxYear(y) { check(await sb.from('tax_years').upsert(y, { onConflict: 'user_id,year' })) },
+    async saveTaxYear({ bank_loss_shares, bank_loss_other, ...rest }) {
+      const y = bank_loss_shares === undefined ? rest : { ...rest, bank_loss_shares, bank_loss_other } // Datenbank vor 5.7 kennt die Spalten nicht
+      check(await sb.from('tax_years').upsert(y, { onConflict: 'user_id,year' }))
+    },
     async addAlert(a) {
       const { error } = await sb.from('alerts').insert(a)
       if (error?.code === '23505') throw new AppError('Für dieses Ziel gibt es schon einen Alarm.')
@@ -171,6 +173,10 @@ export function supabaseStore(sb: SupabaseClient): Store {
     async profiles(symbols) {
       try { return (await market<{ profiles: Record<string, Profile> }>({ action: 'profile', symbols })).profiles }
       catch (e) { if ((e as { status?: number }).status === 400) return null; throw e } // Kursdienst vor 5.6 kennt die Aktion nicht
+    },
+    async earnings(symbols) {
+      try { return await market<{ earnings: Record<string, EarningsDate[]>; keyed: boolean }>({ action: 'earnings', symbols }) }
+      catch (e) { if ((e as { status?: number }).status === 400) return null; throw e }
     },
     search: async q => (await market<{ hits: [] }>({ action: 'search', q })).hits,
   }

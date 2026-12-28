@@ -32,7 +32,7 @@ export function Allocation({ d }: { d: DepotState }) {
       {a.missing.length > 0 && <p className="hint">Ohne aktuellen Kurs nicht enthalten: {a.missing.join(', ')}.</p>}
       {a.securities.length > 1 && <div className="risk"><h3>Klumpenrisiko</h3>
         <p>{a.securities.length} Positionen, so verteilt wie <b>{num(risk.effective, 1)}</b> gleich große. Die drei größten: <b>{pct(risk.top3, 0)}</b>.</p>
-        {risk.notes.length ? <ul>{risk.notes.map(n => <li key={n}>{n}</li>)}</ul> : <p>Keine Position erreicht {LIMITS.raised} %.</p>}
-        <p className="hint">Die Schwellen von {LIMITS.raised} und {LIMITS.high} % sind Orientierungswerte. Ein breit gestreuter ETF darf deutlich größer sein als eine einzelne Aktie.</p></div>}
+        {risk.notes.length ? <ul>{risk.notes.map(n => <li key={n}>{n}</li>)}</ul> : <p>Keine Position erreicht {LIMITS.raised}{'\u00a0'}%.</p>}
+        <p className="hint">Die Schwellen von {LIMITS.raised} und {LIMITS.high}{'\u00a0'}% sind Orientierungswerte. Ein breit gestreuter ETF darf deutlich größer sein als eine einzelne Aktie.</p></div>}
     </section>)
 }

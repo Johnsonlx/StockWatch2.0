@@ -72,3 +72,12 @@
 [data-theme=alt] .night{--bg:#42367a;--surface:#42367a;--soft:#53468f;--line:#63569f;--field-line:#a79bd2;--grid:#53478d;--ink:#fbf4e8;--sub:#d3cbec;--accent:#bfe0e8;--accent-hover:#d8eef3;--on-accent:#2a2157;--accent-soft:#53468f;--pos:#8ee6bb;--neg:#ffc0bd;--c-pos:#4fc592;--c-neg:#ee8a90;--c-line:#9fd6e2;--on-line:#2a2157;--second:#efb866;--base:#b9aee0;--buy:#4fc592}
 [data-theme=dark] .night{--bg:#324a6e;--surface:#324a6e;--soft:#3d567c;--line:#506b94;--field-line:#9db0d0;--grid:#415b82;--on-line:#10203a;--accent-soft:#3d567c;--neg:#ffc2ba}
 @media (prefers-reduced-motion:reduce){:root{--fast:0s;--normal:0s}}
+/* ---------- Druck: immer dunkle Schrift auf weißem Papier, unabhängig vom gewählten Design ---------- */
+@media print{
+  :root,:root[data-theme]{
+    color-scheme:light;
+    --bg:#fff; --dash:#fff; --surface:#fff; --soft:#f1f1ee; --line:#b9b9b2; --ink:#111827; --sub:#3f4a5c;
+    --accent:#1d3f7c; --pos:#08623f; --neg:#a02c24; --warn-bg:#fff; --warn-ink:#111827; --shadow-1:none; --shadow-2:none;
+    --t-xl:1.35rem; --t-l:1.05rem; --t-m:.82rem; --t-s:.74rem; --t-xs:.7rem;
+  }
+}
