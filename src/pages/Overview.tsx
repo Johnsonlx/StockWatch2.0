@@ -23,6 +23,7 @@ export function Overview() {
   // Das ruhige Einblenden gibt es nur einmal je Sitzung, nicht bei jedem Wechsel zum Dashboard.
   const [first] = useState(() => !seen)
   useEffect(() => { seen = true }, [])
+  const nameOf = (list: string[]) => list.map(s => d.securities.find(x => x.symbol === s)?.name ?? s).join(', ')
   const t = d.totals, splits = useMissingSplits(d, history.data?.history)
   const from = useMemo(() => { const n = RANGES[range]![1]; return n === 0 ? null : n < 0 ? `${d.today.slice(0, 4)}-01-01` : todayIso(new Date(Date.now() - n * 86_400_000)) }, [range, d.today])
   const p = useMemo(() => (series ? period(series.points, from) : null), [series, from])
@@ -56,11 +57,12 @@ export function Overview() {
       <section aria-labelledby="verlauf">
         <div className="bar-head"><h2 id="verlauf">Verlauf</h2><div className="filters"><div className="segments small" role="group" aria-label="Darstellung">{[['Wert', false], ['Marktvergleich', true]].map(([l, v]) => <button key={String(l)} aria-pressed={versus === v} onClick={() => setVersus(v as boolean)}>{l}</button>)}</div><div className="segments small" role="group" aria-label="Zeitraum">{RANGES.map(([l], i) => <button key={l} aria-pressed={i === range} onClick={() => setRange(i)}>{l}</button>)}</div></div></div>
         {versus && series && p && line.length > 1 ? <Compare d={d} series={series} from={from} /> : p && line.length > 1 ? <>
+          {series!.missing.length > 0 && <p className="notice">Der Verlauf hat Lücken: Für {nameOf(series!.missing)} fehlen Kurse. Diese Tage sind ausgelassen, die Linie dazwischen ist nur verbunden.</p>}
           <p className="summary">Im Zeitraum <b className={tone(p.gain)}>{eurSigned(p.gain)}</b>, zeitgewichtete Rendite <b className={tone(p.ttwror)}>{pctSigned(p.ttwror)}</b></p>
           <LineChart sensitive points={line} format={v => eur(v)} label={`Depotwert im Verlauf, zuletzt ${eur(line.at(-1)!.value)} bei ${eur(line.at(-1)!.base)} eingesetztem Kapital`} valueName="Depotwert" baseName="Eingesetztes Kapital" />
           {cash.on && <p className="hint">Mit Verrechnungskonto zählt das Guthaben zum Depotwert und zum eingesetzten Kapital. Für die Rendite gelten nur Ein- und Auszahlungen als Geldzufluss, Steuern mindern sie.</p>}
           {series!.negative && <p className="notice">Das Verrechnungskonto war zeitweise höher im Minus, als die Aktien wert waren. Die Rendite stimmt erst, wenn die fehlenden Einzahlungen erfasst sind.</p>}
-          {series!.missing.length > 0 && <p className="hint">Tage ohne Kurs sind ausgelassen, betroffen: {series!.missing.join(', ')}.</p>}
+          {series!.own.length > 0 && <p className="hint">Für {nameOf(series!.own)} liefert die Kursquelle keinen durchgehenden Verlauf. Im Diagramm zählt an diesen Tagen dein letzter eigener Kauf- oder Verkaufskurs. Der heutige Depotwert ist davon nicht betroffen.</p>}
         </> : <p className={`placeholder${history.isFetching || d.pricing ? " loading" : ""}`}>{history.isFetching || d.pricing ? 'Kurshistorie wird geladen …' : history.error || series?.missing.length ? <>Der Verlauf lässt sich gerade nicht berechnen, weil die Kurshistorie fehlt. <button className="link" onClick={() => history.refetch()}>Erneut laden</button></> : 'Der Verlauf erscheint ab dem zweiten Handelstag.'}</p>}
         {p && line.length > 1 && !series!.negative && <Risk points={p.points} />}
       </section>

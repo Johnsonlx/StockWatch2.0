@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 28. Dezember 2026, Version 5.9, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
+Stand 28. Dezember 2026, Version 5.10, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 223 | 0 |
+| Rechenkern, Import, Anbieterformate | 225 | 0 |
 | Datenbank auf echtem PostgreSQL | 77 | 0 |
-| Browser (Chromium) | 87 | 0 |
-| **Summe** | **387** | **0** |
+| Browser (Chromium) | 88 | 0 |
+| **Summe** | **390** | **0** |
 
-Der Browserlauf umfasst 82 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 82 Tests am Desktop, in WebKit alle 87. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 83 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 83 Tests am Desktop, in WebKit alle 88. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 
@@ -51,6 +51,7 @@ Der Browserlauf umfasst 82 verschiedene Tests. Fünf davon laufen zweimal, mit D
 3. „Alle verkaufen“ verschwand genau dann, wenn zu viele Stücke eingegeben waren
 4. Fehlermeldungen lagen verdeckt hinter offenen Dialogen
 5. Buchungsformular direkt nach dem Start geöffnet: Das Speichern konnte mit einer unverständlichen Meldung scheitern, weil das Depot noch nicht geladen war (5.8, gebucht wurde dabei nichts)
+6. Ein Fondsanteil für 12,69 € ohne Kursverlauf ließ im Diagramm vier Jahre ausfallen (5.10)
 
 Nach jeder Korrektur liefen die betroffenen Tests erneut, am Ende alle.
 

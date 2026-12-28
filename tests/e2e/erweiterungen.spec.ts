@@ -244,3 +244,9 @@ test('CSV-Import: Umzug, Gratisaktien, Storno, verschwundene Aktie ohne Kurs', a
   await goto(page, ''); await expect(page.locator('main')).toContainText(/6\.000,00\s€/) // 30 × 200
   await expect(fact(page, 'Realisiert')).toHaveText('+40,00 €'); await expect(page.locator('main')).not.toContainText('Ohne Kurs und deshalb')
 })
+
+test('Verlauf bleibt vollständig, wenn ein kleiner Fondsanteil keine Kurshistorie hat', async ({ page }) => {
+  const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 150], ['FONDS.SG', 'EUR', 'buy', '2025-01-08', 1, 7], ['SAP.DE', 'EUR', 'buy', '2025-09-10', 10, 160]])
+  await expect(fact(page, 'Eingesetztes Kapital')).toBeAttached(); const v = page.locator('section[aria-labelledby=verlauf]'); await expect(v).toContainText('Für FONDS.SG', { timeout: 15_000 }); await expect(v).not.toContainText('Lücken')
+  await v.getByText('Als Tabelle').click(); expect(await v.locator('tbody tr').count()).toBeGreaterThan(20); await page.screenshot({ path: '/tmp/verlauf510.png', fullPage: false })
+})

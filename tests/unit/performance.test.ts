@@ -10,6 +10,17 @@ describe('Zeitreihe', () => {
     expect(r.ttwror).toBeCloseTo(21, 8)
     expect(r.gain).toBeCloseTo(1210 - 100 - 990, 8)
   })
+  it('Kleine Position ohne Kursverlauf unterbricht den Verlauf nicht: gerechnet wird mit dem eigenen Kaufkurs', () => {
+    // Von Hand: 10 × 100 = 1.000, dazu 1 Stück ohne Verlauf zu 7 €. 02.01.: 1.100 + 7, nach Split 1 zu 2 zwei Stück zu 3,50 €. Heute gilt der echte Kurs 6.
+    const h = { 'AAA.DE': hist([['2026-01-01', 100], ['2026-01-02', 110], ['2026-01-05', 120]]) }, b = sec({ id: 's2', symbol: 'FONDS' })
+    const r = buildSeries([sec(), b], [buy('2026-01-01', 10, 100), buy('2026-01-01', 1, 7, { security_id: 's2' }), { ...split('2026-01-02', 2), security_id: 's2' }], h, {}, '2026-01-05', { FONDS: { price: 6, currency: 'EUR' } })
+    expect(r.points.map(p => [p.date, p.value])).toEqual([['2026-01-01', 1007], ['2026-01-02', 1107], ['2026-01-05', 1212]]); expect(r.missing).toEqual([]); expect(r.own).toEqual(['FONDS'])
+  })
+  it('Ab fünf Prozent Anteil wird nicht mit dem Kaufkurs gerechnet, der Tag fehlt sichtbar', () => {
+    const h = { 'AAA.DE': hist([['2026-01-01', 100], ['2026-01-02', 110]]) }, b = sec({ id: 's2', symbol: 'FONDS' })
+    const r = buildSeries([sec(), b], [buy('2026-01-01', 1, 100), buy('2026-01-02', 1, 10, { security_id: 's2' })], h, {}, '2026-01-05', { 'AAA.DE': { price: 110, currency: 'EUR' }, FONDS: { price: 10, currency: 'EUR' } })
+    expect(r.points.map(p => p.date)).toEqual(['2026-01-01', '2026-01-05']); expect(r.missing).toEqual(['FONDS']); expect(r.own).toEqual([])
+  })
   it('Verkauf und Dividende gelten als Abfluss, nicht als Verlust', () => {
     const h = { 'AAA.DE': hist([['2026-01-01', 100], ['2026-01-02', 100], ['2026-01-05', 90]]) }
     const { points } = buildSeries([sec()], [buy('2026-01-01', 10, 100), sell('2026-01-02', 5, 100), div('2026-01-05', 50)], h, {}, '2026-01-05')
@@ -36,7 +47,7 @@ describe('Zeitreihe', () => {
   })
   it('Tage ohne Kurs werden ausgelassen und gemeldet', () => {
     const r = buildSeries([sec()], [buy('2026-01-01', 1, 100)], {}, {}, '2026-01-02')
-    expect(r).toEqual({ points: [], missing: ['AAA.DE'], negative: false })
+    expect(r).toEqual({ points: [], missing: ['AAA.DE'], own: [], negative: false })
   })
   it('aktueller Kurs ersetzt heute den Schlusskurs; Kaufwert stimmt mit dem Journal überein', () => {
     const h = { 'AAA.DE': hist([['2026-01-01', 100]]) }
