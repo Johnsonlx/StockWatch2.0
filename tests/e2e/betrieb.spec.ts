@@ -18,7 +18,7 @@ const ready = (page: Page) => page.evaluate(async () => { await navigator.servic
 const stored = (page: Page) => page.evaluate(() => new Promise<number>(ok => { const r = indexedDB.open('stockwatch-offline', 1); r.onupgradeneeded = () => r.result.createObjectStore('stand', { keyPath: 'key' }); r.onsuccess = () => { const c = r.result.transaction('stand').objectStore('stand').count(); c.onsuccess = () => { r.result.close(); ok(c.result) } } }))
 const offline = async (c: BrowserContext, off: boolean) => { await c.setOffline(off) }
 
-test.beforeEach(async ({ page }) => { await mock(page, { down: false, fxDown: false, mailDown: false, pushStatus: 201, release: '', price: {}, clearCache: true }); await sql(page, 'truncate public.alerts'); await sql(page, 'update public.alert_config set last_run = null') })
+test.beforeEach(async ({ page }) => { await mock(page, { cut: false, down: false, fxDown: false, mailDown: false, pushStatus: 201, release: '', price: {}, clearCache: true }); await sql(page, 'truncate public.alerts'); await sql(page, 'update public.alert_config set last_run = null') })
 
 test.describe('mit Service Worker', () => {
   test.use({ serviceWorkers: 'allow' })
@@ -40,9 +40,12 @@ test.describe('mit Service Worker', () => {
     await offline(context, true); await page.goto('/'); await expect(page.locator('main')).toContainText(/2\.000,00\s€/); await expect(page.getByText('Ohne Internet.')).toBeVisible()
   })
   test('Server nicht erreichbar, obwohl das Gerät Netz hat: ebenfalls letzter Stand', async ({ page }) => {
+    test.slow()
     const email = await login(page); await seed(page, email); await page.reload(); await ready(page); await expect(page.locator('main')).toContainText(/2\.000,00\s€/); await expect.poll(() => stored(page)).toBeGreaterThan(2)
-    await page.context().route(/\/(rest|functions|auth)\/v1\//, r => r.abort()); await page.reload()
+    await mock(page, { cut: true }); await page.reload()
     await expect(page.getByText('Ohne Internet.')).toBeVisible({ timeout: 20_000 }); await expect(page.locator('main')).toContainText(/2\.000,00\s€/)
+    // wieder da: ohne Zutun aktuell
+    await mock(page, { cut: false }); await expect(page.getByText('Ohne Internet.')).toHaveCount(0, { timeout: 40_000 })
   })
   test('Abmelden löscht die gespeicherten Depotdaten auf dem Gerät', async ({ page, context }) => {
     const email = await login(page); await seed(page, email); await page.reload(); await ready(page); await expect(page.locator('main')).toContainText(/2\.000,00\s€/); await expect.poll(() => stored(page)).toBeGreaterThan(2)

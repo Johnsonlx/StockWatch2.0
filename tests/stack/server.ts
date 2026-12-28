@@ -18,7 +18,7 @@ const db = await startPostgres(55432)
 
 // ---------- simulierte Kursanbieter ----------
 const DAY = 86400
-const mock = { pushStatus: 201, release: '', mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
+const mock = { cut: false, pushStatus: 201, release: '', mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
 const BOOK: Record<string, { name: string; cur: string; base: number; exch: string; split?: [string, number] }> = {
   'SAP.DE': { name: 'SAP SE', cur: 'EUR', base: 200, exch: 'XETRA' }, 'BMW.DE': { name: 'Bayerische Motoren Werke AG', cur: 'EUR', base: 80, exch: 'XETRA' },
   AAPL: { name: 'Apple Inc.', cur: 'USD', base: 220, exch: 'NasdaqGS' }, 'SHEL.L': { name: 'Shell plc', cur: 'GBp', base: 2600, exch: 'LSE' }, NVDA: { name: 'NVIDIA Corporation', cur: 'USD', base: 120, exch: 'NasdaqGS', split: ['2024-06-10', 10] },
@@ -125,6 +125,7 @@ createServer(async (req, res) => {
     if (u.pathname === '/__mails') return send(200, mails)
     if (u.pathname === '/__pushes') return send(200, pushes)
     if (u.pathname === '/__sql') return send(200, (await db.pool.query((await body(req)).sql)).rows)
+    if (mock.cut && /^\/(rest|functions|auth)\/v1\//.test(u.pathname)) return req.socket.destroy() // Server weg, Gerät hat Netz
     if (u.pathname.startsWith('/auth/v1/')) {
       const p = u.pathname.slice(9), q = async (e: string) => (await db.pool.query('select id, password from auth.users where email = $1', [e])).rows[0]
       if (p === 'signup') { const { email, password } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); const id = randomUUID(); await db.pool.query('insert into auth.users values ($1, $2, $3)', [id, email, password]); return send(200, await sess(id, email)) }
