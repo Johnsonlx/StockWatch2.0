@@ -248,7 +248,7 @@ test('CSV-Import: Umzug, Gratisaktien, Storno, verschwundene Aktie ohne Kurs', a
 test('Verlauf bleibt vollständig, wenn ein kleiner Fondsanteil keine Kurshistorie hat', async ({ page }) => {
   const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 150], ['FONDS.SG', 'EUR', 'buy', '2025-01-08', 1, 7], ['SAP.DE', 'EUR', 'buy', '2025-09-10', 10, 160]])
   await expect(fact(page, 'Eingesetztes Kapital')).toBeAttached(); const v = page.locator('section[aria-labelledby=verlauf]'); await expect(v).toContainText('Für FONDS.SG', { timeout: 15_000 }); await expect(v).not.toContainText('Lücken'); await v.getByRole('button', { name: 'Depotwert', exact: true }).click()
-  await v.getByText('Als Tabelle').click(); expect(await v.locator('tbody tr').count()).toBeGreaterThan(20); await page.screenshot({ path: '/tmp/verlauf510.png', fullPage: false })
+  await v.getByText('Als Tabelle').click(); await expect.poll(() => v.locator('tbody tr').count()).toBeGreaterThan(20)
 })
 
 test('Verlauf: Gewinn ist voreingestellt, endet beim Gesamtergebnis, die Ansicht wird gemerkt', async ({ page }) => {
