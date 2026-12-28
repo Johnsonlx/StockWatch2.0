@@ -61,7 +61,7 @@ test('Anmeldung in zwei Schritten: einrichten, anmelden, zweites Gerät, entfern
   await other.reload(); await expect(other.getByRole('heading', { name: 'Code eingeben' })).toBeVisible(); await expect(other.getByText('Noch keine Buchungen')).toHaveCount(0); await enter(other, secret); await expect(other.locator('.big')).toBeVisible()
 
   // Neue Anmeldung: Passwort allein reicht nicht, auch nicht nach dem Neuladen
-  await page.getByRole('button', { name: 'Abmelden' }).click(); await signIn(page, email); await expect(page.getByRole('heading', { name: 'Code eingeben' })).toBeVisible(); await page.reload(); await expect(page.getByRole('heading', { name: 'Code eingeben' })).toBeVisible()
+  await page.getByRole('button', { name: 'Abmelden', exact: true }).click(); await signIn(page, email); await expect(page.getByRole('heading', { name: 'Code eingeben' })).toBeVisible(); await page.reload(); await expect(page.getByRole('heading', { name: 'Code eingeben' })).toBeVisible()
   // Direkt an der Oberfläche vorbei: die Datenbank gibt nichts heraus, der Kursdienst auch nicht
   const direct = await page.evaluate(async () => { const t = JSON.parse(Object.entries(localStorage).find(([k]) => k.includes('auth-token'))![1]).access_token, h = { apikey: 'sb_publishable_test', authorization: `Bearer ${t}`, 'content-type': 'application/json' }
     return [await (await fetch('/rest/v1/transactions?select=id', { headers: h })).json(), (await fetch('/functions/v1/market', { method: 'POST', headers: h, body: '{"action":"quotes","symbols":["SAP.DE"]}' })).status] })
@@ -71,9 +71,9 @@ test('Anmeldung in zwei Schritten: einrichten, anmelden, zweites Gerät, entfern
 
   // zweite App, dann beide entfernen
   await goto(page, 'einstellungen'); await sec.getByRole('button', { name: 'Zweites Gerät einrichten' }).click(); const second = await page.locator('.secret-key').innerText(); await page.getByLabel('Ich habe den Schlüssel aufbewahrt').check(); await page.getByLabel('Code aus der App').fill(await codeFor(page, second)); await on.click(); await done(page); await expect(sec.locator('li')).toHaveCount(2)
-  await page.getByRole('button', { name: 'Abmelden' }).click(); await signIn(page, email); await expect(page.getByRole('heading', { name: 'Code eingeben' })).toBeVisible(); await enter(page, second); await goto(page, 'einstellungen')
+  await page.getByRole('button', { name: 'Abmelden', exact: true }).click(); await signIn(page, email); await expect(page.getByRole('heading', { name: 'Code eingeben' })).toBeVisible(); await enter(page, second); await goto(page, 'einstellungen')
   for (const left of [1, 0]) { await sec.getByRole('button', { name: 'Entfernen' }).first().click(); await page.getByRole('dialog').getByRole('button', { name: 'Entfernen' }).click(); await done(page); await expect(sec.locator('li')).toHaveCount(left) }
-  await page.getByRole('button', { name: 'Abmelden' }).click(); await signIn(page, email); await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible(); await expect(page.locator('h1')).toHaveCount(1)
+  await page.getByRole('button', { name: 'Abmelden', exact: true }).click(); await signIn(page, email); await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible(); await expect(page.locator('h1')).toHaveCount(1)
   await other.context().close()
 })
 

@@ -101,6 +101,7 @@ export function explain(e: unknown): string {
   if (/rate limit/i.test(m)) return 'Zu viele Versuche. Bitte einige Minuten warten.'
   if (/signups? not allowed|signup.*disabled/i.test(m)) return 'Neue Konten sind in diesem Projekt abgeschaltet.'
   if (/jwt|not authenticated/i.test(m) || x?.code === '42501') return 'Die Anmeldung ist abgelaufen. Bitte neu anmelden.'
+  if (m.startsWith('Höchstens ')) return `Nicht gespeichert: ${m}` // Mengengrenzen der Datenbank
   if (x?.code === '23514' || x?.code === '22P02') return 'Nicht gespeichert: Mindestens ein Wert ist unzulässig.'
   if (x?.code === 'PGRST202' || x?.code === 'PGRST204' || (/user_settings|tax_years|alerts|depots|cash_entries|savings_plans|plan_runs/.test(m) && (x?.code === '42P01' || x?.code === 'PGRST205'))) return NOT_EXTENDED
   if (x?.code === '42P01' || x?.code === 'PGRST205') return 'Die Datenbank ist noch nicht eingerichtet. Bitte die Migration ausführen (siehe docs/EINRICHTUNG.md).'

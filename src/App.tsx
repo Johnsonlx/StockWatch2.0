@@ -5,7 +5,7 @@ import { reportTo } from './data/errors'
 import { StoreContext } from './data/hooks'
 import { clearOffline, offlineStore, storedSession, useOffline } from './data/offline'
 import type { Store } from './data/store'
-import { client, needsCode, supabaseStore } from './data/supabase'
+import { client, needsCode, SESSION_KEY, supabaseStore } from './data/supabase'
 import { Auth, CodeStep, NewPassword, Setup } from './pages/Auth'
 import { Charts } from './pages/Charts'
 import { Bookings } from './pages/Bookings'
@@ -35,12 +35,12 @@ export function App() {
   useEffect(() => {
     if (!client) return
     // Ohne Verbindung kann Supabase eine abgelaufene Anmeldung nicht erneuern. Dann gilt die auf dem Gerät gespeicherte, solange sie nicht ungültig ist.
-    const local = () => setSession(s => s ?? storedSession() ?? s), wait = setTimeout(local, 4000)
+    const local = () => setSession(s => s ?? storedSession(SESSION_KEY) ?? s), wait = setTimeout(local, 4000)
     if (!navigator.onLine) local()
     const { data } = client.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
       if (event === 'SIGNED_OUT') void clearOffline()
-      setSession(s ?? (event === 'INITIAL_SESSION' ? storedSession() : null))
+      setSession(s ?? (event === 'INITIAL_SESSION' ? storedSession(SESSION_KEY) : null))
     })
     return () => { clearTimeout(wait); data.subscription.unsubscribe() }
   }, [])

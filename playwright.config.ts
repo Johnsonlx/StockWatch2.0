@@ -8,5 +8,5 @@ export default defineConfig({
   use: { baseURL: 'http://127.0.0.1:54330', locale: 'de-DE', timezoneId: 'Europe/Berlin', launchOptions: executablePath ? { executablePath } : {}, ...(name === 'chromium' && !executablePath ? { channel: 'chromium' } : {}), trace: 'retain-on-failure', serviceWorkers: 'block' },
   projects: [{ name: 'desktop', use: { ...desktop, viewport: { width: 1280, height: 900 } } }, // Firefox kennt die Smartphone-Nachbildung von Playwright nicht
     ...(name === 'firefox' ? [] : [{ name: 'smartphone', use: name === 'webkit' ? { ...devices['iPhone 15'] } : { ...devices['Pixel 7'] }, testMatch: /mobil/ }])],
-  webServer: { command: 'npx vite build --outDir dist-test && node tests/stack/server.ts', url: 'http://127.0.0.1:54330/__mock', timeout: 120_000, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }, env: { VITE_SUPABASE_URL: 'http://127.0.0.1:54330', VITE_SUPABASE_KEY: 'sb_publishable_test' } },
+  webServer: { command: 'npx vite build --outDir dist-test && node tests/stack/server.ts', url: 'http://127.0.0.1:54330/__mock', timeout: 120_000, gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 }, env: { VITE_SUPABASE_URL: 'http://127.0.0.1:54330', VITE_SUPABASE_KEY: 'sb_publishable_test', VITE_SIGNUP: '1' } },
 })

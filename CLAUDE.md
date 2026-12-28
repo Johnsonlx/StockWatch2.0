@@ -27,7 +27,9 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Steuerregeln nur in `LAW`, `SOURCES` und `CHECKED` in `src/core/tax.ts`, jede Änderung mit amtlicher Fundstelle. Werte der Bank haben Vorrang.
 - Schreibende Aufrufe laufen immer über den Store: `src/data/offline.ts` sperrt sie ohne Verbindung und liefert beim Lesen den letzten Stand. Neue Leseabfragen dort in `KEYS` eintragen.
 - Fehler nur über `report()` melden. `scrub()` in `src/core/errors.ts` entfernt Beträge, Namen und eigene Texte; nichts daran vorbei senden.
-- Abmelden nur über `signOut()` in `src/data/signOut.ts`, damit gespeicherte Daten und Push auf dem Gerät verschwinden.
+- Abmelden nur über `signOut()` oder `signOutEverywhere()` in `src/data/signOut.ts`, damit gespeicherte Daten und Push auf dem Gerät verschwinden.
+- Fremde Server und Skripte sperrt die Content-Security-Policy in `vite.config.ts`. Nur bewusst erweitern.
+- Neue Tabellen, in die die App schreibt, brauchen eine Obergrenze (`guard_amount`).
 - Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Alle drei Designs (Hell, Alternativ, Dunkel) und das Hauptfeld im Dashboard prüfen.
 
 ## Prüfen
@@ -54,7 +56,7 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 28. Dezember 2026, Version 5.11)
+## Noch offen (Stand 28. Dezember 2026, Version 5.12)
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
@@ -63,3 +65,4 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 - Verlusttöpfe und Teilfreistellung gegen eine echte Steuerbescheinigung, Jahresbericht am iPhone drucken, Quartalstermine mit echtem Finnhub-Schlüssel
 - Charts, Marktvergleich und Dividendenvorschau mit echten Kursen
 - Offline-Ansicht und Hinweis auf eine neue Version auf echten Smartphones
+- Überall abmelden, Mengengrenzen und Content-Security-Policy im echten Supabase-Projekt und auf dem iPhone

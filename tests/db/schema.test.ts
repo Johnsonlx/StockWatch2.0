@@ -150,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app', '20261228600000_grenzen']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -467,5 +467,32 @@ describe('Push und Fehlerprotokoll 5.8', () => {
     expect(await devices(a)).toEqual([]); await expect(push(a)).rejects.toThrow('Nicht angemeldet')
     await asRole(db.pool, 'authenticated', a, c => c.query('select public.delete_all_data()'), 'aal2')
     expect((await db.pool.query('select (select count(*) from public.push_subscriptions) + (select count(*) from public.client_errors) n')).rows[0].n).toBe('0')
+  })
+})
+
+describe('Mengengrenzen 5.12', () => {
+  const srv = (q: string, p: unknown[] = []) => asRole(db.pool, 'service_role', null, async c => (await c.query(q, p)).rows)
+  const many = (uid: string, from: number, to: number) => as(uid, c => c.query(`insert into public.securities (symbol, name, currency) select 'G' || g, 'x', 'EUR' from generate_series($1::int, $2::int) g`, [from, to]))
+  it('höchstens 2.000 Aktien je Konto; Vorhandenes bleibt änderbar, andere Konten sind nicht betroffen', async () => {
+    await many(a, 1, 2000); await expect(many(a, 2001, 2001)).rejects.toThrow('Höchstens 2000 Aktien je Konto.')
+    expect((await as(a, c => c.query(`update public.securities set note = 'x' where symbol = 'G1'`))).rowCount).toBe(1)
+    await expect(record(a, {})).rejects.toThrow('Höchstens'); await many(b, 1, 1)
+    await as(a, c => c.query(`delete from public.securities where symbol = 'G1'`)); await many(a, 2001, 2001)
+  })
+  it('höchstens 1.000 Alarme und 50 Depots', async () => {
+    const sid = await record(a, {}), add = (k: number) => as(a, c => c.query(`insert into public.alerts (security_id, kind, price) select $1, 'below', g from generate_series(1, $2::int) g`, [sid, k]))
+    await add(1000); await expect(add(1)).rejects.toThrow('Höchstens 1000 Alarme'); await db.pool.query('delete from public.alerts where user_id = $1', [a])
+    await as(b, c => c.query(`insert into public.depots (name) select 'D' || g from generate_series(1, 50) g`)); await expect(as(b, c => c.query(`insert into public.depots (name) values ('zu viel')`))).rejects.toThrow('Höchstens 50 Depots')
+  })
+  it('Kursdienst: 300 Aufrufe oder 10.000 Symbole je Minute, 20.000 Aufrufe je Tag; Altes wird entfernt', async () => {
+    const use = async (uid: string, k = 1) => (await srv('select public.use_market($1, $2) ok', [uid, k]))[0].ok as boolean
+    const slots = (calls: number, units: number, back = 0) => db.pool.query(`insert into public.market_usage select $1, date_trunc('minute', now()) + (g - $4::int) * interval '1 minute', $2, $3 from generate_series(0, 1) g on conflict (user_id, slot) do update set calls = excluded.calls, units = excluded.units`, [a, calls, units, back])
+    expect(await use(a)).toBe(true); await slots(299, 1); expect(await use(a)).toBe(true); await slots(300, 1); expect(await use(a)).toBe(false); expect(await use(b)).toBe(true)
+    await slots(1, 9900); expect(await use(a, 100)).toBe(true); await slots(1, 9900); expect(await use(a, 101)).toBe(false)
+    await slots(0, 1); await slots(10000, 1, 60); expect(await use(a)).toBe(false); await slots(9000, 1, 60); expect(await use(a)).toBe(true)
+    await db.pool.query('delete from public.market_usage where user_id = $1', [a]); await slots(5, 5, 3000); await use(a); expect((await srv('select count(*) n from public.market_usage where user_id = $1', [a]))[0].n).toBe('1')
+  })
+  it('Zähler und Funktion sind für die App unerreichbar', async () => {
+    for (const q of ['select * from public.market_usage', `delete from public.market_usage where true`, `select public.use_market('${a}', 1)`]) await expect(as(a, c => c.query(q)), q).rejects.toThrow('permission denied')
   })
 })

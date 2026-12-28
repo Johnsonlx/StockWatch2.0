@@ -36,7 +36,7 @@ test.describe('mit Service Worker', () => {
   })
   test('ohne Internet mit abgelaufener Anmeldung bleibt der letzte Stand sichtbar', async ({ page, context }) => {
     const email = await login(page); await seed(page, email); await page.reload(); await ready(page); await expect(page.locator('main')).toContainText(/2\.000,00\s€/); await expect.poll(() => stored(page)).toBeGreaterThan(2)
-    await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('-auth-token'))!, s = JSON.parse(localStorage.getItem(k)!); s.expires_at = 1000; localStorage.setItem(k, JSON.stringify(s)) })
+    await page.evaluate(() => { const k = Object.keys(localStorage).find(x => x.endsWith('-auth-token'))!, s = JSON.parse(localStorage.getItem(k)!); s.expires_at = 1000; localStorage.setItem(k, JSON.stringify(s)); localStorage.setItem('sb-000-auth-token', JSON.stringify({ ...s, user: { ...s.user, id: '00000000-0000-4000-8000-000000000000' } })) }) // zweite Zeile: Anmeldung einer anderen Seite unter derselben Adresse
     await offline(context, true); await page.goto('/'); await expect(page.locator('main')).toContainText(/2\.000,00\s€/); await expect(page.getByText('Ohne Internet.')).toBeVisible()
   })
   test('Server nicht erreichbar, obwohl das Gerät Netz hat: ebenfalls letzter Stand', async ({ page }) => {
@@ -49,7 +49,7 @@ test.describe('mit Service Worker', () => {
   })
   test('Abmelden löscht die gespeicherten Depotdaten auf dem Gerät', async ({ page, context }) => {
     const email = await login(page); await seed(page, email); await page.reload(); await ready(page); await expect(page.locator('main')).toContainText(/2\.000,00\s€/); await expect.poll(() => stored(page)).toBeGreaterThan(2)
-    await goto(page, 'einstellungen'); await page.getByRole('button', { name: 'Abmelden' }).click(); await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible()
+    await goto(page, 'einstellungen'); await page.getByRole('button', { name: 'Abmelden', exact: true }).click(); await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible()
     await page.waitForTimeout(800); expect(await stored(page)).toBe(0); await offline(context, true); await page.goto('/'); await expect(page.getByLabel('E-Mail')).toBeVisible(); await expect(page.locator('body')).not.toContainText('SAP')
   })
   test('neue Version: Hinweis erscheint, Neuladen wechselt', async ({ page }) => {
@@ -102,7 +102,7 @@ test('Push: einschalten, Test, Alarm nur per Push, Ersatz per E-Mail, ausschalte
   await again(); await mock(page, { pushStatus: 410 }); await run(); expect(await sql(page, `select 1 from public.push_subscriptions where user_id = ${uid}`)).toEqual([])
   // Abmelden entfernt auch das Gerät
   await mock(page, { pushStatus: 201 }); await page.evaluate(() => localStorage.removeItem('test-push')); await page.reload(); await box.getByRole('button', { name: 'Hier einschalten' }).click(); await expect(box).toContainText('dieses Gerät')
-  await goto(page, 'einstellungen'); await page.getByRole('button', { name: 'Abmelden' }).click(); await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible(); expect(await sql(page, `select 1 from public.push_subscriptions where user_id = ${uid}`)).toEqual([])
+  await goto(page, 'einstellungen'); await page.getByRole('button', { name: 'Abmelden', exact: true }).click(); await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible(); expect(await sql(page, `select 1 from public.push_subscriptions where user_id = ${uid}`)).toEqual([])
 })
 test('Kursdienst oder Datenbank noch vor 5.8: Hinweis statt Fehler, E-Mail-Alarme bleiben', async ({ page }) => {
   await device(page); await login(page)

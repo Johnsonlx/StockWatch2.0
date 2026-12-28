@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 28. Dezember 2026, Version 5.11, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
+Stand 28. Dezember 2026, Version 5.12, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
 | Rechenkern, Import, Anbieterformate | 228 | 0 |
-| Datenbank auf echtem PostgreSQL | 77 | 0 |
-| Browser (Chromium) | 89 | 0 |
-| **Summe** | **394** | **0** |
+| Datenbank auf echtem PostgreSQL | 82 | 0 |
+| Browser (Chromium) | 94 | 0 |
+| **Summe** | **404** | **0** |
 
-Der Browserlauf umfasst 84 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 84 Tests am Desktop, in WebKit alle 89. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 89 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 89 Tests am Desktop, in WebKit alle 94. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 
@@ -43,6 +43,7 @@ Der Browserlauf umfasst 84 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Automatische Sicherung | erfolgreich getestet | echter Zeitplaner, gleicher Inhalt wie die Datei, höchstens acht, leeres Depot, Vorschau, Erinnerung |
 | Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
 | Design | erfolgreich getestet | Kontrast aller Texte nach WCAG AA in allen drei Designs, Helligkeitsstufen, eigene Dashboard-Farbe je Design, Umschalten und Speichern, Folgen der Geräteeinstellung, Einblenden nur einmal, keine Animation bei „Bewegung reduzieren“, Chartwechsel im Mittel rund 50 ms |
+| Schutz der Seite (5.12) | erfolgreich getestet | eingeschleustes Skript, fremdes Skript und Senden an fremde Server werden gesperrt, 13 Bereiche ohne eigenen Verstoß, kein Start im fremden Rahmen, überall abmelden mit zwei Geräten, Mengengrenzen, Grenze im Kursdienst, ältere Datenbank |
 
 ## Beim Testen gefunden und behoben
 

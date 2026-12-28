@@ -76,9 +76,9 @@ export function offlineStore(store: Store, user: string): Store {
  * Anmeldung aus dem Gerätespeicher. Ist sie abgelaufen, kann Supabase sie ohne Internet nicht erneuern und meldet „nicht angemeldet“,
  * löscht sie aber nur, wenn sie wirklich ungültig ist. Solange sie da ist, darf der letzte Stand gezeigt werden.
  */
-export function storedSession(): Session | null {
+export function storedSession(key: string): Session | null {
   try {
-    const key = Object.keys(localStorage).find(k => /^sb-.+-auth-token$/.test(k)), s = key ? JSON.parse(localStorage.getItem(key)!) as Session : null
+    const s = JSON.parse(localStorage.getItem(key) ?? 'null') as Session | null
     return s?.user?.id && s.access_token ? s : null
   } catch { return null }
 }

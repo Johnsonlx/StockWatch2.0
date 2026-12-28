@@ -56,3 +56,15 @@ it('Aktualisieren von 5.7: Aktien, Buchungen, Alarme und E-Mail-Adresse bleiben 
     expect((await db.pool.query('select alert_channel from public.user_settings')).rows).toEqual([{ alert_channel: 'mail' }])
   } finally { await db.stop() }
 }, 60_000)
+
+it('Aktualisieren von 5.11: Alles bleibt gleich, auch ein Bestand über der neuen Grenze', async () => {
+  const db = await startPostgres(55437, 9)
+  try {
+    const u = (await db.pool.query(`insert into auth.users (email) values ('u') returning id`)).rows[0].id, as = (q: string, p: unknown[] = []) => asRole(db.pool, 'authenticated', u, c => c.query(q, p))
+    await as(`insert into public.securities (symbol, name, currency) select 'S' || g, 'x', 'EUR' from generate_series(1, 2100) g`)
+    await as('select public.record_transaction($1, $2)', [{ symbol: 'S1', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: '2026-01-10', quantity: '3', price: '10', currency: 'EUR', fx_rate: '1' }])
+    const snap = async () => { const out = []; for (const t of ['securities', 'transactions', 'depots', 'alerts', 'user_settings', 'backups']) out.push((await db.pool.query(`select to_jsonb(x)::text x from public.${t} x order by 1`)).rows); return out }
+    const before = await snap(); for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[9]}`, 'utf8')); expect(await snap()).toEqual(before)
+    await as(`update public.securities set note = 'geht' where symbol = 'S2'`); await as('select public.record_transaction($1, $2)', [{ symbol: 'S1', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: '2026-01-11', quantity: '1', price: '10', currency: 'EUR', fx_rate: '1' }])
+  } finally { await db.stop() }
+}, 60_000)

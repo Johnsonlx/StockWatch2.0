@@ -6,7 +6,9 @@ import { AppError, type Depot, type Store } from './store'
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined
 export const configured = !!URL && !!KEY && !URL.includes('DEIN-PROJEKT')
-export const client: SupabaseClient | null = configured ? createClient(URL!, KEY!) : null
+/** Name, unter dem Supabase die eigene Anmeldung ablegt. Andere Seiten derselben Adresse können weitere Anmeldungen im Speicher haben. */
+export const SESSION_KEY = configured ? `sb-${new globalThis.URL(URL!).hostname.split('.')[0]}-auth-token` : ''
+export const client: SupabaseClient | null = configured ? createClient(URL!, KEY!, { auth: { storageKey: SESSION_KEY } }) : null
 
 // Dezimalzahlen als Text laden, damit unterwegs keine Stelle verloren geht.
 const OLD_SEC = 'id,symbol,name,currency,exchange,watched,sell_target::text,buy_target::text,note,created_at,updated_at'
@@ -47,6 +49,7 @@ export function supabaseStore(sb: SupabaseClient): Store {
     if (error) {
       const status = (error as { context?: Response }).context?.status
       if (status === 404) throw new AppError('Der Kursdienst ist noch nicht eingerichtet (Funktion „market“ fehlt).')
+      if (status === 429) throw Object.assign(new AppError('Zu viele Kursabfragen in kurzer Zeit. Bitte eine Minute warten.'), { status })
       if (status) throw Object.assign(new AppError('Die Kursquelle ist gerade nicht erreichbar.'), { status })
       throw error
     }

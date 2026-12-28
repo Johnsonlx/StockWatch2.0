@@ -9,3 +9,10 @@ export async function signOut() {
   for (const k of ['stockwatch.charts', 'stockwatch.depot']) try { localStorage.removeItem(k) } catch { /* Speicher gesperrt */ }
   await client?.auth.signOut({ scope: 'local' })
 }
+/** Überall abmelden: Alle Anmeldungen dieses Kontos werden ungültig, Push wird auf allen Geräten abgeschaltet. Wirft, wenn es nicht geklappt hat. */
+export async function signOutEverywhere(user: string) {
+  const push = await client!.from('push_subscriptions').delete().eq('user_id', user)
+  if (push.error && push.error.code !== 'PGRST205' && push.error.code !== '42P01') throw push.error
+  const { error } = await client!.auth.signOut({ scope: 'global' }); if (error) throw error
+  await signOut()
+}

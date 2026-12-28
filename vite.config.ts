@@ -1,7 +1,7 @@
 import react from '@vitejs/plugin-react'
 import { createHash } from 'node:crypto'
 import { readdirSync, readFileSync } from 'node:fs'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin } from 'vite'
 import { viteSingleFile } from 'vite-plugin-singlefile'
 
 const { version } = JSON.parse(readFileSync('package.json', 'utf8')) as { version: string }
@@ -18,10 +18,19 @@ const serviceWorker = (): Plugin => ({
     this.emitFile({ type: 'asset', fileName: 'sw.js', source })
   } },
 })
+/** Content-Security-Policy: Der Browser führt nur die eigenen Programmdateien aus und verbindet sich nur mit dem eigenen Supabase-Projekt. */
+const policy = (supabase: string): Plugin => ({
+  name: 'stockwatch-csp', apply: 'build',
+  transformIndexHtml: { order: 'post', handler(html) {
+    const own = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => `'sha256-${createHash('sha256').update(m[1]!).digest('base64')}'`)
+    const rules = ["default-src 'none'", `script-src 'self' ${own.join(' ')}`, "style-src 'self'", "font-src 'self' data:", "img-src 'self' data:", `connect-src 'self'${supabase ? ` ${new URL(supabase).origin}` : ''}`, "manifest-src 'self'", "worker-src 'self'", "base-uri 'none'", "form-action 'self'"]
+    return html.replace('<meta charset="utf-8">', m => `${m}\n  <meta http-equiv="Content-Security-Policy" content="${rules.join('; ')}">`)
+  } },
+})
 // Relative Pfade: läuft unter jeder Adresse, auch in einem GitHub-Pages-Unterordner.
 export default defineConfig(({ mode }) => ({
   base: './',
   define: { __VERSION__: JSON.stringify(version) },
-  plugins: [react(), ...(mode === 'demo' ? [viteSingleFile()] : [serviceWorker()])],
+  plugins: [react(), ...(mode === 'demo' ? [viteSingleFile()] : [serviceWorker(), policy(process.env.VITE_SUPABASE_URL ?? loadEnv(mode, process.cwd()).VITE_SUPABASE_URL ?? '')])],
   build: { outDir: mode === 'demo' ? 'dist-demo' : 'dist', chunkSizeWarningLimit: 700 },
 }))

@@ -7,6 +7,8 @@ import { Logo } from '../ui/Shell'
 import { CodeInput } from '../ui/TwoStep'
 
 const MIN = 10, MAX = 72 // mehr als 72 Zeichen verarbeitet Supabase nicht
+/** Neue Konten legt der Betreiber in Supabase an. Nur wer selbst Anmeldungen zulassen will, baut mit VITE_SIGNUP=1. */
+const SIGNUP = import.meta.env.VITE_SIGNUP === '1'
 const passwordOk = (p: string) => p.length >= MIN && new TextEncoder().encode(p).length <= MAX
 
 /** Passwortfeld mit sichtbaren Vorgaben, die sich beim Tippen abhaken. */
@@ -48,7 +50,7 @@ export function Auth({ onDemo }: { onDemo: () => void }) {
     {mode === 'in' && <div className="field"><label htmlFor="pw">Passwort</label><input id="pw" type="password" required autoComplete="current-password" value={pass} onChange={e => setPass(e.target.value)} /></div>}
     {msg && <p role="alert" className={msg.ok ? 'notice' : 'hint error'}>{msg.text}</p>}
     <button className="primary" disabled={busy}>{busy ? 'Einen Moment …' : { in: 'Anmelden', up: 'Konto anlegen', reset: 'Link anfordern' }[mode]}</button></form>
-    <p className="actions">{mode !== 'in' && <button className="link" onClick={() => sw('in')}>Zur Anmeldung</button>}{mode !== 'up' && <button className="link" onClick={() => sw('up')}>Konto anlegen</button>}{mode === 'in' && <button className="link" onClick={() => sw('reset')}>Passwort vergessen</button>}<button className="link" onClick={onDemo}>Demo ansehen</button></p></Frame>
+    <p className="actions">{mode !== 'in' && <button className="link" onClick={() => sw('in')}>Zur Anmeldung</button>}{SIGNUP && mode !== 'up' && <button className="link" onClick={() => sw('up')}>Konto anlegen</button>}{mode === 'in' && <button className="link" onClick={() => sw('reset')}>Passwort vergessen</button>}<button className="link" onClick={onDemo}>Demo ansehen</button></p></Frame>
 }
 export function NewPassword({ done }: { done: () => void }) {
   const [pass, setPass] = useState(''), [err, setErr] = useState('')

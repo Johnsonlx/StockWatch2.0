@@ -1,8 +1,11 @@
+import { useMutation } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useDepot, useSave } from '../data/hooks'
-import { signOut } from '../data/signOut'
+import { signOut, signOutEverywhere } from '../data/signOut'
+import { explain } from '../data/store'
+import { client } from '../data/supabase'
 import { Backups, useBackupFile } from '../ui/Backups'
-import { Dialog, Loading } from '../ui/basics'
+import { Confirm, Dialog, Loading, toast } from '../ui/basics'
 import { ErrorLog } from '../ui/ErrorLog'
 import { Sources } from '../ui/Sources'
 import { LOOKS, setTheme, useTheme, type Theme } from '../ui/theme'
@@ -11,10 +14,13 @@ import { TwoStep } from '../ui/TwoStep'
 export function Settings({ email }: { email: string | null }) {
   const d = useDepot(), backup = useBackupFile(), theme = useTheme(), [wipe, setWipe] = useState(false), [word, setWord] = useState('')
   const all = useSave<void>(s => s.deleteAll(), 'Alle Daten gelöscht')
+  const [out, setOut] = useState(false)
+  const everywhere = useMutation({ mutationFn: async () => { const { data, error } = await client!.auth.getSession(); if (error) throw error; await signOutEverywhere(data.session!.user.id) }, onError: e => { setOut(false); toast(explain(e), 'error') } })
   if (!d.depot.data) return <Loading d={d} />
   return (
     <div className="settings"><h1>Einstellungen</h1>
-      {email !== null && <section><h2>Konto</h2><p>Angemeldet als <b>{email}</b>. Deine Daten liegen in deinem Supabase-Projekt und erscheinen auf jedem Gerät, auf dem du dich anmeldest.</p><button onClick={() => void signOut()}>Abmelden</button><p className="hint">Beim Abmelden wird der für den Offline-Betrieb gespeicherte Stand von diesem Gerät gelöscht.</p></section>}
+      {email !== null && <section><h2>Konto</h2><p>Angemeldet als <b>{email}</b>. Deine Daten liegen in deinem Supabase-Projekt und erscheinen auf jedem Gerät, auf dem du dich anmeldest.</p><p className="actions"><button onClick={() => void signOut()}>Abmelden</button><button onClick={() => setOut(true)}>Überall abmelden</button></p><p className="hint">Beim Abmelden wird der für den Offline-Betrieb gespeicherte Stand von diesem Gerät gelöscht. „Überall abmelden“ hilft, wenn ein Handy oder Rechner verloren geht.</p></section>}
+      {out && <Confirm title="Auf allen Geräten abmelden?" action="Überall abmelden" busy={everywhere.isPending} onClose={() => setOut(false)} onYes={() => everywhere.mutate()} text="Du meldest dich danach auf jedem Gerät neu an, auch hier. Push-Nachrichten schaltest du dort neu ein. Andere Geräte verlieren den Zugang spätestens nach etwa einer Stunde. Ein Gerät ohne Internet zeigt so lange noch den zuletzt gespeicherten Stand." detail={<p>Kennt jemand dein Passwort, ändere es zusätzlich über „Passwort vergessen“ auf der Anmeldeseite.</p>} />}
       {email !== null && <TwoStep />}
       <section><h2>Darstellung</h2><div className="segments small four" role="group" aria-label="Darstellung">{([['system', 'Wie das Gerät'], ...LOOKS] as [Theme, string][]).map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => setTheme(k)}>{l}</button>)}</div><p className="hint">Gilt für dieses Gerät. „Wie das Gerät“ wechselt zwischen Hell und Dunkel mit der Einstellung von Windows, macOS, Android oder iOS.</p></section>
       <Backups />

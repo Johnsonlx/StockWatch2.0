@@ -115,6 +115,15 @@ Zeilen, die nur zusammen einen Sinn ergeben, deutet `settle()`: Umzug zwischen V
 - Die Anmeldung wird wie bei Supabase üblich im Browserspeicher gehalten. Auf fremden Geräten abmelden.
 - Daten sind verschlüsselt übertragen, für den Betreiber des Supabase-Projekts aber lesbar.
 
+**Ab 5.12:**
+
+- **Content-Security-Policy:** `vite.config.ts` schreibt sie beim Bauen in die Seite. Erlaubt sind nur eigene Dateien und das eigene Supabase-Projekt; das kleine Skript in `index.html` ist über seine Prüfsumme freigegeben. Wer einen neuen fremden Server anspricht, muss ihn dort eintragen.
+- **Einbetten:** GitHub Pages erlaubt keine eigenen Header. In einem fremden Rahmen startet `src/main.tsx` die App deshalb nicht.
+- **Überall abmelden:** `signOutEverywhere()` in `src/data/signOut.ts`. Schon ausgegebene Zugänge gelten bei Supabase noch bis zu ihrem Ablauf, üblich ist eine Stunde.
+- **Mengengrenzen:** Trigger `guard_amount` prüft nur beim Anlegen, je Konto 2.000 Aktien, 50.000 Buchungen, 1.000 Alarme, 50 Depots, 20.000 Kontobewegungen, 500 Sparpläne, 20.000 Spartermine.
+- **Kursdienst:** `use_market` zählt je Konto, höchstens 300 Aufrufe und 10.000 Symbole je Minute und 20.000 Aufrufe je Tag. Fehlt die Funktion oder ist sie gestört, wird nicht gesperrt. Anfragen über 100 kB werden abgelehnt.
+- **Anmeldung im Gerätespeicher:** immer über `SESSION_KEY`, weil andere Seiten derselben Adresse eigene Anmeldungen ablegen können.
+
 ## Bekannte Einschränkungen
 
 - Bearbeiten nur mit Internetverbindung

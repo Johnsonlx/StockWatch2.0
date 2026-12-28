@@ -36,10 +36,10 @@ npm run dev      # Entwicklung
 npm run build    # Ergebnis in dist/, auf jedem Webspace nutzbar
 ```
 
-Danach im Browser ein Konto anlegen. Empfohlen in Supabase unter Authentication:
+Das eigene Konto legst du in Supabase an: Authentication, Users, „Add user“. In der App gibt es dafür seit 5.12 keinen Knopf mehr; wer ihn braucht, baut sie mit `VITE_SIGNUP=1`. Empfohlen in Supabase unter Authentication:
 
 - **URL Configuration**: Adresse der Anwendung eintragen, sonst funktionieren Bestätigungs- und Passwortlinks nicht
-- Nach dem Anlegen des eigenen Kontos **neue Registrierungen abschalten**
+- **Neue Registrierungen abschalten**: Sign In / Providers, „Allow new users to sign up“ aus. Das Ausblenden in der App allein schützt nicht
 - Mindestlänge für Passwörter auf 10 setzen
 
 ## 4. Veröffentlichen

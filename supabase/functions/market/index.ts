@@ -220,6 +220,11 @@ async function rpc(name: string, args: object = {}): Promise<any> {
   const t = await r.text()
   return t ? JSON.parse(t) : null
 }
+/** Grenze je Konto. Vor dem Einspielen von 5.12 gibt es die Funktion noch nicht; dann, und bei einer Störung, wird nicht gesperrt. */
+async function allowed(uid: string, body: any): Promise<boolean> {
+  const units = Array.isArray(body?.symbols) ? body.symbols.length : 1
+  try { return await rpc('use_market', { p_user: uid, p_units: units }) !== false } catch (e) { if (!/HTTP 404/.test((e as Error).message)) console.error('Grenze nicht prüfbar:', (e as Error).message); return true }
+}
 async function adminRows(query: string): Promise<any[]> {
   const r = await fetch(`${BASE}/rest/v1/${query}`, { headers: admin() })
   if (!r.ok) throw new Error(`HTTP ${r.status} ${await r.text()}`)
@@ -332,13 +337,17 @@ Deno.serve(async req => {
     if (key) {
       if ((await adminRows('alert_config?select=key'))[0]?.key !== key) return reply({ error: 'Falscher Schlüssel' }, 401)
       try { return reply(await checkAlerts()) }
-      catch (e) { await rpc('alert_run_done', { p_result: `Lauf fehlgeschlagen: ${(e as Error).message}` }).catch(() => {}); throw e }
+      // Einzelheiten nur ins Protokoll der Funktion: Den Ausgang des Laufs sehen alle Konten.
+      catch (e) { await rpc('alert_run_done', { p_result: 'Lauf fehlgeschlagen. Einzelheiten stehen in Supabase im Protokoll der Funktion market.' }).catch(() => {}); throw e }
     }
     const user = await fetch(`${BASE}/auth/v1/user`, { headers: { apikey: SECRET, Authorization: auth } })
     if (!user.ok) { await user.body?.cancel(); return reply({ error: 'Nicht angemeldet' }, 401) }
-    const who = await user.json(), uid = who.id, body = await req.json()
+    const who = await user.json(), uid = who.id, raw = await req.text()
+    if (raw.length > 100_000) return reply({ error: 'Anfrage zu groß' }, 413)
+    const body = JSON.parse(raw)
     // Ist ein Code eingerichtet, gilt eine Anmeldung nur mit Passwort auch hier nicht. Das Token hat der Anmeldedienst eben geprüft.
     if (who.factors?.some((f: { status: string }) => f.status === 'verified') && levelOf(auth) !== 'aal2') return reply({ error: 'Code fehlt' }, 403)
+    if (!(await allowed(uid, body))) return reply({ error: 'Zu viele Abfragen' }, 429)
     return reply(body?.action === 'test-alert-mail' ? await testMail(uid) : body?.action === 'test-push' ? await testPush(uid) : body?.action === 'push-key' ? { key: (await keysForPush()).public_key } : await handle(body))
   } catch (e) {
     if (e instanceof RangeError || e instanceof SyntaxError) return reply({ error: e.message }, 400)

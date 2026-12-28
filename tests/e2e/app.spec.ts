@@ -259,7 +259,7 @@ test('Mehr als 1000 Buchungen werden vollständig geladen', async ({ page }) => 
 
 test('Anmeldung: falsches Passwort, Abmelden, Kursdienst nur mit Anmeldung', async ({ page }) => {
   const email = await login(page)
-  await page.getByRole('link', { name: 'Einstellungen' }).click(); await page.getByRole('button', { name: 'Abmelden' }).click()
+  await page.getByRole('link', { name: 'Einstellungen' }).click(); await page.getByRole('button', { name: 'Abmelden', exact: true }).click()
   await page.getByLabel('E-Mail').fill(email); await page.getByRole('textbox', { name: 'Passwort' }).fill('falsch'); await page.getByRole('button', { name: 'Anmelden' }).click()
   await expect(page.getByRole('alert')).toContainText('E-Mail oder Passwort stimmt nicht')
   const r = await page.request.post('/functions/v1/market', { data: { action: 'quotes', symbols: ['SAP.DE'] } })
