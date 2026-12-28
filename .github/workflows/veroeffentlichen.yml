@@ -23,6 +23,8 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_KEY: ${{ vars.VITE_SUPABASE_KEY }}
+          VITE_IMPRESSUM: ${{ vars.VITE_IMPRESSUM }} # je Zeile eine Angabe: Name, Straße, PLZ und Ort, E-Mail
+          VITE_SIGNUP: 1
       - uses: actions/upload-pages-artifact@v5
         with: { path: dist }
   deploy:

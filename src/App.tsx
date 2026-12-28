@@ -6,7 +6,8 @@ import { StoreContext } from './data/hooks'
 import { clearOffline, offlineStore, storedSession, useOffline } from './data/offline'
 import type { Store } from './data/store'
 import { client, needsCode, SESSION_KEY, supabaseStore } from './data/supabase'
-import { Auth, CodeStep, NewPassword, Setup } from './pages/Auth'
+import { Auth, CodeStep, Frame, NewPassword, Setup } from './pages/Auth'
+import { INFO_PAGES } from './pages/infoPages'
 import { Charts } from './pages/Charts'
 import { Bookings } from './pages/Bookings'
 import { Overview } from './pages/Overview'
@@ -16,12 +17,14 @@ import { Security } from './pages/Security'
 import { Watchlist } from './pages/Watchlist'
 import { Shell } from './ui/Shell'
 import { Toasts } from './ui/basics'
+import { PublicLinks } from './ui/Footer'
 import { Catch, UpdateBar } from './ui/Frame'
 import { usePrivate } from './ui/privacy'
 import { useRoute } from './ui/route'
 
 // Selten gebrauchte Bereiche kommen erst beim Öffnen. Der Service Worker hält sie danach für den Betrieb ohne Internet bereit.
 const Analysis = lazy(() => import('./pages/Analysis').then(m => ({ default: m.Analysis }))), Import = lazy(() => import('./pages/Import').then(m => ({ default: m.Import })))
+const Info = lazy(() => import('./pages/Info').then(m => ({ default: m.Info })))
 const Settings = lazy(() => import('./pages/Settings').then(m => ({ default: m.Settings }))), Depots = lazy(() => import('./pages/Depots').then(m => ({ default: m.Depots })))
 
 // „always“: Ohne Internet liefert der Offline-Speicher die Antwort, statt dass Abfragen ewig warten.
@@ -59,18 +62,20 @@ export function App() {
   }, [queries, away])
   useEffect(() => { reportTo(ctx && !demo && !code ? r => ctx.store.logError(r) : null) }, [ctx, demo, code])
 
-  let view
-  if (ctx && (demo || !(recovery || code))) view = (
+  const [route = ''] = useRoute(), info = INFO_PAGES.includes(route)
+  let view, outside = true
+  if (ctx && (demo || !(recovery || code))) { outside = false; view = (
     <StoreContext value={ctx.store}><QueryClientProvider client={ctx.queries}>
       <Pages email={demo ? null : session?.user.email ?? ''} leaveDemo={demo && import.meta.env.VITE_DEMO !== '1' ? () => setDemo(false) : undefined} />
-    </QueryClientProvider></StoreContext>)
+    </QueryClientProvider></StoreContext>) }
+  else if (info) view = <Frame wide><a className="back" href="#/">Zurück zur Anmeldung</a><Suspense fallback={<p className="quiet">Wird geladen …</p>}><Info page={route} /></Suspense></Frame>
   else if (demo) view = <p className="center quiet">Demo wird geladen …</p>
   else if (!client) view = <Setup onDemo={() => setDemo(true)} />
   else if (session === undefined) view = <p className="center quiet">Wird geladen …</p>
   else if (code) view = <CodeStep email={session?.user.email ?? ''} />
   else if (recovery) view = <NewPassword done={() => setRecovery(false)} />
   else view = <Auth onDemo={() => setDemo(true)} />
-  return <><UpdateBar /><Catch key={user}>{view}</Catch><Toasts /></>
+  return <><UpdateBar /><Catch key={user}>{view}</Catch>{outside && <PublicLinks />}<Toasts /></>
 }
 
 function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => void }) {
@@ -79,6 +84,6 @@ function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => v
   return (
     <Shell page={page} id={id} leaveDemo={leaveDemo}><Catch at={`${page}/${id ?? ''}`}><Suspense fallback={<p className="center quiet">Wird geladen …</p>}>
       {page === 'portfolio' ? <Portfolio /> : page === 'charts' ? <Charts id={id} /> : page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'depots' ? <Depots /> : page === 'sparplaene' ? <Plans /> : page === 'import' ? <Import /> :
-        page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'einstellungen' ? <Settings email={email} /> : <Overview />}
+        page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'einstellungen' ? <Settings email={email} /> : INFO_PAGES.includes(page) ? <Info page={page} /> : <Overview />}
     </Suspense></Catch></Shell>)
 }

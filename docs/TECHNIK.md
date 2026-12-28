@@ -124,6 +124,13 @@ Zeilen, die nur zusammen einen Sinn ergeben, deutet `settle()`: Umzug zwischen V
 - **Kursdienst:** `use_market` zählt je Konto, höchstens 300 Aufrufe und 10.000 Symbole je Minute und 20.000 Aufrufe je Tag. Fehlt die Funktion oder ist sie gestört, wird nicht gesperrt. Anfragen über 100 kB werden abgelehnt.
 - **Anmeldung im Gerätespeicher:** immer über `SESSION_KEY`, weil andere Seiten derselben Adresse eigene Anmeldungen ablegen können.
 
+**Ab 5.13:**
+
+- **Registrierung:** Supabase ruft vor jedem neuen Konto `check_invite` auf. Codes liegen nur als Prüfwert in `invite_codes`. Im Dashboard angelegte Konten laufen nicht über diese Prüfung.
+- **Suchmaschinen:** `noindex` steht in `index.html`. Eine `robots.txt` wirkt in einem Unterordner nicht.
+- **Öffentliche Seiten:** Impressum, Datenschutz, Nutzungshinweise und Hilfe in `src/pages/Info.tsx`, auch ohne Anmeldung. Ändert sich, was gespeichert oder an wen übermittelt wird, muss die Datenschutzseite mitgeändert werden.
+- **Märkte im Fußbereich:** `src/core/markets.ts`. Indizes in Punkten, ohne Kauf, Beobachten und Alarm.
+
 ## Bekannte Einschränkungen
 
 - Bearbeiten nur mit Internetverbindung

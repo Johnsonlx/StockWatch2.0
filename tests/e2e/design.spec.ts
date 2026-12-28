@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const PAGES = ['', 'portfolio', 'aktie/FJRB.DEMO', 'charts', 'watchlist', 'watchlist/alarme', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen']
+const PAGES = ['', 'portfolio', 'aktie/FJRB.DEMO', 'charts', 'watchlist', 'watchlist/alarme', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'impressum', 'datenschutz', 'hinweise', 'hilfe']
 const goto = (page: Page, h: string) => page.evaluate(x => { location.hash = '#/' + x }, h)
 const demo = async (page: Page) => { await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click(); await expect(page.locator('.big')).toBeVisible() }
 const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme)

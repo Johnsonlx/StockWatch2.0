@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { Dialog, Icon, type IconName } from './basics'
 import { useOffline } from '../data/offline'
+import { INFO_PAGES } from '../pages/infoPages'
 import { DepotPicker } from './depotView'
+import { Footer } from './Footer'
 import { OfflineBar } from './Frame'
 import { togglePrivate, usePrivate } from './privacy'
 import { LOOKS, setTheme, useLook } from './theme'
@@ -19,6 +21,7 @@ const ITEMS = NAV.flatMap(g => g.items)
 function currentPath(page: string, id?: string) {
   if (page === 'aktie') return 'portfolio'
   const full = id ? `${page}/${id}` : page
+  if (INFO_PAGES.includes(page)) return page
   return ITEMS.some(i => i.path === full) ? full : ITEMS.some(i => i.path === page) ? page : ''
 }
 /** Seiten, die sich nach dem gewählten Depot richten */
@@ -48,6 +51,7 @@ export function Shell({ page, id, children, leaveDemo }: { page: string; id?: st
         <OfflineBar />
         {demo && <p className="demo-bar">Demobetrieb: Firmen, Kurse und Buchungen sind erfunden, nichts wird gespeichert.{leaveDemo && <> <button className="link" onClick={leaveDemo}>Demo beenden</button></>}</p>}
         <main id="inhalt" tabIndex={-1}>{BY_DEPOT.includes(here) && page !== 'aktie' && <DepotPicker />}{children}</main>
+        <Footer demo={demo} />
       </div>
       {menu && <Dialog title="Mehr" onClose={() => setMenu(false)}><div className="dialog-body"><nav className="menu" aria-label="Weitere Bereiche">{ITEMS.filter(i => i.extra).map(i => link(i, () => setMenu(false)))}</nav></div></Dialog>}
       {form && <TransactionForm onClose={() => setForm(false)} />}

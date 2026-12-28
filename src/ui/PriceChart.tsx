@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 import { day, money, pctSigned } from '../core/format'
 import { adjusted, change, RANGES, windowOf, type Range, type Window } from '../core/ranges'
+import { unitOf } from '../core/markets'
 import type { History, Intraday, Quote } from '../core/types'
 import { useStore } from '../data/hooks'
 import { LineChart, Spark, type ChartLine, type Mark } from './charts'
@@ -30,7 +31,7 @@ export function PriceChart({ symbol, name, today, quote, marks, cost, lines = []
 
   const w = windows[range]
   const short = range === '1T' || range === '1W'
-  const currency = short ? (range === '1T' ? d1 : d5).data?.currency : hist?.currency
+  const given = short ? (range === '1T' ? d1 : d5).data?.currency : hist?.currency, currency = given && unitOf(symbol, given)
   const points = useMemo(() => (w?.points ?? []).map(([date, value]) => ({ date, value })), [w])
   const values = points.map(p => p.value)
   const lo = Math.min(...values), hi = Math.max(...values)

@@ -93,6 +93,7 @@ export function explain(e: unknown): string {
   if (noConnection(e)) return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
   if (m.includes('MFA_REQUIRED') || /aal2/i.test(m)) return 'Bitte zuerst mit dem Code aus deiner Authenticator-App anmelden.'
   if (x?.code === 'mfa_verification_failed' || /invalid totp|challenge.*expired/i.test(m)) return 'Der Code stimmt nicht oder ist abgelaufen. Bitte den aktuellen Code eingeben.'
+  if (m.includes('Einladungscode')) return m
   if (/invalid login/i.test(m)) return 'E-Mail oder Passwort stimmt nicht.'
   if (/already registered|already exists/i.test(m)) return 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.'
   if (/email not confirmed/i.test(m)) return 'Bitte zuerst den Bestätigungslink in der E-Mail öffnen.'

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 import { money } from '../core/format'
+import { marketName, unitOf, viewOnly } from '../core/markets'
 import type { SecurityDraft } from '../core/types'
 import { useDepot, useSave, useStore } from '../data/hooks'
 import { explain } from '../data/store'
@@ -24,7 +25,7 @@ export function Charts({ id }: { id?: string | undefined }) {
   const position = d.positions.find(p => p.security.symbol === symbol)
   const q = useQuery({ queryKey: ['quote1', symbol], queryFn: () => store.quotes([symbol]), enabled: !!symbol && !!d.depot.data && !position, staleTime: 60_000, refetchInterval: 120_000 })
   const quote = position ? position.quote : q.data?.quotes[symbol] ?? null
-  const name = position?.security.name ?? (quote && quote.name !== symbol ? quote.name : undefined) ?? seen.find(s => s.symbol === symbol)?.name ?? symbol
+  const name = position?.security.name ?? marketName(symbol) ?? (quote && quote.name !== symbol ? quote.name : undefined) ?? seen.find(s => s.symbol === symbol)?.name ?? symbol
   const security = useMemo<SecurityDraft>(() => ({ symbol, name, currency: position?.security.currency ?? quote?.currency ?? '', exchange: position?.security.exchange || quote?.exchange || '' }), [symbol, name, position, quote])
   const known = !!quote || !!position
   useEffect(() => {
@@ -44,9 +45,9 @@ export function Charts({ id }: { id?: string | undefined }) {
       <div className="switches">{group('Depot', owned.map(draftOf))}{group('Watchlist', watched.map(draftOf))}{group('Zuletzt angesehen', recent)}</div>
       {!symbol ? <p className="placeholder">{id ? `„${id}“ ist kein gültiges Börsensymbol.` : 'Suche eine Aktie oder einen ETF. Du musst nichts gekauft oder vorgemerkt haben.'}</p> : <>
         <section className="chart-title" aria-label={name}><div><h2>{name}</h2><p className="quiet">{[symbol, security.exchange].filter(Boolean).join(', ')}</p>
-          {quote ? <><p className="big">{money(quote.price, quote.currency)}</p><p><Percent v={dayPct} /> <span className="quiet">zum Vortag</span></p><p><QuoteAge q={quote} /></p></> : pricing ? <p className="quiet">Kurs wird geladen …</p>
+          {quote ? <><p className="big">{money(quote.price, unitOf(symbol, quote.currency))}</p><p><Percent v={dayPct} /> <span className="quiet">zum Vortag</span></p><p><QuoteAge q={quote} /></p></> : pricing ? <p className="quiet">Kurs wird geladen …</p>
             : <p className="notice">{q.error ? explain(q.error) : `Für ${symbol} liefert die Kursquelle gerade keinen Kurs.`} <button className="link" onClick={() => { void (position ? d.quotes.refetch() : q.refetch()) }}>Erneut laden</button></p>}</div>
-          {(known || pricing) && <p className="actions"><button disabled={!security.currency || watch.isPending} onClick={() => watch.mutate(!position?.security.watched)}>{position?.security.watched ? 'Von der Watchlist entfernen' : 'Zur Watchlist'}</button>
+          {(known || pricing) && !viewOnly(symbol) && <p className="actions"><button disabled={!security.currency || watch.isPending} onClick={() => watch.mutate(!position?.security.watched)}>{position?.security.watched ? 'Von der Watchlist entfernen' : 'Zur Watchlist'}</button>
             <button disabled={!security.currency} onClick={() => setBuying(true)}>Kauf erfassen</button>{position && <a className="button" href={`#/aktie/${position.security.id}`}>{position.transactions.length > 0 ? 'Bestand und Buchungen' : 'Ziele und Notiz'}</a>}</p>}</section>
         <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2><StockChart security={security} position={position} quote={quote} today={d.today} /></section></>}
       {buying && <TransactionForm preset={{ security, kind: 'buy' }} onClose={() => setBuying(false)} />}

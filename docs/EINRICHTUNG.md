@@ -36,10 +36,10 @@ npm run dev      # Entwicklung
 npm run build    # Ergebnis in dist/, auf jedem Webspace nutzbar
 ```
 
-Das eigene Konto legst du in Supabase an: Authentication, Users, „Add user“. In der App gibt es dafür seit 5.12 keinen Knopf mehr; wer ihn braucht, baut sie mit `VITE_SIGNUP=1`. Empfohlen in Supabase unter Authentication:
+Das eigene Konto legst du in Supabase an: Authentication, Users, „Add user“. „Konto anlegen“ in der App erscheint nur mit `VITE_SIGNUP=1` und verlangt einen Einladungscode, siehe Abschnitt 10. Empfohlen in Supabase unter Authentication:
 
 - **URL Configuration**: Adresse der Anwendung eintragen, sonst funktionieren Bestätigungs- und Passwortlinks nicht
-- **Neue Registrierungen abschalten**: Sign In / Providers, „Allow new users to sign up“ aus. Das Ausblenden in der App allein schützt nicht
+- Ohne Tester: **neue Registrierungen abschalten** (Sign In / Providers, „Allow new users to sign up“ aus). Mit Testern: Abschnitt 10
 - Mindestlänge für Passwörter auf 10 setzen
 
 ## 4. Veröffentlichen
@@ -115,3 +115,18 @@ Voraussetzung: Die Datei `20261228500000_app.sql` ist im SQL-Editor ausgeführt 
 | Gerät ist aus der Liste verschwunden | Das Gerät hat Push abgeschaltet, neu einschalten |
 
 **Ohne Internet** zeigt StockWatch den letzten Stand mit Datum. Dafür muss die App auf diesem Gerät einmal mit Internet geöffnet worden sein. Auf fremden Geräten nach der Nutzung immer abmelden: Das löscht den gespeicherten Stand.
+
+## 10. Tester einladen (ab 5.13)
+
+Die Reihenfolge ist wichtig: erst die Prüfung einschalten, dann die Bestätigungsmail abschalten.
+
+1. `supabase/migrations/20261228700000_einladung.sql` im SQL Editor ausführen.
+2. Authentication, Hooks: „Before User Created“ hinzufügen, Typ Postgres, Schema `public`, Funktion `check_invite`.
+3. Authentication, Sign In / Providers: „Allow new users to sign up“ bleibt an. Unter Email „Confirm email“ ausschalten, solange kein eigener Mailversand eingerichtet ist. Supabase schickt sonst Mails nur an das Projektteam, und Tester könnten ihr Konto nicht bestätigen.
+4. Prüfen: In StockWatch ohne Code ein Konto anlegen. Es muss abgelehnt werden.
+
+Neuer Code im SQL Editor: `select public.new_invite(5, 30, 'Familie');` ergibt einen Code für 5 Konten, 30 Tage gültig. Alle Codes sperren: `delete from public.invite_codes where true;`
+
+## 11. Impressum
+
+In GitHub unter Settings, Secrets and variables, Actions, Variables die Variable `VITE_IMPRESSUM` anlegen, je Zeile eine Angabe: Name, Straße, PLZ und Ort, E-Mail. Die Angaben stehen damit nicht im Quelltext, auf der Webseite aber öffentlich.

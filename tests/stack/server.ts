@@ -18,7 +18,7 @@ const db = await startPostgres(55432)
 
 // ---------- simulierte Kursanbieter ----------
 const DAY = 86400
-const mock = { cut: false, pushStatus: 201, release: '', mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
+const mock = { cut: false, invite: false, pushStatus: 201, release: '', mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
 const BOOK: Record<string, { name: string; cur: string; base: number; exch: string; split?: [string, number] }> = {
   'SAP.DE': { name: 'SAP SE', cur: 'EUR', base: 200, exch: 'XETRA' }, 'BMW.DE': { name: 'Bayerische Motoren Werke AG', cur: 'EUR', base: 80, exch: 'XETRA' },
   AAPL: { name: 'Apple Inc.', cur: 'USD', base: 220, exch: 'NasdaqGS' }, 'SHEL.L': { name: 'Shell plc', cur: 'GBp', base: 2600, exch: 'LSE' }, NVDA: { name: 'NVIDIA Corporation', cur: 'USD', base: 120, exch: 'NasdaqGS', split: ['2024-06-10', 10] },
@@ -79,6 +79,8 @@ const jwt = (sub: string, email: string, aal = 'aal1') => { const h = `${b64({ a
 const verify = (t = ''): { sub: string; email: string; aal: string } | null => { const [h, p, s] = t.replace(/^Bearer /, '').split('.'); if (!s || createHmac('sha256', 'test').update(`${h}.${p}`).digest('base64url') !== s) return null; return JSON.parse(Buffer.from(p!, 'base64url').toString()) }
 const factorsOf = async (id: string) => (await db.pool.query('select id, friendly_name, status, created_at, created_at as updated_at, $2::text as factor_type from auth.mfa_factors where user_id = $1 order by created_at', [id, 'totp'])).rows
 const user = async (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, factors: await factorsOf(id), created_at: new Date().toISOString() })
+/** wie Supabase: „Before User Created“ läuft mit der Rolle des Anmeldedienstes */
+const hook = async (event: object) => { const c = await db.pool.connect(); try { await c.query('begin'); await c.query('set local role supabase_auth_admin'); const r = (await c.query('select public.check_invite($1) r', [JSON.stringify(event)])).rows[0].r; await c.query('commit'); return r } finally { c.release() } }
 const era = new Map<string, number>() // zählt „Überall abmelden“: ältere Anmeldungen lassen sich danach nicht mehr erneuern
 const sess = async (id: string, email: string, aal = 'aal1') => ({ access_token: jwt(id, email, aal), token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, refresh_token: `${id}~${email}~${aal}~${era.get(id) ?? 0}`, user: await user(id, email) })
 /** Zeitbasierter Code nach RFC 6238, wie ihn jede Authenticator-App berechnet; der Schlüssel liegt hier hexadezimal vor. */
@@ -131,7 +133,7 @@ createServer(async (req, res) => {
     if (mock.cut && /^\/(rest|functions|auth)\/v1\//.test(u.pathname)) return req.socket.destroy() // Server weg, Gerät hat Netz
     if (u.pathname.startsWith('/auth/v1/')) {
       const p = u.pathname.slice(9), q = async (e: string) => (await db.pool.query('select id, password from auth.users where email = $1', [e])).rows[0]
-      if (p === 'signup') { const { email, password } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); const id = randomUUID(); await db.pool.query('insert into auth.users values ($1, $2, $3)', [id, email, password]); return send(200, await sess(id, email)) }
+      if (p === 'signup') { const { email, password, data } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); if (mock.invite) { const e = await hook({ metadata: { name: 'before-user-created' }, user: { email, user_metadata: data ?? {} } }); if (e.error) return send(e.error.http_code, { code: e.error.http_code, error_code: 'unknown', msg: e.error.message }) } const id = randomUUID(); await db.pool.query('insert into auth.users values ($1, $2, $3)', [id, email, password]); return send(200, await sess(id, email)) }
       if (p === 'token') { const d = await body(req); if (d.refresh_token) { const [id, email, aal, age] = d.refresh_token.split('~'); if (Number(age) !== (era.get(id) ?? 0)) return send(400, { code: 'refresh_token_not_found', message: 'Invalid Refresh Token: Refresh Token Not Found' }); const on = (await factorsOf(id)).some(f => f.status === 'verified'); return send(200, await sess(id, email, on ? aal : 'aal1')) } const r = await q(d.email); return r?.password === d.password ? send(200, await sess(r.id, d.email)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' }) }
       if (p === 'logout' && u.searchParams.get('scope') === 'global') { const w = verify(req.headers.authorization); if (w) era.set(w.sub, (era.get(w.sub) ?? 0) + 1); return send(204) }
       if (p.startsWith('factors')) {

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { viewOnly } from '../core/markets'
 import type { Quote, SecurityDraft } from '../core/types'
 import type { Position } from '../core/valuation'
 import { useExtras } from '../data/hooks'
@@ -22,7 +23,7 @@ export function StockChart({ security, position, quote, today }: { security: Sec
     return [...(s.buy_target ? [{ value: Number(s.buy_target), name: 'Kauflimit', tone: 'buy' as const }] : []), ...(s.sell_target ? [{ value: Number(s.sell_target), name: 'Verkaufsziel', tone: 'sell' as const }] : []), ...own]
   }, [position, extras.data])
   return <>
-    <PriceChart symbol={security.symbol} name={security.name} today={today} quote={quote} marks={marks} cost={cost} lines={lines} onAlarm={extras.data ? setAlarm : undefined} />
+    <PriceChart symbol={security.symbol} name={security.name} today={today} quote={quote} marks={marks} cost={cost} lines={lines} onAlarm={extras.data && !viewOnly(security.symbol) ? setAlarm : undefined} />
     {alarm != null && <AlertForm security={position?.security.id} draft={security} price={alarm} current={quote} onClose={() => setAlarm(null)} />}
   </>
 }

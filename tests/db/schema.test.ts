@@ -150,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app', '20261228600000_grenzen']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app', '20261228600000_grenzen', '20261228700000_einladung']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -494,5 +494,24 @@ describe('Mengengrenzen 5.12', () => {
   })
   it('Zähler und Funktion sind für die App unerreichbar', async () => {
     for (const q of ['select * from public.market_usage', `delete from public.market_usage where true`, `select public.use_market('${a}', 1)`]) await expect(as(a, c => c.query(q)), q).rejects.toThrow('permission denied')
+  })
+})
+
+describe('Einladungscode 5.13', () => {
+  const ask = (code: unknown, role = 'supabase_auth_admin') => asRole(db.pool, role as 'anon', null, async c => (await c.query('select public.check_invite($1) r', [JSON.stringify({ user: { email: 'x@y.de', user_metadata: code === undefined ? {} : { invite: code } } })])).rows[0].r as { error?: { http_code: number; message: string } })
+  const make = async (...a: unknown[]) => (await db.pool.query(`select public.new_invite(${a.map((_, i) => `$${i + 1}`).join(', ')}) c`, a)).rows[0].c as string
+  it('gültiger Code zählt mit, auch klein und ohne Striche; verbraucht, abgelaufen, falsch oder fehlend wird abgelehnt', async () => {
+    const c = await make(2, 30, 'Test'); expect(c).toMatch(/^[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}$/)
+    expect(await ask(c)).toEqual({}); expect(await ask(` ${c.toLowerCase().replaceAll('-', '')} `)).toEqual({})
+    for (const x of [c, 'FALSCH', '', undefined, null, { a: 1 }]) expect((await ask(x)).error).toMatchObject({ http_code: 403 })
+    const old = await make(5, 30); await db.pool.query(`update public.invite_codes set expires_at = now() - interval '1 minute' where hash = public.invite_hash($1)`, [old]); expect((await ask(old)).error?.message).toContain('Einladungscode')
+  })
+  it('gleichzeitige Registrierungen verbrauchen einen Code nicht öfter als erlaubt', async () => {
+    const c = await make(3); const r = await Promise.all(Array.from({ length: 8 }, () => ask(c))); expect(r.filter(x => !x.error)).toHaveLength(3)
+  })
+  it('Codes stehen nur als Prüfwert da; App-Nutzer kommen an nichts heran', async () => {
+    const c = await make(1); expect(JSON.stringify((await db.pool.query('select * from public.invite_codes')).rows)).not.toContain(c)
+    for (const r of ['anon', 'authenticated'] as const) for (const q of ['select * from public.invite_codes', 'select public.new_invite()', `select public.check_invite('{}')`]) await expect(asRole(db.pool, r, r === 'anon' ? null : a, x => x.query(q)), q).rejects.toThrow('permission denied')
+    await expect(asRole(db.pool, 'supabase_auth_admin' as 'anon', null, x => x.query('select * from public.invite_codes'))).rejects.toThrow('permission denied')
   })
 })
