@@ -33,8 +33,9 @@ export interface LinePoint { date: string; value: number; base?: number }
 export interface ChartLine { value: number; name: string; tone?: 'buy' | 'sell' | 'picked' }
 export interface Mark { date: string; kind: 'buy' | 'sell'; text: string }
 /** Verlaufslinie; mit `base` wird die Fläche zwischen Wert und eingesetztem Kapital als Gewinn/Verlust getönt. */
-export function LineChart({ points, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday, sensitive, second, formatDiff = format, lines = [], onPick }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean; /** Achse zeigt eigene Beträge und wird im Privatmodus leer */ sensitive?: boolean; /** `base` ist eine zweite Kurve statt des Kaufwerts */ second?: boolean; formatDiff?: (v: number) => string; /** Kursmarken wie Alarme; ändern die Skala nicht und entfallen außerhalb */ lines?: ChartLine[]; onPick?: ((v: number) => void) | undefined }) {
+export function LineChart({ points: given, format, label, valueName, baseName, marks = [], level, height = 280, zero, intraday, sensitive, second, formatDiff = format, lines = [], onPick, gain }: { points: LinePoint[]; format: (v: number) => string; label: string; valueName: string; baseName?: string; marks?: Mark[]; level?: { value: number; name: string } | null; height?: number; zero?: boolean; intraday?: boolean; /** Achse zeigt eigene Beträge und wird im Privatmodus leer */ sensitive?: boolean; /** `base` ist eine zweite Kurve statt des Kaufwerts */ second?: boolean; formatDiff?: (v: number) => string; /** Kursmarken wie Alarme; ändern die Skala nicht und entfallen außerhalb */ lines?: ChartLine[]; onPick?: ((v: number) => void) | undefined; /** Gewinnkurve: Fläche gegen die Nulllinie getönt, ohne zweiten Wert in Legende und Tabelle */ gain?: boolean }) {
   const [ref, w] = useWidth(), uid = useId().replace(/[^a-z0-9]/gi, ''), [hover, setHover] = useState<number | null>(null)
+  const points = useMemo(() => (gain ? given.map(p => ({ ...p, base: 0 })) : given), [given, gain])
   const g = useMemo(() => {
     if (!w || points.length < 2) return null
     const vals = points.flatMap(p => (p.base == null ? [p.value] : [p.value, p.base]))
@@ -80,10 +81,10 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
     return v > 0 ? Number((Math.round(v / step) * step).toPrecision(8)) : null
   }
   const inside = g ? lines.filter(l => l.value >= g.ys[0]! && l.value <= g.ys.at(-1)!) : []
-  const last = points.at(-1)!, hasBase = points.some(p => p.base != null), area = hasBase && !second
+  const last = points.at(-1)!, hasBase = points.some(p => p.base != null), area = hasBase && !second, named = hasBase && !gain
   return (
     <figure className="chart">
-      <div className="legend" aria-hidden="true"><span><i className="k-line" />{valueName}</span>{hasBase && <span><i className={second ? 'k-second' : 'k-base'} />{baseName}</span>}{level && <span><i className="k-base" />{level.name}</span>}{marks.some(m => m.kind === 'buy') && <span><i className="k-buy" />Kauf</span>}{marks.some(m => m.kind === 'sell') && <span><i className="k-sell" />Verkauf</span>}</div>
+      <div className="legend" aria-hidden="true"><span><i className="k-line" />{valueName}</span>{named && <span><i className={second ? 'k-second' : 'k-base'} />{baseName}</span>}{level && <span><i className="k-base" />{level.name}</span>}{marks.some(m => m.kind === 'buy') && <span><i className="k-buy" />Kauf</span>}{marks.some(m => m.kind === 'sell') && <span><i className="k-sell" />Verkauf</span>}</div>
       <div ref={ref} className="plot" style={{ height }} role="img" aria-label={label} tabIndex={0}
         onPointerMove={e => move(e.clientX)} onPointerDown={e => move(e.clientX)} onPointerLeave={() => setHover(null)} onBlur={() => setHover(null)} onClick={onPick ? e => { const v = levelAt(e.clientY); if (v) onPick(v) } : undefined}
         onKeyDown={e => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); setHover(h => Math.max(0, Math.min(points.length - 1, (h ?? points.length - 1) + (e.key === 'ArrowLeft' ? -1 : 1)))) } }}>
@@ -106,10 +107,10 @@ export function LineChart({ points, format, label, valueName, baseName, marks = 
           {at && <><line className="cross" x1={g.x(at.date)} x2={g.x(at.date)} y1={g.box.t} y2={g.box.b} /><circle className="dot" cx={g.x(at.date)} cy={g.y(at.value)} r={4.5} /></>}
         </svg>}
         {g && at && <div className="tip" style={g.x(at.date) > w / 2 ? { right: w - g.x(at.date) + 12 } : { left: g.x(at.date) + 12 }}>
-          <b>{intraday ? `${shortDay(at.date)} ${clock(at.date)} Uhr` : day(at.date)}</b><span>{valueName}: {format(at.value)}</span>{at.base != null && <><span>{baseName}: {format(at.base)}</span><span>Unterschied: {at.value > at.base ? '+' : ''}{formatDiff(at.value - at.base)}</span></>}
+          <b>{intraday ? `${shortDay(at.date)} ${clock(at.date)} Uhr` : day(at.date)}</b><span>{valueName}: {format(at.value)}</span>{at.base != null && !gain && <><span>{baseName}: {format(at.base)}</span><span>Unterschied: {at.value > at.base ? '+' : ''}{formatDiff(at.value - at.base)}</span></>}
           {marks.filter(m => m.date === at.date).map((m, i) => <span key={i}>{m.text}</span>)}</div>}
       </div>
-      {!intraday && <AsTable head={['Datum', valueName, ...(hasBase ? [baseName!] : [])]} rows={() => monthEnds(points).map(p => [day(p.date), format(p.value), ...(hasBase ? [format(p.base ?? 0)] : [])])} note="Werte je Monatsende" />}
+      {!intraday && <AsTable head={['Datum', valueName, ...(named ? [baseName!] : [])]} rows={() => monthEnds(points).map(p => [day(p.date), format(p.value), ...(named ? [format(p.base ?? 0)] : [])])} note="Werte je Monatsende" />}
     </figure>)
 }
 const monthEnds = (p: LinePoint[]) => p.filter((x, i) => p[i + 1]?.date.slice(0, 7) !== x.date.slice(0, 7)).reverse()

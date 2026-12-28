@@ -19,7 +19,8 @@ for (const width of [320, 390, 768, 1280]) test(`Darstellung bei ${width} px: ni
 })
 test('Demo: Verkauf mit Vorschau und Tastaturbedienung des Diagramms', async ({ page }) => {
   await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click()
-  await page.locator('.plot').first().focus(); await page.keyboard.press('ArrowLeft')
+  await page.locator('.plot').first().focus(); await page.keyboard.press('ArrowLeft'); await expect(page.locator('.tip')).toContainText('Gewinn:')
+  await page.getByRole('button', { name: 'Depotwert', exact: true }).click(); await page.locator('.plot').first().focus(); await page.keyboard.press('ArrowLeft')
   await expect(page.locator('.tip')).toContainText('Eingesetztes Kapital')
   await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await page.locator('.positions').getByRole('link', { name: 'Kranwerk' }).click()
   await page.getByRole('button', { name: 'Verkaufen' }).click(); await page.getByRole('button', { name: 'Alle verkaufen' }).click()

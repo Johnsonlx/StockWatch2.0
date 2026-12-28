@@ -28,7 +28,8 @@ const light = (page: Page, name: string, at = ':root') => page.evaluate(([n, a])
 for (const [look, name] of LOOKS) test(`Kontrast auf allen Seiten und im Dialog, ${name}`, async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); await demo(page); await pick(page, name).click(); expect(await theme(page)).toBe(look); let total = 0
   for (const h of PAGES) { await goto(page, h); await page.waitForTimeout(350); const c = await contrast(page); total += c.n; expect.soft(c.bad, h).toEqual([]) }
-  await goto(page, ''); await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible(); expect.soft((await contrast(page)).bad, 'Vergleich').toEqual([])
+  await goto(page, ''); await page.getByRole('button', { name: 'Depotwert', exact: true }).click(); await expect(page.locator('.legend')).toContainText('Eingesetztes Kapital'); expect.soft((await contrast(page)).bad, 'Depotwert').toEqual([])
+  await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible(); expect.soft((await contrast(page)).bad, 'Vergleich').toEqual([])
   await page.getByRole('button', { name: 'Buchung erfassen' }).click(); expect.soft((await contrast(page)).bad, 'Dialog').toEqual([])
   console.log(`${name}: ${total} Texte gemessen`); expect(total).toBeGreaterThan(300)
 })

@@ -44,6 +44,10 @@ Vor dem Löschen wird das Journal einmal mit und einmal ohne die Buchung gerechn
 
 Der Umrechnungskurs wird wie bei der EZB angegeben: Fremdwährung je 1 EUR. Vorgeschlagen wird der Referenzkurs des Buchungstags, am Wochenende der letzte davor. Er ist überschreibbar. Fehlt ein Kurs, wird nichts gerechnet und die Aktie als fehlend gemeldet. Der aktuelle Depotwert nutzt den letzten EZB-Kurs, nicht den Devisenkurs der Sekunde.
 
+## Gewinn im Verlauf
+
+Gewinn eines Tages = Depotwert am Abend + Abflüsse − Zuflüsse − Depotwert am Vortag. Die Kurve zeigt die Summe dieser Tage. Zuflüsse sind Käufe samt Gebühren, Abflüsse Verkäufe nach Gebühren und Dividenden; mit Verrechnungskonto sind es Ein- und Auszahlungen. Bei „Gesamt“ endet sie beim Gesamtergebnis, in anderen Zeiträumen beginnt sie bei 0. Beispiel: 10 Stück zu 100 € mit 5 € Gebühr ergeben −5 €, beim Kurs 110 € sind es +95 €, ein Nachkauf zu 110 € ändert daran nichts.
+
 ## Verlauf ohne Kurse
 
 Liefert die Kursquelle für ein gehaltenes Papier keinen Verlauf, zählt an diesen Tagen dein letzter eigener Kauf- oder Verkaufskurs, nach einem Split umgerechnet. Das gilt nur, solange solche Papiere an dem Tag höchstens 5 % des Werts ausmachen, und steht unter dem Diagramm. Beispiel: 10 Aktien zu 110 € und ein Fondsanteil ohne Verlauf, gekauft für 7 €, ergeben 1.107 €. Bei größerem Anteil fehlt der Tag, darauf weist ein Hinweis über dem Diagramm hin. Am heutigen Tag gilt immer der aktuelle Kurs.

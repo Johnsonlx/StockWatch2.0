@@ -1,4 +1,4 @@
-# Abschlussbericht StockWatch 5.10
+# Abschlussbericht StockWatch 5.11
 
 Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 
@@ -37,7 +37,7 @@ Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Sicherheit | Getestet: fremde Daten unsichtbar, Serverfunktionen gesperrt, keine Schlüssel in der Auslieferung, `npm audit` ohne Fund |
 | Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit, alle Bedienungstests in Chromium, Firefox und WebKit. Echte Geräte offen. |
 | Design | Getestet: Hell, Alternativ und Dunkel auf 12 Ansichten, je 1.107 Texte gegen ihren Hintergrund gemessen, Umschalten, Speichern, reduzierte Bewegung. Beschreibung in [DESIGN](DESIGN.md) |
-| Tests | 390 von 390 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
+| Tests | 394 von 394 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
 | Bekannte Einschränkungen | siehe unten |
 
 ## Einstufung der vorhandenen Funktionen vor Version 4.3

@@ -247,6 +247,15 @@ test('CSV-Import: Umzug, Gratisaktien, Storno, verschwundene Aktie ohne Kurs', a
 
 test('Verlauf bleibt vollständig, wenn ein kleiner Fondsanteil keine Kurshistorie hat', async ({ page }) => {
   const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 150], ['FONDS.SG', 'EUR', 'buy', '2025-01-08', 1, 7], ['SAP.DE', 'EUR', 'buy', '2025-09-10', 10, 160]])
-  await expect(fact(page, 'Eingesetztes Kapital')).toBeAttached(); const v = page.locator('section[aria-labelledby=verlauf]'); await expect(v).toContainText('Für FONDS.SG', { timeout: 15_000 }); await expect(v).not.toContainText('Lücken')
+  await expect(fact(page, 'Eingesetztes Kapital')).toBeAttached(); const v = page.locator('section[aria-labelledby=verlauf]'); await expect(v).toContainText('Für FONDS.SG', { timeout: 15_000 }); await expect(v).not.toContainText('Lücken'); await v.getByRole('button', { name: 'Depotwert', exact: true }).click()
   await v.getByText('Als Tabelle').click(); expect(await v.locator('tbody tr').count()).toBeGreaterThan(20); await page.screenshot({ path: '/tmp/verlauf510.png', fullPage: false })
+})
+
+test('Verlauf: Gewinn ist voreingestellt, endet beim Gesamtergebnis, die Ansicht wird gemerkt', async ({ page }) => {
+  const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 150], ['SAP.DE', 'EUR', 'buy', '2025-09-10', 10, 160], ['SAP.DE', 'EUR', 'sell', '2026-03-10', 5, 170]])
+  const v = page.locator('section[aria-labelledby=verlauf]'), view = (n: string) => v.getByRole('button', { name: n, exact: true })
+  await expect(view('Gewinn')).toHaveAttribute('aria-pressed', 'true'); await expect(v.locator('.value-line')).toHaveCount(1); await expect(v.locator('.legend')).toHaveText('Gewinn'); await expect(v).toContainText('Käufe und Einzahlungen verändern die Kurve nicht')
+  const total = (await fact(page, 'Gesamtergebnis').textContent())!.trim(); expect(total).toMatch(/^\+7\d\d,\d\d\s€$|^\+\d/); await v.getByText('Als Tabelle').click(); await expect(v.locator('tbody tr').first()).toContainText(total)
+  await v.getByRole('button', { name: '3M' }).click(); await expect(v).toContainText('im gewählten Zeitraum verdient'.split(' verdient')[0]!); await expect(v.locator('tbody tr').first()).toContainText((await v.locator('.summary b').first().textContent())!.trim())
+  await view('Depotwert').click(); await expect(v.locator('.legend')).toContainText('Eingesetztes Kapital'); await page.reload(); await expect(view('Depotwert')).toHaveAttribute('aria-pressed', 'true')
 })

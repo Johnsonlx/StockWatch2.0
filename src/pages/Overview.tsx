@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { eur, eurSigned, pctSigned, todayIso, tone } from '../core/format'
-import { period } from '../core/performance'
+import { gainCurve, period } from '../core/performance'
 import { useSeries } from '../data/hooks'
 import { Changed, Fact, Gain, Loading, MarketNotice, Value } from '../ui/basics'
 import { BackupReminder } from '../ui/Backups'
@@ -14,12 +14,14 @@ import { PlanNotice } from './Plans'
 import { NoBookings } from './Portfolio'
 
 const RANGES = [['1M', 31], ['3M', 92], ['6M', 183], ['Lfd. Jahr', -1], ['1J', 365], ['Gesamt', 0]] as const
+const VIEWS = [['gain', 'Gewinn'], ['value', 'Depotwert'], ['compare', 'Marktvergleich']] as const
+type View = (typeof VIEWS)[number][0]
 let seen = false
 /** Dashboard: Depotwert, Tagesveränderung, Gesamtergebnis und Verlauf; alle Positionen stehen im Portfolio. */
 export function Overview() {
   const d = useDepotView(), { history, series } = useSeries(d)
   const [range, setRange] = useState(5)
-  const [versus, setVersus] = useState(false), [more, setMore] = useState(readMore)
+  const [view, setView] = useState(readView), [more, setMore] = useState(readMore)
   // Das ruhige Einblenden gibt es nur einmal je Sitzung, nicht bei jedem Wechsel zum Dashboard.
   const [first] = useState(() => !seen)
   useEffect(() => { seen = true }, [])
@@ -29,6 +31,7 @@ export function Overview() {
   const p = useMemo(() => (series ? period(series.points, from) : null), [series, from])
   const whole = useMemo(() => (series ? period(series.points, null) : null), [series])
   const line = useMemo(() => p?.points.map(x => ({ date: x.date, value: x.value, base: x.invested })) ?? [], [p])
+  const earned = useMemo(() => (p ? gainCurve(p) : []), [p])
   if (!d.depot.data) return <Loading d={d} />
   const cash = d.cash, worth = t.value.add(cash.balance), extra = cash.interest.sub(cash.fees)
   if (!d.transactions.length && !cash.on) return d.every.length || d.depotId ? <EmptyDepot /> : <NoBookings />
@@ -55,11 +58,14 @@ export function Overview() {
         </dl></details>
       </section>
       <section aria-labelledby="verlauf">
-        <div className="bar-head"><h2 id="verlauf">Verlauf</h2><div className="filters"><div className="segments small" role="group" aria-label="Darstellung">{[['Wert', false], ['Marktvergleich', true]].map(([l, v]) => <button key={String(l)} aria-pressed={versus === v} onClick={() => setVersus(v as boolean)}>{l}</button>)}</div><div className="segments small" role="group" aria-label="Zeitraum">{RANGES.map(([l], i) => <button key={l} aria-pressed={i === range} onClick={() => setRange(i)}>{l}</button>)}</div></div></div>
-        {versus && series && p && line.length > 1 ? <Compare d={d} series={series} from={from} /> : p && line.length > 1 ? <>
+        <div className="bar-head"><h2 id="verlauf">Verlauf</h2><div className="filters"><div className="segments small" role="group" aria-label="Darstellung">{VIEWS.map(([k, l]) => <button key={k} aria-pressed={view === k} onClick={() => { setView(k); saveView(k) }}>{l}</button>)}</div><div className="segments small" role="group" aria-label="Zeitraum">{RANGES.map(([l], i) => <button key={l} aria-pressed={i === range} onClick={() => setRange(i)}>{l}</button>)}</div></div></div>
+        {view === 'compare' && series && p && line.length > 1 ? <Compare d={d} series={series} from={from} /> : p && line.length > 1 ? <>
           {series!.missing.length > 0 && <p className="notice">Der Verlauf hat Lücken: Für {nameOf(series!.missing)} fehlen Kurse. Diese Tage sind ausgelassen, die Linie dazwischen ist nur verbunden.</p>}
           <p className="summary">Im Zeitraum <b className={tone(p.gain)}>{eurSigned(p.gain)}</b>, zeitgewichtete Rendite <b className={tone(p.ttwror)}>{pctSigned(p.ttwror)}</b></p>
-          <LineChart sensitive points={line} format={v => eur(v)} label={`Depotwert im Verlauf, zuletzt ${eur(line.at(-1)!.value)} bei ${eur(line.at(-1)!.base)} eingesetztem Kapital`} valueName="Depotwert" baseName="Eingesetztes Kapital" />
+          {view === 'gain' ? <><LineChart sensitive gain points={earned} format={v => eurSigned(v)} label={`Gewinn im Verlauf, zuletzt ${eurSigned(earned.at(-1)!.value)}`} valueName="Gewinn" />
+            <p className="hint">So viel hast du {range === 5 ? 'seit der ersten Buchung' : 'im gewählten Zeitraum'} verdient: Kursgewinne, Verkäufe{cash.on ? ', Dividenden und Zinsen' : ' und Dividenden'}, abzüglich Gebühren, vor Steuern. Käufe und Einzahlungen verändern die Kurve nicht.</p></>
+            : <><LineChart sensitive points={line} format={v => eur(v)} label={`Depotwert im Verlauf, zuletzt ${eur(line.at(-1)!.value)} bei ${eur(line.at(-1)!.base)} eingesetztem Kapital`} valueName="Depotwert" baseName="Eingesetztes Kapital" />
+              <p className="hint">So viel war dein Depot wert. Käufe und Verkäufe siehst du als Stufen im eingesetzten Kapital.</p></>}
           {cash.on && <p className="hint">Mit Verrechnungskonto zählt das Guthaben zum Depotwert und zum eingesetzten Kapital. Für die Rendite gelten nur Ein- und Auszahlungen als Geldzufluss, Steuern mindern sie.</p>}
           {series!.negative && <p className="notice">Das Verrechnungskonto war zeitweise höher im Minus, als die Aktien wert waren. Die Rendite stimmt erst, wenn die fehlenden Einzahlungen erfasst sind.</p>}
           {series!.own.length > 0 && <p className="hint">Für {nameOf(series!.own)} liefert die Kursquelle keinen durchgehenden Verlauf. Im Diagramm zählt an diesen Tagen dein letzter eigener Kauf- oder Verkaufskurs. Der heutige Depotwert ist davon nicht betroffen.</p>}
@@ -73,3 +79,6 @@ export function Overview() {
 const MORE = 'stockwatch.kennzahlen'
 const readMore = () => { try { return localStorage.getItem(MORE) === '1' } catch { return false } }
 const saveMore = (v: boolean) => { try { localStorage.setItem(MORE, v ? '1' : '0') } catch { /* nur Komfort */ } }
+const VIEW = 'stockwatch.verlauf'
+const readView = (): View => { try { return VIEWS.find(v => v[0] === localStorage.getItem(VIEW))?.[0] ?? 'gain' } catch { return 'gain' } }
+const saveView = (v: View) => { try { localStorage.setItem(VIEW, v) } catch { /* nur Komfort */ } }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildSeries, irr, period, unbookedSplits } from '../../src/core/performance'
+import { buildSeries, gainCurve, irr, period, unbookedSplits } from '../../src/core/performance'
 import { buy, div, hist, sec, sell, split } from './helpers'
 
 describe('Zeitreihe', () => {
@@ -71,4 +71,17 @@ it('erkennt nicht gebuchte Splits nur für gehaltene Stücke', () => {
   expect(unbookedSplits([buy('2026-01-01', 1, 1)], h)).toEqual([['2026-02-01', 4]])
   expect(unbookedSplits([buy('2026-01-01', 1, 1), split('2026-02-02', 4)], h)).toEqual([])
   expect(unbookedSplits([buy('2026-01-01', 1, 1), sell('2026-01-05', 1, 1)], h)).toEqual([])
+})
+
+describe('Gewinnkurve', () => {
+  // Von Hand: 10 zu 100 € mit 5 € Gebühr = −5. 02.01. Kurs 110: +95. 03.01. Nachkauf 10 zu 110 € ändert nichts: +95. 05.01. Kurs 90, 5 verkauft zu 90 €, 20 € Dividende: 95 − 400 + 20 = −285
+  const h = { 'AAA.DE': hist([['2026-01-01', 100], ['2026-01-02', 110], ['2026-01-03', 110], ['2026-01-05', 90]]) }
+  const { points } = buildSeries([sec()], [buy('2026-01-01', 10, 100, { fee: '5' }), buy('2026-01-03', 10, 110), sell('2026-01-05', 5, 90), div('2026-01-05', 20)], h, {}, '2026-01-05')
+  it('Einzahlungen und Nachkäufe sind kein Gewinn, Gebühren, Verkäufe und Dividenden zählen', () => {
+    const all = period(points, null), g = gainCurve(all); expect(g.map(x => [x.date, Math.round(x.value * 100) / 100])).toEqual([['2026-01-01', -5], ['2026-01-02', 95], ['2026-01-03', 95], ['2026-01-05', -285]]); expect(g.at(-1)!.value).toBeCloseTo(all.gain, 8)
+  })
+  it('im Zeitraum beginnt sie bei null und endet beim Gewinn des Zeitraums', () => {
+    const p = period(points, '2026-01-03'), g = gainCurve(p); expect(g[0]).toEqual({ date: '2026-01-02', value: 0 }); expect(g.at(-1)!.value).toBeCloseTo(-380, 8); expect(g.at(-1)!.value).toBeCloseTo(p.gain, 8)
+  })
+  it('leerer Zeitraum', () => { expect(gainCurve(period([], null))).toEqual([]) })
 })

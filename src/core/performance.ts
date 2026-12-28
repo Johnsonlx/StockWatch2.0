@@ -115,7 +115,7 @@ export function buildSeries(securities: Security[], transactions: Transaction[],
   return { points, missing: [...missing], own: [...own], negative }
 }
 
-export interface PeriodResult { points: DayPoint[]; gain: number; ttwror: number }
+export interface PeriodResult { points: DayPoint[]; gain: number; ttwror: number; /** points[0] ist der Stand vor dem Zeitraum */ before: boolean }
 /** Ergebnis ab `from`. Vergleichswert ist der letzte Stand VOR dem Zeitraum. */
 export function period(points: DayPoint[], from: string | null): PeriodResult {
   let first = from ? points.findIndex(p => p.date >= from) : 0
@@ -123,9 +123,14 @@ export function period(points: DayPoint[], from: string | null): PeriodResult {
   const inside = points.slice(first)
   const before = first > 0 ? points[first - 1]! : null
   const last = inside.at(-1)
-  if (!last) return { points: before ? [before] : [], gain: 0, ttwror: 0 }
+  if (!last) return { points: before ? [before] : [], gain: 0, ttwror: 0, before: !!before }
   const gain = last.value - (before?.value ?? 0) + inside.reduce((s, p) => s + p.outflow - p.inflow, 0)
-  return { points: before ? [before, ...inside] : inside, gain, ttwror: (last.index / (before?.index ?? 1) - 1) * 100 }
+  return { points: before ? [before, ...inside] : inside, gain, ttwror: (last.index / (before?.index ?? 1) - 1) * 100, before: !!before }
+}
+/** Aufgelaufener Gewinn in Euro. Käufe und Einzahlungen verändern ihn nicht; der letzte Wert ist der Gewinn des Zeitraums. */
+export function gainCurve(p: PeriodResult): { date: string; value: number }[] {
+  let sum = 0, last = p.before ? p.points[0]!.value : 0
+  return p.points.map((x, i) => { if (i || !p.before) { sum += x.value + x.outflow - x.inflow - last; last = x.value } return { date: x.date, value: sum } })
 }
 
 /**
