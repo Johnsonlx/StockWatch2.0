@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import type { Access } from '../core/access'
 import { Dialog, Icon, type IconName } from './basics'
 import { useOffline } from '../data/offline'
 import { INFO_PAGES } from '../pages/infoPages'
@@ -9,13 +10,13 @@ import { togglePrivate, usePrivate } from './privacy'
 import { LOOKS, setTheme, useLook } from './theme'
 import { TransactionForm } from './TransactionForm'
 
-type Item = { path: string; label: string; icon: IconName; /** auf kleinen Geräten unter „Mehr“ */ extra?: true }
+type Item = { path: string; label: string; icon: IconName; /** auf kleinen Geräten unter „Mehr“ */ extra?: true; /** nur für Admins sichtbar */ admin?: true }
 /** Neue Bereiche werden nur hier eingetragen; Leiste, Reiter und „Mehr“ entstehen daraus. */
 const NAV: { title?: string; items: Item[] }[] = [
   { items: [{ path: '', label: 'Dashboard', icon: 'home' }, { path: 'portfolio', label: 'Portfolio', icon: 'depot' }, { path: 'charts', label: 'Charts', icon: 'line' }] },
   { title: 'Beobachten', items: [{ path: 'watchlist', label: 'Watchlist', icon: 'star' }, { path: 'watchlist/alarme', label: 'Kursalarme', icon: 'bell', extra: true }] },
   { title: 'Auswerten', items: [{ path: 'auswertung', label: 'Trades', icon: 'chart', extra: true }, { path: 'auswertung/dividenden', label: 'Dividenden', icon: 'coins', extra: true }, { path: 'auswertung/freibetrag', label: 'Freibetrag', icon: 'percent', extra: true }, { path: 'auswertung/bericht', label: 'Jahresbericht', icon: 'report', extra: true }] },
-  { title: 'Verwalten', items: [{ path: 'depots', label: 'Depots', icon: 'wallet', extra: true }, { path: 'sparplaene', label: 'Sparpläne', icon: 'repeat', extra: true }, { path: 'buchungen', label: 'Buchungen', icon: 'list', extra: true }, { path: 'import', label: 'CSV-Import', icon: 'import', extra: true }, { path: 'einstellungen', label: 'Einstellungen', icon: 'gear', extra: true }] },
+  { title: 'Verwalten', items: [{ path: 'depots', label: 'Depots', icon: 'wallet', extra: true }, { path: 'sparplaene', label: 'Sparpläne', icon: 'repeat', extra: true }, { path: 'buchungen', label: 'Buchungen', icon: 'list', extra: true }, { path: 'import', label: 'CSV-Import', icon: 'import', extra: true }, { path: 'einstellungen', label: 'Einstellungen', icon: 'gear', extra: true }, { path: 'admin', label: 'Adminbereich', icon: 'admin', extra: true, admin: true }] },
 ]
 const ITEMS = NAV.flatMap(g => g.items)
 function currentPath(page: string, id?: string) {
@@ -28,8 +29,8 @@ function currentPath(page: string, id?: string) {
 const BY_DEPOT = ['', 'portfolio', 'auswertung', 'auswertung/dividenden', 'auswertung/bericht', 'buchungen']
 export const Logo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#0d1c42" /><path d="M10 45 24 32l10 7 20-23v31H10z" fill="#9cd5ff" opacity=".25" /><path d="M10 45 24 32l10 7 20-23" fill="none" stroke="#9cd5ff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
 
-export function Shell({ page, id, children, leaveDemo }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined }) {
-  const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), look = useLook(), offline = useOffline() !== false
+export function Shell({ page, id, children, leaveDemo, access = null }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined; access?: Access | null }) {
+  const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), look = useLook(), offline = useOffline() !== false, seen = (i: Item) => !i.admin || !!access?.admin, readonly = access?.status === 'readonly'
   const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo, here = currentPath(page, id)
   // Auf kleinen Geräten steht „Kursalarme“ als Unterreiter unter „Watchlist“; der Reiter bleibt dort markiert.
   const inMore = ITEMS.find(i => i.path === here)?.extra
@@ -39,8 +40,8 @@ export function Shell({ page, id, children, leaveDemo }: { page: string; id?: st
       <a className="skip" href="#inhalt" onClick={e => { e.preventDefault(); document.getElementById('inhalt')?.focus() }}>Zum Inhalt</a>
       <header className="top">
         <a className="brand" href="#/" aria-label="StockWatch, zur Startseite"><Logo /><span>StockWatch</span></a>
-        <button className="primary add" aria-label="Buchung erfassen" disabled={offline} onClick={() => setForm(true)}><Icon name="plus" /><span>Buchung erfassen</span></button>
-        <nav aria-label="Hauptnavigation">{NAV.map((g, n) => <div key={n} className="nav-group" role={g.title ? 'group' : undefined} aria-label={g.title}>{g.title && <span aria-hidden="true">{g.title}</span>}{g.items.map(i => link(i))}</div>)}
+        <button className="primary add" aria-label="Buchung erfassen" disabled={offline || readonly} onClick={() => setForm(true)}><Icon name="plus" /><span>Buchung erfassen</span></button>
+        <nav aria-label="Hauptnavigation">{NAV.map((g, n) => <div key={n} className="nav-group" role={g.title ? 'group' : undefined} aria-label={g.title}>{g.title && <span aria-hidden="true">{g.title}</span>}{g.items.filter(seen).map(i => link(i))}</div>)}
           <button className="more-tab" aria-haspopup="dialog" aria-current={inMore ? 'true' : undefined} onClick={() => setMenu(true)}>Mehr</button></nav>
         <div className="tools">
           <div className="themes" role="radiogroup" aria-label="Design">{LOOKS.map(([k, l]) => <button key={k} className="icon" role="radio" aria-checked={look === k} aria-label={l} title={`Design: ${l}`} onClick={() => setTheme(k)}><Icon name={k} /></button>)}</div>
@@ -49,11 +50,13 @@ export function Shell({ page, id, children, leaveDemo }: { page: string; id?: st
       </header>
       <div className="page">
         <OfflineBar />
+        {access?.notice && <p className="demo-bar" role="status">{access.notice}</p>}
+        {readonly && <p className="demo-bar">Dein Konto darf Daten ansehen, aber nicht ändern.</p>}
         {demo && <p className="demo-bar">Demobetrieb: Firmen, Kurse und Buchungen sind erfunden, nichts wird gespeichert.{leaveDemo && <> <button className="link" onClick={leaveDemo}>Demo beenden</button></>}</p>}
         <main id="inhalt" tabIndex={-1}>{BY_DEPOT.includes(here) && page !== 'aktie' && <DepotPicker />}{children}</main>
         <Footer demo={demo} />
       </div>
-      {menu && <Dialog title="Mehr" onClose={() => setMenu(false)}><div className="dialog-body"><nav className="menu" aria-label="Weitere Bereiche">{ITEMS.filter(i => i.extra).map(i => link(i, () => setMenu(false)))}</nav></div></Dialog>}
+      {menu && <Dialog title="Mehr" onClose={() => setMenu(false)}><div className="dialog-body"><nav className="menu" aria-label="Weitere Bereiche">{ITEMS.filter(i => i.extra && seen(i)).map(i => link(i, () => setMenu(false)))}</nav></div></Dialog>}
       {form && <TransactionForm onClose={() => setForm(false)} />}
     </div>)
 }

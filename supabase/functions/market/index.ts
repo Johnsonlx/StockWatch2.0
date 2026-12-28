@@ -320,10 +320,27 @@ async function testMail(uid: string) {
   if (last && Date.now() - last.at < 60_000) return { ok: false, reason: 'Bitte eine Minute warten, bevor du noch eine Testmail sendest.' }
   const to = (await adminRows(`user_settings?select=alert_email&user_id=eq.${uid}`))[0]?.alert_email
   if (!to) return { ok: false, reason: 'Es ist noch keine E-Mail-Adresse gespeichert.' }
+  if ((await rpc('mail_allowed', { p_user: uid }).catch(() => true)) === false) return { ok: false, reason: 'Für dein Konto sind E-Mails nicht freigeschaltet.' }
   const now = new Date().toISOString()
   const problem = await sendMail(to, { subject: 'StockWatch: Testnachricht', text: 'Der E-Mail-Versand für deine Kursalarme funktioniert.' }, `test-${uid}-${now}`)
   if (!problem) await writeCache(key, {})
   return problem ? { ok: false, reason: problem } : { ok: true }
+}
+
+// ---------- Adminbereich ----------
+/** Ohne verwechselbare Zeichen, zum Vorlesen in vier Gruppen */
+const newPassword = () => { const set = 'abcdefghjkmnpqrstuvwxyz23456789', b = crypto.getRandomValues(new Uint8Array(16)); return [0, 4, 8, 12].map(i => [...b.slice(i, i + 4)].map(x => set[x % set.length]).join('')).join('-') }
+/** Passwort setzen oder Konto löschen. Ob der Aufrufer das darf, entscheidet die Datenbank mit seinem eigenen Token (admin_claim), die auch protokolliert. */
+async function adminAction(kind: 'passwort' | 'loeschen', user: unknown, auth: string): Promise<Response> {
+  if (typeof user !== 'string' || !/^[0-9a-f-]{36}$/.test(user)) throw new RangeError('Ungültiges Konto')
+  const c = await fetch(`${BASE}/rest/v1/rpc/admin_claim`, { method: 'POST', headers: { apikey: SECRET, Authorization: auth, 'Content-Type': 'application/json' }, body: JSON.stringify({ p_action: kind, p_user: user }) })
+  if (!c.ok) return reply({ error: String((await c.json().catch(() => null))?.message ?? 'Nicht erlaubt') }, 403)
+  await c.body?.cancel()
+  const password = kind === 'passwort' ? newPassword() : null
+  const r = await fetch(`${BASE}/auth/v1/admin/users/${user}`, { method: password ? 'PUT' : 'DELETE', headers: { apikey: SECRET, Authorization: `Bearer ${SECRET}`, 'Content-Type': 'application/json' }, ...(password ? { body: JSON.stringify({ password }) } : {}) })
+  if (!r.ok) { console.error(`${kind}: HTTP ${r.status} ${await r.text()}`); return reply({ error: 'Supabase hat die Änderung abgelehnt. Einzelheiten stehen im Protokoll der Funktion market.' }, 502) }
+  await r.body?.cancel()
+  return reply(password ? { password } : { ok: true })
 }
 
 const levelOf = (auth: string): string => { try { return JSON.parse(atob(auth.split('.')[1]!.replace(/-/g, '+').replace(/_/g, '/'))).aal ?? '' } catch { return '' } }
@@ -347,6 +364,7 @@ Deno.serve(async req => {
     const body = JSON.parse(raw)
     // Ist ein Code eingerichtet, gilt eine Anmeldung nur mit Passwort auch hier nicht. Das Token hat der Anmeldedienst eben geprüft.
     if (who.factors?.some((f: { status: string }) => f.status === 'verified') && levelOf(auth) !== 'aal2') return reply({ error: 'Code fehlt' }, 403)
+    if (body?.action === 'admin-password' || body?.action === 'admin-delete') return await adminAction(body.action === 'admin-password' ? 'passwort' : 'loeschen', body.user, auth)
     if (!(await allowed(uid, body))) return reply({ error: 'Zu viele Abfragen' }, 429)
     return reply(body?.action === 'test-alert-mail' ? await testMail(uid) : body?.action === 'test-push' ? await testPush(uid) : body?.action === 'push-key' ? { key: (await keysForPush()).public_key } : await handle(body))
   } catch (e) {

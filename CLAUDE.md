@@ -30,7 +30,8 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Abmelden nur über `signOut()` oder `signOutEverywhere()` in `src/data/signOut.ts`, damit gespeicherte Daten und Push auf dem Gerät verschwinden.
 - Fremde Server und Skripte sperrt die Content-Security-Policy in `vite.config.ts`. Nur bewusst erweitern.
 - Neue Daten, Empfänger oder Speicherfristen auch auf der Datenschutzseite in `src/pages/Info.tsx` nachtragen.
-- Neue Tabellen, in die die App schreibt, brauchen eine Obergrenze (`guard_amount`).
+- Neue Tabellen, in die die App schreibt, brauchen eine Obergrenze (`guard_amount`), `access_gate` und `guard_write`.
+- Adminfunktionen heißen `admin_…`, beginnen mit `admin_guard()` und stehen in der Liste `CALLS` in `tests/db/schema.test.ts`.
 - Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Alle drei Designs (Hell, Alternativ, Dunkel) und das Hauptfeld im Dashboard prüfen.
 
 ## Prüfen
@@ -57,7 +58,7 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 28. Dezember 2026, Version 5.13)
+## Noch offen (Stand 29. Dezember 2026, Version 5.14)
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
@@ -68,3 +69,4 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 - Offline-Ansicht und Hinweis auf eine neue Version auf echten Smartphones
 - Überall abmelden, Mengengrenzen und Content-Security-Policy im echten Supabase-Projekt und auf dem iPhone
 - Registrierung mit Einladungscode im echten Supabase-Projekt; Impressum und Datenschutz sind nicht anwaltlich geprüft
+- Adminbereich im echten Supabase-Projekt: Code-Abfrage nach einer Stunde, Passwort setzen, Konto löschen

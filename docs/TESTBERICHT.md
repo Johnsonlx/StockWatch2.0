@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 28. Dezember 2026, Version 5.13, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
+Stand 29. Dezember 2026, Version 5.14, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 229 | 0 |
-| Datenbank auf echtem PostgreSQL | 85 | 0 |
-| Browser (Chromium) | 98 | 0 |
-| **Summe** | **412** | **0** |
+| Rechenkern, Import, Anbieterformate | 231 | 0 |
+| Datenbank auf echtem PostgreSQL | 94 | 0 |
+| Browser (Chromium) | 107 | 0 |
+| **Summe** | **432** | **0** |
 
-Der Browserlauf umfasst 93 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 93 Tests am Desktop, in WebKit alle 98. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 102 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 102 Tests am Desktop, in WebKit alle 107. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 
@@ -43,6 +43,7 @@ Der Browserlauf umfasst 93 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Automatische Sicherung | erfolgreich getestet | echter Zeitplaner, gleicher Inhalt wie die Datei, höchstens acht, leeres Depot, Vorschau, Erinnerung |
 | Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
 | Design | erfolgreich getestet | Kontrast aller Texte nach WCAG AA in allen drei Designs, Helligkeitsstufen, eigene Dashboard-Farbe je Design, Umschalten und Speichern, Folgen der Geräteeinstellung, Einblenden nur einmal, keine Animation bei „Bewegung reduzieren“, Chartwechsel im Mittel rund 50 ms |
+| Adminbereich (5.14) | erfolgreich getestet, Anmeldedienst nachgebildet | jede der elf Funktionen ohne Adminrolle, ohne Code, mit altem Code und ohne Anmeldung abgelehnt; keine Selbstvergabe von Rechten; nur lesen, gesperrt, abgelaufen; Passwort setzen, Konto löschen samt aller Daten; Einladungslink; Impressum; drei Designs bis 320 px |
 | Tester und Informationen (5.13) | erfolgreich getestet, Anmeldedienst nachgebildet | Einladungscode gültig, falsch, fehlend, abgelaufen, verbraucht und gleichzeitig benutzt, Codes für Nutzer unlesbar, vier Seiten ohne Anmeldung auf 320 px, Märkte in Punkten |
 | Schutz der Seite (5.12) | erfolgreich getestet | eingeschleustes Skript, fremdes Skript und Senden an fremde Server werden gesperrt, 13 Bereiche ohne eigenen Verstoß, kein Start im fremden Rahmen, überall abmelden mit zwei Geräten, Mengengrenzen, Grenze im Kursdienst, ältere Datenbank |
 

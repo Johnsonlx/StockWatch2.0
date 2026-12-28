@@ -1,4 +1,5 @@
 import { isPrivate, MASK } from '../core/format'
+import type { Access, AdminCalls } from '../core/access'
 import type { DepotData, ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
 import type { ErrorEntry, ErrorReport } from '../core/errors'
 import type { Alert, AlertChannel, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, PushDevice, Profile, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
@@ -70,6 +71,9 @@ export interface Store {
   /** Termine für Quartalszahlen; null, solange der Kursdienst das nicht kann, `keyed` false ohne Finnhub-Schlüssel */
   earnings(symbols: string[]): Promise<{ earnings: Record<string, EarningsDate[]>; keyed: boolean } | null>
   search(q: string): Promise<SearchHit[]>
+  /** eigene Rechte; null, solange die Datenbank dafür noch nicht erweitert ist */
+  access(): Promise<Access | null>
+  admin<K extends keyof AdminCalls>(call: K, ...args: AdminCalls[K][0] extends undefined ? [] : [AdminCalls[K][0]]): Promise<AdminCalls[K][1]>
 }
 
 export class AppError extends Error {}
@@ -90,6 +94,13 @@ export function explain(e: unknown): string {
     const de = (s = '') => (isPrivate() ? MASK : s.replace('.', ','))
     return d ? `Nicht gespeichert: Am ${d.split('-').reverse().join('.')} würden ${de(want)} Stück verkauft oder übertragen, im Depot waren ${de(had)}.` : 'Nicht gespeichert: Es würden mehr Stücke verkauft als vorhanden.'
   }
+  if (m.includes('NUR_LESEN')) return 'Nicht gespeichert: Dein Konto darf Daten ansehen, aber nicht ändern.'
+  if (m.includes('KEIN_ALARM')) return 'Kursalarme sind für dein Konto nicht freigeschaltet.'
+  if (m.includes('KEIN_ADMIN')) return 'Dieser Bereich ist nur für Admins.'
+  if (m.includes('ADMIN_CODE')) return 'Der Adminbereich ist wieder gesperrt. Bitte den Code neu eingeben.'
+  if (m.includes('ADMIN_AKTIV')) return 'Ein Admin kann nicht gesperrt oder befristet werden. Nimm ihm zuerst die Adminrolle.'
+  if (m.includes('SELBST')) return 'Das geht nicht beim eigenen und nicht bei anderen Adminkonten.'
+  if (m.includes('Registrierung ist')) return m
   if (noConnection(e)) return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
   if (m.includes('MFA_REQUIRED') || /aal2/i.test(m)) return 'Bitte zuerst mit dem Code aus deiner Authenticator-App anmelden.'
   if (x?.code === 'mfa_verification_failed' || /invalid totp|challenge.*expired/i.test(m)) return 'Der Code stimmt nicht oder ist abgelaufen. Bitte den aktuellen Code eingeben.'
@@ -97,6 +108,8 @@ export function explain(e: unknown): string {
   if (/invalid login/i.test(m)) return 'E-Mail oder Passwort stimmt nicht.'
   if (/already registered|already exists/i.test(m)) return 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.'
   if (/email not confirmed/i.test(m)) return 'Bitte zuerst den Bestätigungslink in der E-Mail öffnen.'
+  if (/different from the old|same_password/i.test(m + (x?.code ?? ''))) return 'Das ist schon dein aktuelles Passwort. Bitte ein anderes wählen.'
+  if (x?.code === 'reauthentication_needed') return 'Dafür bitte einmal abmelden, neu anmelden und es gleich noch einmal versuchen.'
   if (/password/i.test(m) && /short|least|weak/i.test(m)) return 'Das Passwort ist zu kurz oder zu einfach.'
   if (x?.code === '23505' && m.includes('depots_name')) return 'Ein Depot mit diesem Namen gibt es schon.'
   if (/rate limit/i.test(m)) return 'Zu viele Versuche. Bitte einige Minuten warten.'

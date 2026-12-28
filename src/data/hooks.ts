@@ -97,3 +97,8 @@ export function useSave<A>(run: (store: Store, a: A) => Promise<unknown>, done?:
     onError: e => { toast(explain(e), 'error'); void qc.invalidateQueries({ queryKey: ['depot'] }) },
   })
 }
+/** Eigene Rechte und Mitteilung des Betreibers. Ohne Antwort gilt: normaler Nutzer. Durchgesetzt werden Rechte in der Datenbank. */
+export function useAccess() {
+  const store = useStore()
+  return useQuery({ queryKey: ['access'], queryFn: () => store.access(), refetchInterval: 5 * 60_000, staleTime: 60_000, retry: 0 })
+}

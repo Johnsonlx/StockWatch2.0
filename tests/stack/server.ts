@@ -18,7 +18,7 @@ const db = await startPostgres(55432)
 
 // ---------- simulierte Kursanbieter ----------
 const DAY = 86400
-const mock = { cut: false, invite: false, pushStatus: 201, release: '', mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
+const mock = { cut: false, invite: false, codeAge: 0, pushStatus: 201, release: '', mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
 const BOOK: Record<string, { name: string; cur: string; base: number; exch: string; split?: [string, number] }> = {
   'SAP.DE': { name: 'SAP SE', cur: 'EUR', base: 200, exch: 'XETRA' }, 'BMW.DE': { name: 'Bayerische Motoren Werke AG', cur: 'EUR', base: 80, exch: 'XETRA' },
   AAPL: { name: 'Apple Inc.', cur: 'USD', base: 220, exch: 'NasdaqGS' }, 'SHEL.L': { name: 'Shell plc', cur: 'GBp', base: 2600, exch: 'LSE' }, NVDA: { name: 'NVIDIA Corporation', cur: 'USD', base: 120, exch: 'NasdaqGS', split: ['2024-06-10', 10] },
@@ -75,8 +75,9 @@ const deno = spawn(join(ROOT, 'node_modules/.bin/deno'), ['run', '--no-check', '
 
 // ---------- Nachbildung Auth + PostgREST ----------
 const b64 = (o: object) => Buffer.from(JSON.stringify(o)).toString('base64url')
-const jwt = (sub: string, email: string, aal = 'aal1') => { const h = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, email, aal, role: 'authenticated', aud: 'authenticated', exp: Math.floor(Date.now() / 1000) + 3600 })}`; return `${h}.${createHmac('sha256', 'test').update(h).digest('base64url')}` }
-const verify = (t = ''): { sub: string; email: string; aal: string } | null => { const [h, p, s] = t.replace(/^Bearer /, '').split('.'); if (!s || createHmac('sha256', 'test').update(`${h}.${p}`).digest('base64url') !== s) return null; return JSON.parse(Buffer.from(p!, 'base64url').toString()) }
+const codes = new Map<string, number>() // letzter eingegebener Code je Konto, wie `amr` bei Supabase
+const jwt = (sub: string, email: string, aal = 'aal1') => { const h = `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub, email, aal, role: 'authenticated', aud: 'authenticated', amr: [{ method: 'password', timestamp: Math.floor(Date.now() / 1000) }, ...(aal === 'aal2' ? [{ method: 'totp', timestamp: (codes.get(sub) ?? 0) - mock.codeAge }] : [])], exp: Math.floor(Date.now() / 1000) + 3600 })}`; return `${h}.${createHmac('sha256', 'test').update(h).digest('base64url')}` }
+const verify = (t = ''): { sub: string; email: string; aal: string; amr: object[] } | null => { const [h, p, s] = t.replace(/^Bearer /, '').split('.'); if (!s || createHmac('sha256', 'test').update(`${h}.${p}`).digest('base64url') !== s) return null; return JSON.parse(Buffer.from(p!, 'base64url').toString()) }
 const factorsOf = async (id: string) => (await db.pool.query('select id, friendly_name, status, created_at, created_at as updated_at, $2::text as factor_type from auth.mfa_factors where user_id = $1 order by created_at', [id, 'totp'])).rows
 const user = async (id: string, email: string) => ({ id, email, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {}, factors: await factorsOf(id), created_at: new Date().toISOString() })
 /** wie Supabase: „Before User Created“ läuft mit der Rolle des Anmeldedienstes */
@@ -114,7 +115,7 @@ async function rest(req: IncomingMessage, res: ServerResponse, u: URL) {
     else { const rows = [data].flat(), keys = Object.keys(rows[0]), c = u.searchParams.get('on_conflict'); sql = `insert into ${T} (${keys.map(ident).join(', ')}) values ${rows.map(r => `(${keys.map(k => arg(typeof r[k] === 'object' && r[k] ? JSON.stringify(r[k]) : r[k])).join(', ')})`).join(', ')}${c ? ` on conflict (${c.split(',').map(ident).join(', ')}) do update set ${keys.map(k => `${ident(k)} = excluded.${ident(k)}`).join(', ')}` : ''}` }
   }
   try {
-    const r = await asRole(db.pool, role, who?.sub ?? null, c => c.query(sql, args), who?.aal)
+    const r = await asRole(db.pool, role, who?.sub ?? null, c => c.query(sql, args), who?.aal, who?.amr)
     if (table === 'rpc') return send(200, r.rows[0].r === '' ? null : r.rows[0].r)
     if (String(req.headers.accept).includes('pgrst.object')) return r.rows[0] ? send(200, r.rows[0]) : send(406, { code: 'PGRST116', message: 'no rows', details: 'The result contains 0 rows' })
     return req.method === 'GET' || r.rows.length || u.searchParams.has('select') ? send(200, r.rows) : send(204)
@@ -133,7 +134,7 @@ createServer(async (req, res) => {
     if (mock.cut && /^\/(rest|functions|auth)\/v1\//.test(u.pathname)) return req.socket.destroy() // Server weg, Gerät hat Netz
     if (u.pathname.startsWith('/auth/v1/')) {
       const p = u.pathname.slice(9), q = async (e: string) => (await db.pool.query('select id, password from auth.users where email = $1', [e])).rows[0]
-      if (p === 'signup') { const { email, password, data } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); if (mock.invite) { const e = await hook({ metadata: { name: 'before-user-created' }, user: { email, user_metadata: data ?? {} } }); if (e.error) return send(e.error.http_code, { code: e.error.http_code, error_code: 'unknown', msg: e.error.message }) } const id = randomUUID(); await db.pool.query('insert into auth.users values ($1, $2, $3)', [id, email, password]); return send(200, await sess(id, email)) }
+      if (p === 'signup') { const { email, password, data } = await body(req); if (await q(email)) return send(422, { code: 'user_already_exists', message: 'User already registered' }); if (mock.invite) { const e = await hook({ metadata: { name: 'before-user-created' }, user: { email, user_metadata: data ?? {} } }); if (e.error) return send(e.error.http_code, { code: e.error.http_code, error_code: 'unknown', msg: e.error.message }) } const id = randomUUID(); await db.pool.query('insert into auth.users (id, email, password, raw_user_meta_data, last_sign_in_at) values ($1, $2, $3, $4, now())', [id, email, password, JSON.stringify(data ?? {})]); return send(200, await sess(id, email)) }
       if (p === 'token') { const d = await body(req); if (d.refresh_token) { const [id, email, aal, age] = d.refresh_token.split('~'); if (Number(age) !== (era.get(id) ?? 0)) return send(400, { code: 'refresh_token_not_found', message: 'Invalid Refresh Token: Refresh Token Not Found' }); const on = (await factorsOf(id)).some(f => f.status === 'verified'); return send(200, await sess(id, email, on ? aal : 'aal1')) } const r = await q(d.email); return r?.password === d.password ? send(200, await sess(r.id, d.email)) : send(400, { code: 'invalid_credentials', message: 'Invalid login credentials' }) }
       if (p === 'logout' && u.searchParams.get('scope') === 'global') { const w = verify(req.headers.authorization); if (w) era.set(w.sub, (era.get(w.sub) ?? 0) + 1); return send(204) }
       if (p.startsWith('factors')) {
@@ -141,10 +142,15 @@ createServer(async (req, res) => {
         if (!id) { const { friendly_name } = await body(req), secret = randomUUID().replaceAll('-', ''), f = randomUUID(); await db.pool.query('insert into auth.mfa_factors (id, user_id, friendly_name, secret) values ($1, $2, $3, $4)', [f, w.sub, friendly_name, secret]); return send(200, { id: f, type: 'totp', friendly_name, totp: { qr_code: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 9 9"><path d="M0 0h3v3H0zM6 0h3v3H6zM0 6h3v3H0zM4 4h2v2H4zM7 7h2v2H7z"/></svg>', secret, uri: `otpauth://totp/StockWatch:${w.email}?secret=${secret}&issuer=StockWatch` } }) }
         const f = (await db.pool.query('select * from auth.mfa_factors where id = $1 and user_id = $2', [id, w.sub])).rows[0]; if (!f) return send(404, { code: 'mfa_factor_not_found', message: 'Factor not found' })
         if (what === 'challenge') return send(200, { id: randomUUID(), type: 'totp', expires_at: Math.floor(Date.now() / 1000) + 300 })
-        if (what === 'verify') { const { code } = await body(req); if (![0, -1].some(k => totp(f.secret, k) === code)) return send(422, { code: 'mfa_verification_failed', message: 'Invalid TOTP code entered' }); await db.pool.query(`update auth.mfa_factors set status = 'verified' where id = $1`, [id]); return send(200, await sess(w.sub, w.email, 'aal2')) }
+        if (what === 'verify') { const { code } = await body(req); if (![0, -1].some(k => totp(f.secret, k) === code)) return send(422, { code: 'mfa_verification_failed', message: 'Invalid TOTP code entered' }); await db.pool.query(`update auth.mfa_factors set status = 'verified' where id = $1`, [id]); codes.set(w.sub, Math.floor(Date.now() / 1000)); return send(200, await sess(w.sub, w.email, 'aal2')) }
         if (f.status === 'verified' && w.aal !== 'aal2') return send(422, { code: 'insufficient_aal', message: 'AAL2 required to unenroll verified factor' })
         await db.pool.query('delete from auth.mfa_factors where id = $1', [id]); return send(200, { id })
       }
+      if (p.startsWith('admin/users/')) {
+        if (req.headers.authorization !== `Bearer ${SECRET}`) return send(401, { message: 'not admin' })
+        const id = p.split('/')[2]; if (req.method === 'DELETE') await db.pool.query('delete from auth.users where id = $1', [id]); else await db.pool.query('update auth.users set password = $2 where id = $1', [id, (await body(req)).password]); return send(200, {})
+      }
+      if (p === 'user' && req.method === 'PUT') { const w = verify(req.headers.authorization); if (!w) return send(401, { message: 'invalid JWT' }); await db.pool.query('update auth.users set password = $2 where id = $1', [w.sub, (await body(req)).password]); return send(200, await user(w.sub, w.email)) }
       if (p === 'user') { const w = verify(req.headers.authorization); return w ? send(200, await user(w.sub, w.email)) : send(401, { message: 'invalid JWT' }) }
       return send(204)
     }

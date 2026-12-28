@@ -1,4 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
+import type { Access } from '../core/access'
 import type { ErrorEntry } from '../core/errors'
 import type { Alert, AlertChannel, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, Intraday, LogEntry, PlanRun, Prefs, PushDevice, Profile, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Depot, type Store } from './store'
@@ -189,6 +190,18 @@ export function supabaseStore(sb: SupabaseClient): Store {
       if (error) throw error
       if (!data) throw new AppError('Diese Sicherung gibt es nicht mehr.')
       return data.payload
+    },
+    async access() {
+      const { data, error } = await sb.rpc('my_access')
+      if (error?.code === 'PGRST202' || error?.code === '42883') return null
+      if (error) throw error
+      return data as Access
+    },
+    async admin(call, ...args) {
+      if (call !== 'admin-password' && call !== 'admin-delete') return check(await sb.rpc(call, (args[0] ?? {}) as object))
+      const { data, error } = await sb.functions.invoke('market', { body: { action: call, ...(args[0] as object) } })
+      if (error) { const r = (error as { context?: Response }).context, why = r ? await r.json().then(j => String(j?.error ?? ''), () => '') : ''; throw why === 'Unbekannte Aktion' ? new AppError('Dafür muss die Funktion „market“ in Supabase aktualisiert werden.') : why ? new Error(why) : error }
+      return data
     },
     quotes: symbols => market({ action: 'quotes', symbols }),
     history: (symbols, from) => market({ action: 'history', symbols, from }),

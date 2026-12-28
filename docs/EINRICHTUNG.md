@@ -125,8 +125,22 @@ Die Reihenfolge ist wichtig: erst die Prüfung einschalten, dann die Bestätigun
 3. Authentication, Sign In / Providers: „Allow new users to sign up“ bleibt an. Unter Email „Confirm email“ ausschalten, solange kein eigener Mailversand eingerichtet ist. Supabase schickt sonst Mails nur an das Projektteam, und Tester könnten ihr Konto nicht bestätigen.
 4. Prüfen: In StockWatch ohne Code ein Konto anlegen. Es muss abgelehnt werden.
 
-Neuer Code im SQL Editor: `select public.new_invite(5, 30, 'Familie');` ergibt einen Code für 5 Konten, 30 Tage gültig. Alle Codes sperren: `delete from public.invite_codes where true;`
+Ab 5.14 entstehen Einladungslinks im Adminbereich. Ohne ihn, im SQL Editor: `select public.new_invite(5, 30, 'Familie');` ergibt einen Code für 5 Konten, 30 Tage gültig. Alle Codes sperren: `delete from public.invite_codes where true;`
 
 ## 11. Impressum
 
-In GitHub unter Settings, Secrets and variables, Actions, Variables die Variable `VITE_IMPRESSUM` anlegen, je Zeile eine Angabe: Name, Straße, PLZ und Ort, E-Mail. Die Angaben stehen damit nicht im Quelltext, auf der Webseite aber öffentlich.
+Ab 5.14 im Adminbereich unter Einstellungen. Ersatzweise in GitHub unter Settings, Secrets and variables, Actions, Variables die Variable `VITE_IMPRESSUM` anlegen, je Zeile eine Angabe: Name, Straße, PLZ und Ort, E-Mail. Die Angaben stehen damit nicht im Quelltext, auf der Webseite aber öffentlich.
+
+## 12. Adminbereich (ab 5.14)
+
+1. `supabase/migrations/20261229100000_admin.sql` im SQL Editor ausführen und die Funktion `market` erneuern.
+2. Den ersten Admin festlegen, mit der eigenen Adresse:
+
+```sql
+insert into public.user_access (user_id, role) select id, 'admin' from auth.users where email = 'DEINE-ADRESSE'
+on conflict (user_id) do update set role = 'admin', status = 'active', until = null;
+```
+
+3. In StockWatch unter Einstellungen die Anmeldung in zwei Schritten einrichten. Ohne Code öffnet sich der Adminbereich nicht.
+
+Weitere Admins ernennt man im Adminbereich unter Benutzer. Handy verloren: Abschnitt 7.

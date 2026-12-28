@@ -68,3 +68,14 @@ it('Aktualisieren von 5.11: Alles bleibt gleich, auch ein Bestand über der neue
     await as(`update public.securities set note = 'geht' where symbol = 'S2'`); await as('select public.record_transaction($1, $2)', [{ symbol: 'S1', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: '2026-01-11', quantity: '1', price: '10', currency: 'EUR', fx_rate: '1' }])
   } finally { await db.stop() }
 }, 60_000)
+
+it('Aktualisieren von 5.13: Daten gleich, alle Konten behalten vollen Zugang, alte Einladungen gelten weiter', async () => {
+  const db = await startPostgres(55438, 11)
+  try {
+    const u = (await db.pool.query(`insert into auth.users (email) values ('u') returning id`)).rows[0].id, as = (q: string, p: unknown[] = []) => asRole(db.pool, 'authenticated', u, c => c.query(q, p)), buy = (d: string) => as('select public.record_transaction($1, $2)', [{ symbol: 'S1', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: d, quantity: '3', price: '10', currency: 'EUR', fx_rate: '1' }])
+    await buy('2026-01-10'); await as(`select public.save_alert_email('a@b.de')`); const code = (await db.pool.query('select public.new_invite(2) c')).rows[0].c
+    const snap = async () => { const out = []; for (const t of ['securities', 'transactions', 'depots', 'alerts', 'user_settings', 'backups']) out.push((await db.pool.query(`select to_jsonb(x)::text x from public.${t} x order by 1`)).rows); return out }
+    const before = await snap(); for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[11]}`, 'utf8')); expect(await snap()).toEqual(before)
+    await buy('2026-01-11'); expect((await as('select count(*) n from public.transactions')).rows[0].n).toBe('2'); expect((await db.pool.query('select public.check_invite($1) r', [JSON.stringify({ user: { user_metadata: { invite: code } } })])).rows[0].r).toEqual({}); expect((await db.pool.query('select count(*) n from public.user_access')).rows[0].n).toBe('0')
+  } finally { await db.stop() }
+}, 60_000)

@@ -150,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app', '20261228600000_grenzen', '20261228700000_einladung']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app', '20261228600000_grenzen', '20261228700000_einladung', '20261229100000_admin']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -509,9 +509,74 @@ describe('Einladungscode 5.13', () => {
   it('gleichzeitige Registrierungen verbrauchen einen Code nicht öfter als erlaubt', async () => {
     const c = await make(3); const r = await Promise.all(Array.from({ length: 8 }, () => ask(c))); expect(r.filter(x => !x.error)).toHaveLength(3)
   })
-  it('Codes stehen nur als Prüfwert da; App-Nutzer kommen an nichts heran', async () => {
-    const c = await make(1); expect(JSON.stringify((await db.pool.query('select * from public.invite_codes')).rows)).not.toContain(c)
+  it('App-Nutzer kommen an keinen Code heran', async () => {
+    await make(1)
     for (const r of ['anon', 'authenticated'] as const) for (const q of ['select * from public.invite_codes', 'select public.new_invite()', `select public.check_invite('{}')`]) await expect(asRole(db.pool, r, r === 'anon' ? null : a, x => x.query(q)), q).rejects.toThrow('permission denied')
     await expect(asRole(db.pool, 'supabase_auth_admin' as 'anon', null, x => x.query('select * from public.invite_codes'))).rejects.toThrow('permission denied')
+  })
+})
+
+describe('Adminbereich 5.14', () => {
+  const totp = (ago = 0) => [{ method: 'password', timestamp: 1 }, { method: 'totp', timestamp: Math.floor(Date.now() / 1000) - ago }]
+  const run = <T,>(uid: string, q: string, p: unknown[] = [], aal = 'aal2', amr: object[] = totp()) => asRole(db.pool, 'authenticated', uid, async c => (await c.query(q, p)).rows as T[], aal, amr)
+  const srv = (q: string, p: unknown[] = []) => asRole(db.pool, 'service_role', null, async c => (await c.query(q, p)).rows)
+  const promote = (uid: string) => db.pool.query(`insert into public.user_access (user_id, role) values ($1, 'admin')`, [uid])
+  const set = (o: { status?: string; alerts?: boolean; mail?: boolean; until?: string | null; role?: string } = {}, who = b, by = a) => run(by, 'select public.admin_set_access($1, $2, $3, $4, $5, $6, $7)', [who, o.role ?? 'user', o.status ?? 'active', o.alerts ?? true, o.mail ?? true, o.until ?? null, 'Test'])
+  const CALLS = ['admin_overview()', 'admin_users()', 'admin_invites()', 'admin_settings()', 'admin_system()', 'admin_journal()', `admin_new_invite(1, 1, '')`, `admin_end_invite('x')`, `admin_save_settings(false, 'x', 'x')`, `admin_claim('loeschen', '00000000-0000-4000-8000-000000000000')`, `admin_set_access('00000000-0000-4000-8000-000000000000', 'admin', 'active', true, true, null, '')`]
+  beforeEach(async () => { await promote(a) })
+
+  it('jeder Aufruf verlangt Adminrolle und einen Code, der höchstens eine Stunde alt ist', async () => {
+    for (const c of CALLS) {
+      await expect(run(b, `select public.${c}`), c).rejects.toThrow('KEIN_ADMIN')
+      await expect(run(a, `select public.${c}`, [], 'aal1', []), c).rejects.toThrow('ADMIN_CODE'); await expect(run(a, `select public.${c}`, [], 'aal2', totp(3700)), c).rejects.toThrow('ADMIN_CODE'); await expect(run(a, `select public.${c}`, [], 'aal1', totp()), c).rejects.toThrow('ADMIN_CODE')
+      await expect(asRole(db.pool, 'anon', null, x => x.query(`select public.${c}`)), c).rejects.toThrow('permission denied')
+    }
+    expect((await run<{ r: { users: number } }>(a, 'select public.admin_overview() r'))[0]!.r.users).toBeGreaterThan(1)
+    const fns = (await db.pool.query(`select proname from pg_proc where pronamespace = 'public'::regnamespace and proname like 'admin\\_%' and has_function_privilege('authenticated', oid, 'execute')`)).rows.map(r => r.proname).sort()
+    expect(fns).toEqual([...new Set(CALLS.map(c => c.split('(')[0]))].sort()) // kommt eine Funktion dazu, muss sie oben geprüft werden
+  })
+  it('niemand kann sich selbst Rechte geben oder die Tabellen lesen', async () => {
+    for (const q of ['select * from public.user_access', 'select * from public.app_settings', 'select * from public.admin_log', `insert into public.user_access (user_id, role) values ('${b}', 'admin')`, `update public.user_access set role = 'admin' where true`, `select public.admin_write_log('x', '', '')`, 'select public.new_invite()', `select public.mail_allowed('${b}')`]) await expect(run(b, q), q).rejects.toThrow('permission denied')
+    expect((await run<{ r: object }>(b, 'select public.my_access() r'))[0]!.r).toMatchObject({ admin: false, status: 'active', open_until: null, alerts: true })
+  })
+  it('Nur lesen: alles sichtbar, jede Änderung mit klarer Meldung abgelehnt', async () => {
+    await record(b, {}); await set({ status: 'readonly' }); expect(await count(b)).toBe(1)
+    await expect(record(b, { trade_date: '2026-01-03' })).rejects.toThrow('NUR_LESEN')
+    for (const q of ['update public.transactions set price = 1 where true', 'delete from public.securities where true', `insert into public.depots (name) values ('x')`, `select public.save_prefs('{}')`, 'select public.delete_all_data()', `select public.import_data('[]', '[]')`]) await (q.includes('import_data') ? run(b, q).catch(() => []) : expect(run(b, q), q).rejects.toThrow('NUR_LESEN'))
+    expect(await count(b)).toBe(1); await set(); await record(b, { trade_date: '2026-01-03' }); expect(await count(b)).toBe(2)
+  })
+  it('Gesperrt oder abgelaufen: keine Zeile, kein Kursabruf, keine Alarmprüfung; danach ist alles wieder da', async () => {
+    const sid = await record(b, {}); await as(b, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'below', 5)`, [sid])); await as(b, c => c.query(`select public.save_alert_email('b@x.de')`))
+    const mine = async () => ((await srv('select public.open_alerts() r'))[0].r as { symbol: string; email: string | null }[]).length
+    const before = await mine()
+    for (const o of [{ status: 'blocked' }, { until: '2020-01-01' }]) {
+      await set(o); expect(await count(b)).toBe(0); expect((await run<{ r: { status: string } }>(b, 'select public.my_access() r'))[0]!.r.status).toBe('blocked')
+      expect((await srv('select public.use_market($1, 1) ok', [b]))[0].ok).toBe(false); expect(await mine()).toBe(before - 1); await expect(record(b, { trade_date: '2026-01-04' })).rejects.toThrow()
+      await expect(run(b, 'select public.save_push($1, $2, $3, $4)', ['https://web.push.apple.com/' + b, 'k'.repeat(87), 'a'.repeat(22), 'x'])).rejects.toThrow('Nicht angemeldet')
+    }
+    await set({ until: '2099-12-31' }); expect(await count(b)).toBe(1); expect(await mine()).toBe(before); expect((await srv('select public.use_market($1, 1) ok', [b]))[0].ok).toBe(true)
+  })
+  it('Kursalarme und E-Mails einzeln abschaltbar; Kauflimit lässt sich trotzdem setzen', async () => {
+    const sid = await record(b, {}), add = () => as(b, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'below', 5)`, [sid])); await add(); await as(b, c => c.query(`select public.save_alert_email('nur@x.de')`))
+    const mail = async () => ((await srv('select public.open_alerts() r'))[0].r as { email: string | null }[]).filter(x => x.email === 'nur@x.de').length
+    expect(await mail()).toBe(1); await set({ mail: false }); expect(await mail()).toBe(0); expect((await srv('select public.mail_allowed($1) ok', [b]))[0].ok).toBe(false)
+    await set({ alerts: false }); await expect(add()).rejects.toThrow('KEIN_ALARM'); await as(b, c => c.query('update public.securities set buy_target = 7 where id = $1', [sid]))
+  })
+  it('der letzte Admin bleibt: keine Selbstsperre, Adminkonten sind vor Passwort und Löschen geschützt', async () => {
+    await expect(set({ role: 'user' }, a)).rejects.toThrow('SELBST'); await expect(set({ role: 'admin', status: 'blocked' }, a)).rejects.toThrow('ADMIN_AKTIV'); await expect(run(a, `select public.admin_claim('loeschen', $1)`, [a])).rejects.toThrow('SELBST')
+    await set({ role: 'admin' }); await expect(run(a, `select public.admin_claim('passwort', $1)`, [b])).rejects.toThrow('SELBST'); await set({ role: 'user' }); expect((await run<{ r: string }>(a, `select public.admin_claim('passwort', $1) r`, [b]))).toHaveLength(1)
+  })
+  it('Einladung erstellen, Link bleibt lesbar, beenden wirkt; Registrierung insgesamt schließen; alles steht im Protokoll', async () => {
+    const ask = (code: string) => asRole(db.pool, 'supabase_auth_admin' as 'anon', null, async c => (await c.query('select public.check_invite($1) r', [JSON.stringify({ user: { user_metadata: { invite: code } } })])).rows[0].r as { error?: { message: string } })
+    const code = (await run<{ c: string }>(a, `select public.admin_new_invite(5, 10, 'Familie') c`))[0]!.c, find = async () => (await run<{ r: { hash: string; code: string; used: number }[] }>(a, 'select public.admin_invites() r'))[0]!.r.find(i => i.code === code)!
+    expect((await ask(code)).error).toBeUndefined(); expect((await find()).used).toBe(1); await expect(run(a, `select public.admin_new_invite(0, 10, '')`)).rejects.toThrow('Unzulässig')
+    await run(a, `select public.admin_save_settings(false, ' Wartung ', 'Erika')`); try { expect((await ask(code)).error?.message).toContain('geschlossen'); expect((await asRole(db.pool, 'anon', null, c => c.query('select public.public_info() r'))).rows[0].r).toEqual({ imprint: 'Erika', signup_open: false }); expect((await run<{ r: { notice: string } }>(b, 'select public.my_access() r'))[0]!.r.notice).toBe('Wartung') } finally { await run(a, `select public.admin_save_settings(true, '', '')`) }
+    await run(a, 'select public.admin_end_invite($1)', [(await find()).hash]); expect((await ask(code)).error?.message).toContain('abgelaufen')
+    const log = (await run<{ r: { action: string; detail: string }[] }>(a, 'select public.admin_journal() r'))[0]!.r.slice(0, 4).map(x => x.action); expect(log).toEqual(['einladung-beendet', 'einstellungen', 'einstellungen', 'einladung'])
+  })
+  it('Benutzerliste nennt keine Aktien und Beträge; Konto löschen entfernt alles', async () => {
+    await fill(b); await as(b, c => c.query(`update public.securities set note = 'GEHEIM' where true`)); const u = JSON.stringify((await run(a, 'select public.admin_users() r'))); for (const x of ['BMW', 'GEHEIM', '1000.5']) expect(u).not.toContain(x)
+    await set({ status: 'readonly' }); await db.pool.query('delete from auth.users where id = $1', [b])
+    for (const t of (await db.pool.query(`select table_name t from information_schema.columns where table_schema = 'public' and column_name = 'user_id'`)).rows) expect((await db.pool.query(`select 1 from public.${t.t} where user_id = $1`, [b])).rows, t.t).toEqual([])
   })
 })

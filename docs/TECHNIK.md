@@ -131,6 +131,14 @@ Zeilen, die nur zusammen einen Sinn ergeben, deutet `settle()`: Umzug zwischen V
 - **Öffentliche Seiten:** Impressum, Datenschutz, Nutzungshinweise und Hilfe in `src/pages/Info.tsx`, auch ohne Anmeldung. Ändert sich, was gespeichert oder an wen übermittelt wird, muss die Datenschutzseite mitgeändert werden.
 - **Märkte im Fußbereich:** `src/core/markets.ts`. Indizes in Punkten, ohne Kauf, Beobachten und Alarm.
 
+**Adminbereich (ab 5.14):**
+
+- **Wer:** Rolle `admin` in `user_access`. Ohne Zeile dort ist ein Konto ein normaler Nutzer mit vollem Zugang.
+- **Eigene Anmeldung:** `admin_ok()` verlangt einen Code aus der Authenticator-App, der höchstens eine Stunde alt ist. Den Zeitpunkt liefert der Anmeldedienst im Token (`amr`). Jede Funktion `admin_…` ruft zuerst `admin_guard()` auf; die Oberfläche blendet nur aus. **Neue Funktionen brauchen das auch**, ein Test vergleicht die Liste.
+- **Rechte:** Gesperrt oder abgelaufen heißt keine Zeile (`access_gate`), nur lesen heißt jede Änderung wird abgelehnt (`guard_write`). Neue Nutzertabellen brauchen beides.
+- **Passwort setzen und Konto löschen** laufen über `market`, weil nur dort der geheime Schlüssel liegt. Ob es erlaubt ist, entscheidet `admin_claim` mit dem Token des Aufrufers. Adminkonten sind ausgenommen.
+- **Grenze der Rechte:** Wer Zugang zum Supabase-Projekt hat, steht über allem hier.
+
 ## Bekannte Einschränkungen
 
 - Bearbeiten nur mit Internetverbindung

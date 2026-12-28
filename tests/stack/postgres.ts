@@ -22,7 +22,7 @@ const run = (cmd: string, args: string[]) => asPostgres
 export const SUPABASE_BASE = `
   create role anon nologin; create role authenticated nologin; create role service_role nologin bypassrls; create role supabase_auth_admin nologin;
   create schema auth;
-  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, password text);
+  create table auth.users (id uuid primary key default gen_random_uuid(), email text unique, password text, created_at timestamptz not null default now(), last_sign_in_at timestamptz, raw_user_meta_data jsonb);
   create function auth.uid() returns uuid language sql stable as
     $$ select (nullif(current_setting('request.jwt.claims', true), '')::jsonb->>'sub')::uuid $$;
   create function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb $$;
@@ -55,12 +55,12 @@ export async function startPostgres(port: number, only = Infinity) {
   }
 }
 /** Führt `fn` wie PostgREST aus: eigene Transaktion, Rolle und Token-Inhalt des Nutzers. */
-export async function asRole<T>(pool: pg.Pool, role: 'anon' | 'authenticated' | 'service_role', uid: string | null, fn: (c: pg.PoolClient) => Promise<T>, aal = 'aal1'): Promise<T> {
+export async function asRole<T>(pool: pg.Pool, role: 'anon' | 'authenticated' | 'service_role', uid: string | null, fn: (c: pg.PoolClient) => Promise<T>, aal = 'aal1', amr: object[] = []): Promise<T> {
   const c = await pool.connect()
   try {
     await c.query('begin')
     await c.query(`set local role ${role}`)
-    await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(uid ? { sub: uid, role, aal } : { role })])
+    await c.query(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify(uid ? { sub: uid, role, aal, amr } : { role })])
     const r = await fn(c)
     await c.query('commit')
     return r

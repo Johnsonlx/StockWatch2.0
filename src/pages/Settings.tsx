@@ -10,17 +10,19 @@ import { ErrorLog } from '../ui/ErrorLog'
 import { Sources } from '../ui/Sources'
 import { LOOKS, setTheme, useTheme, type Theme } from '../ui/theme'
 import { TwoStep } from '../ui/TwoStep'
+import { MAX, MIN, NewPasswordField, passwordOk } from './Auth'
 
 export function Settings({ email }: { email: string | null }) {
   const d = useDepot(), backup = useBackupFile(), theme = useTheme(), [wipe, setWipe] = useState(false), [word, setWord] = useState('')
   const all = useSave<void>(s => s.deleteAll(), 'Alle Daten gelöscht')
-  const [out, setOut] = useState(false)
+  const [out, setOut] = useState(false), [pw, setPw] = useState(false)
   const everywhere = useMutation({ mutationFn: async () => { const { data, error } = await client!.auth.getSession(); if (error) throw error; await signOutEverywhere(data.session!.user.id) }, onError: e => { setOut(false); toast(explain(e), 'error') } })
   if (!d.depot.data) return <Loading d={d} />
   return (
     <div className="settings"><h1>Einstellungen</h1>
-      {email !== null && <section><h2>Konto</h2><p>Angemeldet als <b>{email}</b>. Deine Daten liegen in deinem Supabase-Projekt und erscheinen auf jedem Gerät, auf dem du dich anmeldest.</p><p className="actions"><button onClick={() => void signOut()}>Abmelden</button><button onClick={() => setOut(true)}>Überall abmelden</button></p><p className="hint">Beim Abmelden wird der für den Offline-Betrieb gespeicherte Stand von diesem Gerät gelöscht. „Überall abmelden“ hilft, wenn ein Handy oder Rechner verloren geht.</p></section>}
+      {email !== null && <section><h2>Konto</h2><p>Angemeldet als <b>{email}</b>. Deine Daten liegen in deinem Supabase-Projekt und erscheinen auf jedem Gerät, auf dem du dich anmeldest.</p><p className="actions"><button onClick={() => void signOut()}>Abmelden</button><button onClick={() => setOut(true)}>Überall abmelden</button><button onClick={() => setPw(true)}>Passwort ändern</button></p><p className="hint">Beim Abmelden wird der für den Offline-Betrieb gespeicherte Stand von diesem Gerät gelöscht. „Überall abmelden“ hilft, wenn ein Handy oder Rechner verloren geht.</p></section>}
       {out && <Confirm title="Auf allen Geräten abmelden?" action="Überall abmelden" busy={everywhere.isPending} onClose={() => setOut(false)} onYes={() => everywhere.mutate()} text="Du meldest dich danach auf jedem Gerät neu an, auch hier. Push-Nachrichten schaltest du dort neu ein. Andere Geräte verlieren den Zugang spätestens nach etwa einer Stunde. Ein Gerät ohne Internet zeigt so lange noch den zuletzt gespeicherten Stand." detail={<p>Kennt jemand dein Passwort, ändere es zusätzlich über „Passwort vergessen“ auf der Anmeldeseite.</p>} />}
+      {pw && <ChangePassword onClose={() => setPw(false)} />}
       {email !== null && <TwoStep />}
       <section><h2>Darstellung</h2><div className="segments small four" role="group" aria-label="Darstellung">{([['system', 'Wie das Gerät'], ...LOOKS] as [Theme, string][]).map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => setTheme(k)}>{l}</button>)}</div><p className="hint">Gilt für dieses Gerät. „Wie das Gerät“ wechselt zwischen Hell und Dunkel mit der Einstellung von Windows, macOS, Android oder iOS.</p></section>
       <Backups />
@@ -32,4 +34,12 @@ export function Settings({ email }: { email: string | null }) {
       {wipe && <Dialog title="Alle Daten löschen?" onClose={() => setWipe(false)}><div className="dialog-body"><p>{d.transactions.length} Buchungen zu {d.securities.length} Aktien werden endgültig gelöscht. Auch die automatischen Sicherungen werden entfernt. Eine Sicherung wird vorher heruntergeladen.</p><div className="field"><label htmlFor="w">Zur Bestätigung LÖSCHEN eingeben</label><input id="w" autoComplete="off" value={word} onChange={e => setWord(e.target.value)} /></div></div>
         <footer className="dialog-foot"><button onClick={() => setWipe(false)}>Abbrechen</button><button className="danger" disabled={word.trim() !== 'LÖSCHEN' || all.isPending} onClick={() => { backup(false); all.mutate(undefined, { onSuccess: () => setWipe(false) }) }}>Endgültig löschen</button></footer></Dialog>}
     </div>)
+}
+
+function ChangePassword({ onClose }: { onClose: () => void }) {
+  const [pass, setPass] = useState('')
+  const save = useMutation({ mutationFn: async () => { const { error } = await client!.auth.updateUser({ password: pass }); if (error) throw error }, onSuccess: () => { toast('Passwort geändert'); onClose() } })
+  return <Dialog title="Passwort ändern" onClose={onClose}><form onSubmit={e => { e.preventDefault(); if (passwordOk(pass) && !save.isPending) save.mutate() }}><div className="dialog-body"><NewPasswordField id="neupw" value={pass} onChange={v => { setPass(v); save.reset() }} />
+    {save.error && <p role="alert" className="hint error">{explain(save.error)}</p>}{pass !== '' && !passwordOk(pass) && <p className="hint">Nötig sind {MIN} bis {MAX} Zeichen.</p>}</div>
+    <footer className="dialog-foot"><button type="button" onClick={onClose}>Abbrechen</button><button className="primary" disabled={!passwordOk(pass) || save.isPending}>Passwort speichern</button></footer></form></Dialog>
 }
