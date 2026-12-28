@@ -43,3 +43,16 @@ it('Aktualisieren von 5.6: vorhandene Werte bleiben gleich, Steuerangaben sind l
     const before = await snap(); for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[7]}`, 'utf8')); expect(await snap()).toEqual(before)
   } finally { await db.stop() }
 }, 60_000)
+
+it('Aktualisieren von 5.7: Aktien, Buchungen, Alarme und E-Mail-Adresse bleiben gleich, Weg bleibt E-Mail', async () => {
+  const db = await startPostgres(55436, 8)
+  try {
+    const u = (await db.pool.query(`insert into auth.users (email) values ('u') returning id`)).rows[0].id, as = (q: string, p: unknown[] = []) => asRole(db.pool, 'authenticated', u, c => c.query(q, p))
+    const sid = (await as('select public.record_transaction($1, $2) id', [{ symbol: 'S', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: '2026-01-10', quantity: '3', price: '10', currency: 'EUR', fx_rate: '1' }])).rows[0].id
+    await as(`insert into public.alerts (security_id, kind, price) values ($1, 'below', 5), ($1, 'above', 50)`, [sid]); await as(`insert into public.user_settings (alert_email) values ('a@b.de')`)
+    await db.pool.query(`update public.alerts set triggered_at = now(), triggered_price = 4, mail_state = 'failed', mail_tries = 2 where kind = 'below'`)
+    const snap = async () => [(await db.pool.query('select to_jsonb(s)::text x from public.securities s')).rows, (await db.pool.query('select to_jsonb(t)::text x from public.transactions t')).rows, (await db.pool.query(`select (to_jsonb(a) - 'push_state')::text x from public.alerts a order by id`)).rows, (await db.pool.query(`select (to_jsonb(s) - 'alert_channel')::text x from public.user_settings s`)).rows]
+    const before = await snap(); for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[8]}`, 'utf8')); expect(await snap()).toEqual(before)
+    expect((await db.pool.query('select alert_channel from public.user_settings')).rows).toEqual([{ alert_channel: 'mail' }])
+  } finally { await db.stop() }
+}, 60_000)

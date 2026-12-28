@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react'
 import { Dialog, Icon, type IconName } from './basics'
+import { useOffline } from '../data/offline'
 import { DepotPicker } from './depotView'
+import { OfflineBar } from './Frame'
 import { togglePrivate, usePrivate } from './privacy'
 import { LOOKS, setTheme, useLook } from './theme'
 import { TransactionForm } from './TransactionForm'
@@ -24,7 +26,7 @@ const BY_DEPOT = ['', 'portfolio', 'auswertung', 'auswertung/dividenden', 'auswe
 export const Logo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect width="64" height="64" fill="#0d1c42" /><path d="M10 45 24 32l10 7 20-23v31H10z" fill="#9cd5ff" opacity=".25" /><path d="M10 45 24 32l10 7 20-23" fill="none" stroke="#9cd5ff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
 
 export function Shell({ page, id, children, leaveDemo }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined }) {
-  const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), look = useLook()
+  const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), look = useLook(), offline = useOffline() !== false
   const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo, here = currentPath(page, id)
   // Auf kleinen Geräten steht „Kursalarme“ als Unterreiter unter „Watchlist“; der Reiter bleibt dort markiert.
   const inMore = ITEMS.find(i => i.path === here)?.extra
@@ -34,7 +36,7 @@ export function Shell({ page, id, children, leaveDemo }: { page: string; id?: st
       <a className="skip" href="#inhalt" onClick={e => { e.preventDefault(); document.getElementById('inhalt')?.focus() }}>Zum Inhalt</a>
       <header className="top">
         <a className="brand" href="#/" aria-label="StockWatch, zur Startseite"><Logo /><span>StockWatch</span></a>
-        <button className="primary add" aria-label="Buchung erfassen" onClick={() => setForm(true)}><Icon name="plus" /><span>Buchung erfassen</span></button>
+        <button className="primary add" aria-label="Buchung erfassen" disabled={offline} onClick={() => setForm(true)}><Icon name="plus" /><span>Buchung erfassen</span></button>
         <nav aria-label="Hauptnavigation">{NAV.map((g, n) => <div key={n} className="nav-group" role={g.title ? 'group' : undefined} aria-label={g.title}>{g.title && <span aria-hidden="true">{g.title}</span>}{g.items.map(i => link(i))}</div>)}
           <button className="more-tab" aria-haspopup="dialog" aria-current={inMore ? 'true' : undefined} onClick={() => setMenu(true)}>Mehr</button></nav>
         <div className="tools">
@@ -43,6 +45,7 @@ export function Shell({ page, id, children, leaveDemo }: { page: string; id?: st
         </div>
       </header>
       <div className="page">
+        <OfflineBar />
         {demo && <p className="demo-bar">Demobetrieb: Firmen, Kurse und Buchungen sind erfunden, nichts wird gespeichert.{leaveDemo && <> <button className="link" onClick={leaveDemo}>Demo beenden</button></>}</p>}
         <main id="inhalt" tabIndex={-1}>{BY_DEPOT.includes(here) && page !== 'aktie' && <DepotPicker />}{children}</main>
       </div>

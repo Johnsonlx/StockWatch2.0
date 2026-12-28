@@ -128,7 +128,7 @@ export interface Alert {
   triggered_at: string | null
   triggered_price: Num | null
   quote_at: string | null
-  mail_state: 'pending' | 'sent' | 'failed' | 'no_address' | null
+  mail_state: 'pending' | 'sent' | 'failed' | 'no_address' | 'skipped' | null
   mail_error: string | null
   created_at: string
 }
@@ -146,9 +146,11 @@ export interface Prefs {
 /** Automatische Sicherung ohne Inhalt */
 export interface BackupInfo { id: number; created_at: string; securities: number; transactions: number; bytes: number }
 export interface SourceStatus { source: string; last_ok: string | null; last_error_at: string | null; last_error: string | null }
-export interface Extras { prefs: Prefs; alertEmail: string | null; taxYears: TaxYear[]; alerts: Alert[]; lastRun: string | null; lastResult: string | null }
+export type AlertChannel = 'mail' | 'push' | 'both'
+export interface PushDevice { endpoint: string; label: string; created_at: string }
+export interface Extras { prefs: Prefs; alertEmail: string | null; alertChannel?: AlertChannel; taxYears: TaxYear[]; alerts: Alert[]; lastRun: string | null; lastResult: string | null }
 
 /** Eintrag im Änderungsverlauf. Werte als Text, wie sie vor bzw. nach der Änderung gespeichert waren. */
 export interface LogEntry { id: number; transaction_id: string; action: 'update' | 'delete'; security: SecurityDraft; before: Transaction; after: Transaction | null; at: string }
-export interface AlertEvent { id: number; alert_id: string; symbol: string; name: string; event: 'triggered' | 'mail_sent' | 'mail_failed' | 'no_address' | 'check_failed'; detail: string; at: string }
+export interface AlertEvent { id: number; alert_id: string; symbol: string; name: string; event: 'triggered' | 'mail_sent' | 'mail_failed' | 'no_address' | 'check_failed' | 'push_sent' | 'push_failed'; detail: string; at: string }
 export interface AlertLogData { events: AlertEvent[]; runs: { at: string; result: string }[] }

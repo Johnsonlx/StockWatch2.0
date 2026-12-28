@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useContext, useMemo } from 'react'
+import { createContext, useContext, useEffect, useMemo } from 'react'
 import { cashSummary, type Book } from '../core/cash'
 import { todayIso } from '../core/format'
 import { inDepot } from '../core/ledger'
@@ -7,6 +7,7 @@ import { buildSeries } from '../core/performance'
 import { buildPositions, totals } from '../core/valuation'
 import { toast } from '../ui/basics'
 import type { Profile, Security } from '../core/types'
+import { knownNames } from './errors'
 import { explain, type Store } from './store'
 
 export const StoreContext = createContext<Store>(null!)
@@ -24,6 +25,8 @@ export function useDepot(view: string | null = null) {
   const depot = useQuery({ queryKey: ['depot'], queryFn: () => store.load(), refetchInterval: 30_000, refetchOnWindowFocus: 'always' })
   const securities = useMemo(() => depot.data?.securities ?? [], [depot.data])
   const every = useMemo(() => depot.data?.transactions ?? [], [depot.data])
+  // Damit das Fehlerprotokoll diese Namen vor dem Senden entfernen kann
+  useEffect(() => { if (depot.data) knownNames([...depot.data.securities.flatMap(s => [s.name, s.symbol]), ...depot.data.depots.map(d => d.name)]) }, [depot.data])
   const depots = depot.data?.depots ?? NONE, cash = depot.data?.cash ?? NONE
   const depotId = depots.some(d => d.id === view) ? view : null
   const transactions = useMemo(() => (depotId === null ? every : every.filter(t => inDepot(t, depotId))), [every, depotId])

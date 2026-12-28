@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { signOut } from '../data/signOut'
 import { client } from '../data/supabase'
 import { explain } from '../data/store'
 import { toast } from '../ui/basics'
@@ -73,5 +74,5 @@ export function CodeStep({ email }: { email: string }) {
     {err && <p role="alert" className="hint error">{err}</p>}
     <button className="primary" disabled={busy || code.length !== 6}>{busy ? 'Einen Moment …' : 'Weiter'}</button></form>
     <details><summary>Handy verloren?</summary><p className="hint">Nimm den Code vom zweiten eingerichteten Gerät. Oder trage den Schlüssel, den du beim Einrichten aufbewahrt hast, in eine neue Authenticator-App ein. Hast du beides nicht, entfernst du den Code in deinem Supabase-Projekt. Die Schritte stehen in <code>docs/EINRICHTUNG.md</code>, Abschnitt 7.</p></details>
-    <p className="actions"><span className="quiet">{email}</span><button className="link" onClick={() => client?.auth.signOut({ scope: 'local' })}>Abmelden</button></p></Frame>
+    <p className="actions"><span className="quiet">{email}</span><button className="link" onClick={() => void signOut()}>Abmelden</button></p></Frame>
 }

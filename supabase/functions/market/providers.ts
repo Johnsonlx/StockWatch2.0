@@ -90,6 +90,7 @@ export function parseFx(json: any, currency: string): Series {
 export interface OpenAlert {
   id: string; kind: 'buy' | 'sell' | 'below' | 'above'; waiting: boolean; triggered_at: string | null; triggered_price: number | null; quote_at: string | null
   mail_state: string | null; symbol: string; name: string; currency: string; email: string | null; price_limit: number | null
+  /** ab 5.8 */ push_state?: string | null; channel?: 'mail' | 'push' | 'both'; devices?: { id: string; endpoint: string; p256dh: string; auth: string }[]
 }
 export const reached = (kind: OpenAlert['kind'], price: number, limit: number) => (kind === 'buy' || kind === 'below' ? price <= limit : price >= limit)
 export function alertMail(a: OpenAlert, price: number, quoteAt: string): { subject: string; text: string } {
@@ -102,4 +103,43 @@ export function alertMail(a: OpenAlert, price: number, quoteAt: string): { subje
       'Kurse können je nach Börse etwa 15 Minuten verzögert sein. Diese Nachricht meldet nur den beobachteten Kurs. Sie ist keine Garantie, dass ein Kauf oder Verkauf zu diesem Kurs ausgeführt wird, und keine Anlageempfehlung.\n\n' +
       'Der Alarm meldet sich erst wieder, wenn du ihn in StockWatch erneut aktivierst.',
   }
+}
+
+// ---------- Push-Nachrichten (RFC 8291 und RFC 8292) ----------
+const utf8 = (s: string) => new TextEncoder().encode(s)
+export const toB64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+export const fromB64u = (s: string): any => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+const join = (...parts: any[]): any => { const out = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0)); let at = 0; for (const p of parts) { out.set(new Uint8Array(p), at); at += p.byteLength } return out }
+const P256 = { name: 'ECDH', namedCurve: 'P-256' }
+async function hkdf(salt: any, secret: any, info: any, length: number): Promise<any> {
+  const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8))
+}
+/** Verschlüsselt so, dass nur das Gerät mitliest, nicht Apple, Google oder Mozilla. `fixed` nur für den Test mit dem Beispiel der Norm. */
+export async function encryptPush(text: string, p256dh: string, auth: string, fixed?: { salt: any; keys: CryptoKeyPair }): Promise<any> {
+  const salt = fixed?.salt ?? crypto.getRandomValues(new Uint8Array(16)), keys = fixed?.keys ?? await crypto.subtle.generateKey(P256, true, ['deriveBits']) as CryptoKeyPair
+  const theirs = fromB64u(p256dh), ours = await crypto.subtle.exportKey('raw', keys.publicKey)
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, P256, false, []) }, keys.privateKey, 256)
+  const secret = await hkdf(fromB64u(auth), shared, join(utf8('WebPush: info\0'), theirs, ours), 32)
+  const key = await crypto.subtle.importKey('raw', await hkdf(salt, secret, utf8('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt'])
+  const body = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: await hkdf(salt, secret, utf8('Content-Encoding: nonce\0'), 12) }, key, join(utf8(text), new Uint8Array([2])))
+  return join(salt, new Uint8Array([0, 0, 16, 0, 65]), ours, body) // Satzlänge 4096, danach der eigene öffentliche Schlüssel
+}
+export async function newPushKeys(): Promise<{ public_key: string; private_key: string }> {
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair
+  return { public_key: toB64u(await crypto.subtle.exportKey('raw', k.publicKey)), private_key: JSON.stringify(await crypto.subtle.exportKey('jwk', k.privateKey)) }
+}
+/** Ausweis gegenüber dem Push-Dienst, zwölf Stunden gültig */
+export async function pushAuthorization(endpoint: string, contact: string, keys: { public_key: string; private_key: string }, now = Date.now()): Promise<string> {
+  const part = (o: object) => toB64u(utf8(JSON.stringify(o))), text = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: contact })}`
+  const { d, x, y, kty, crv } = JSON.parse(keys.private_key), key = await crypto.subtle.importKey('jwk', { d, x, y, kty, crv }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
+  return `vapid t=${text}.${toB64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, utf8(text)))}, k=${keys.public_key}`
+}
+/** Nur die Push-Dienste der Browserhersteller, damit niemand den Kursdienst fremde Adressen aufrufen lässt */
+export function pushHostOk(endpoint: string, extra = ''): boolean {
+  try { const u = new URL(endpoint); return (!!extra && u.origin === extra) || (u.protocol === 'https:' && !u.port && /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(u.hostname)) } catch { return false }
+}
+export function alertPush(a: OpenAlert, price: number): { title: string; body: string } {
+  const mail = alertMail(a, price, a.quote_at ?? new Date().toISOString()), de = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${a.currency === 'EUR' ? '€' : a.currency}`
+  return { title: mail.subject.replace(a.symbol, a.name || a.symbol), body: `Kurs ${de(price)}, deine Grenze ${de(Number(a.price_limit ?? price))}. Der Kurs kann verzögert sein.` }
 }

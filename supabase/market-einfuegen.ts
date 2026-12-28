@@ -96,6 +96,7 @@ function parseFx(json: any, currency: string): Series {
 interface OpenAlert {
   id: string; kind: 'buy' | 'sell' | 'below' | 'above'; waiting: boolean; triggered_at: string | null; triggered_price: number | null; quote_at: string | null
   mail_state: string | null; symbol: string; name: string; currency: string; email: string | null; price_limit: number | null
+  /** ab 5.8 */ push_state?: string | null; channel?: 'mail' | 'push' | 'both'; devices?: { id: string; endpoint: string; p256dh: string; auth: string }[]
 }
 const reached = (kind: OpenAlert['kind'], price: number, limit: number) => (kind === 'buy' || kind === 'below' ? price <= limit : price >= limit)
 function alertMail(a: OpenAlert, price: number, quoteAt: string): { subject: string; text: string } {
@@ -108,6 +109,45 @@ function alertMail(a: OpenAlert, price: number, quoteAt: string): { subject: str
       'Kurse können je nach Börse etwa 15 Minuten verzögert sein. Diese Nachricht meldet nur den beobachteten Kurs. Sie ist keine Garantie, dass ein Kauf oder Verkauf zu diesem Kurs ausgeführt wird, und keine Anlageempfehlung.\n\n' +
       'Der Alarm meldet sich erst wieder, wenn du ihn in StockWatch erneut aktivierst.',
   }
+}
+
+// ---------- Push-Nachrichten (RFC 8291 und RFC 8292) ----------
+const utf8 = (s: string) => new TextEncoder().encode(s)
+const toB64u = (b: ArrayBuffer | Uint8Array) => btoa(String.fromCharCode(...new Uint8Array(b as ArrayBuffer))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const fromB64u = (s: string): any => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))
+const join = (...parts: any[]): any => { const out = new Uint8Array(parts.reduce((n, p) => n + p.byteLength, 0)); let at = 0; for (const p of parts) { out.set(new Uint8Array(p), at); at += p.byteLength } return out }
+const P256 = { name: 'ECDH', namedCurve: 'P-256' }
+async function hkdf(salt: any, secret: any, info: any, length: number): Promise<any> {
+  const key = await crypto.subtle.importKey('raw', secret, 'HKDF', false, ['deriveBits'])
+  return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt, info }, key, length * 8))
+}
+/** Verschlüsselt so, dass nur das Gerät mitliest, nicht Apple, Google oder Mozilla. `fixed` nur für den Test mit dem Beispiel der Norm. */
+async function encryptPush(text: string, p256dh: string, auth: string, fixed?: { salt: any; keys: CryptoKeyPair }): Promise<any> {
+  const salt = fixed?.salt ?? crypto.getRandomValues(new Uint8Array(16)), keys = fixed?.keys ?? await crypto.subtle.generateKey(P256, true, ['deriveBits']) as CryptoKeyPair
+  const theirs = fromB64u(p256dh), ours = await crypto.subtle.exportKey('raw', keys.publicKey)
+  const shared = await crypto.subtle.deriveBits({ name: 'ECDH', public: await crypto.subtle.importKey('raw', theirs, P256, false, []) }, keys.privateKey, 256)
+  const secret = await hkdf(fromB64u(auth), shared, join(utf8('WebPush: info\0'), theirs, ours), 32)
+  const key = await crypto.subtle.importKey('raw', await hkdf(salt, secret, utf8('Content-Encoding: aes128gcm\0'), 16), 'AES-GCM', false, ['encrypt'])
+  const body = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: await hkdf(salt, secret, utf8('Content-Encoding: nonce\0'), 12) }, key, join(utf8(text), new Uint8Array([2])))
+  return join(salt, new Uint8Array([0, 0, 16, 0, 65]), ours, body) // Satzlänge 4096, danach der eigene öffentliche Schlüssel
+}
+async function newPushKeys(): Promise<{ public_key: string; private_key: string }> {
+  const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']) as CryptoKeyPair
+  return { public_key: toB64u(await crypto.subtle.exportKey('raw', k.publicKey)), private_key: JSON.stringify(await crypto.subtle.exportKey('jwk', k.privateKey)) }
+}
+/** Ausweis gegenüber dem Push-Dienst, zwölf Stunden gültig */
+async function pushAuthorization(endpoint: string, contact: string, keys: { public_key: string; private_key: string }, now = Date.now()): Promise<string> {
+  const part = (o: object) => toB64u(utf8(JSON.stringify(o))), text = `${part({ typ: 'JWT', alg: 'ES256' })}.${part({ aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: contact })}`
+  const { d, x, y, kty, crv } = JSON.parse(keys.private_key), key = await crypto.subtle.importKey('jwk', { d, x, y, kty, crv }, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign'])
+  return `vapid t=${text}.${toB64u(await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key, utf8(text)))}, k=${keys.public_key}`
+}
+/** Nur die Push-Dienste der Browserhersteller, damit niemand den Kursdienst fremde Adressen aufrufen lässt */
+function pushHostOk(endpoint: string, extra = ''): boolean {
+  try { const u = new URL(endpoint); return (!!extra && u.origin === extra) || (u.protocol === 'https:' && !u.port && /(^|\.)(push\.apple\.com|fcm\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com)$/.test(u.hostname)) } catch { return false }
+}
+function alertPush(a: OpenAlert, price: number): { title: string; body: string } {
+  const mail = alertMail(a, price, a.quote_at ?? new Date().toISOString()), de = (v: number) => `${v.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 4 })} ${a.currency === 'EUR' ? '€' : a.currency}`
+  return { title: mail.subject.replace(a.symbol, a.name || a.symbol), body: `Kurs ${de(price)}, deine Grenze ${de(Number(a.price_limit ?? price))}. Der Kurs kann verzögert sein.` }
 }
 
 const env = (k: string, d = '') => Deno.env.get(k) || d
@@ -341,11 +381,49 @@ async function sendMail(to: string, mail: { subject: string; text: string }, onc
     return `Der E-Mail-Dienst hat abgelehnt (${r.status}). ${why}`.trim()
   } catch { return 'Der E-Mail-Dienst ist nicht erreichbar.' }
 }
+// ---------- Push ----------
+type Device = { id: string; endpoint: string; p256dh: string; auth: string }
+let pushKeys: { public_key: string; private_key: string } | null = null
+/** Eigenes Schlüsselpaar aus der Datenbank; beim ersten Mal entsteht es hier. */
+async function keysForPush() {
+  if (pushKeys) return pushKeys
+  const read = async () => (await adminRows('push_config?select=public_key,private_key'))[0]
+  let row = await read()
+  if (!row) {
+    // Zwei gleichzeitige Aufrufe: Nur einer kann anlegen, beide lesen danach dasselbe.
+    const r = await fetch(`${BASE}/rest/v1/push_config`, { method: 'POST', headers: { ...admin(), 'Content-Type': 'application/json', Prefer: 'return=minimal' }, body: JSON.stringify(await newPushKeys()) })
+    await r.body?.cancel(); row = await read()
+    if (!row) throw new Error('Push-Schlüssel nicht gespeichert')
+  }
+  return pushKeys = row as { public_key: string; private_key: string }
+}
+/** null = angenommen, sonst Fehlertext. Abgemeldete Geräte werden entfernt. */
+async function sendPush(d: Device, note: { title: string; body: string }, tag: string): Promise<string | null> {
+  if (!pushHostOk(d.endpoint, env('PUSH_TEST_ORIGIN'))) return 'Unbekannter Push-Dienst.'
+  try {
+    const keys = await keysForPush(), contact = BASE.startsWith('https://') ? BASE : 'https://example.org'
+    const r = await fetch(d.endpoint, { method: 'POST', headers: { Authorization: await pushAuthorization(d.endpoint, contact, keys), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '86400', Urgency: 'high' }, body: await encryptPush(JSON.stringify({ ...note, tag }), d.p256dh, d.auth), signal: AbortSignal.timeout(10_000) })
+    await r.body?.cancel()
+    if (r.ok) return null
+    if (r.status === 404 || r.status === 410) { const x = await fetch(`${BASE}/rest/v1/push_subscriptions?id=eq.${d.id}`, { method: 'DELETE', headers: admin() }); await x.body?.cancel(); return 'Das Gerät hat Push abgeschaltet und wurde entfernt.' }
+    return `Der Push-Dienst hat abgelehnt (${r.status}).`
+  } catch (e) { console.error('Push:', (e as Error).message); return 'Der Push-Dienst ist nicht erreichbar.' }
+}
+async function testPush(uid: string) {
+  const devices = await adminRows(`push_subscriptions?select=id,endpoint,p256dh,auth&user_id=eq.${uid}`) as Device[]
+  if (!devices.length) return { ok: false, reason: 'Auf keinem Gerät ist Push eingeschaltet.' }
+  const key = `pushtest:${uid}`, last = (await readCache([key])).get(key)
+  if (last && Date.now() - last.at < 10_000) return { ok: false, reason: 'Bitte zehn Sekunden warten.' }
+  await writeCache(key, {})
+  const why = await Promise.all(devices.map(d => sendPush(d, { title: 'StockWatch: Testnachricht', body: 'Push-Nachrichten für deine Kursalarme funktionieren.' }, 'test')))
+  return why.includes(null) ? { ok: true } : { ok: false, reason: why[0] }
+}
+
 async function checkAlerts() {
   const list: OpenAlert[] = await rpc('open_alerts')
   const symbols = [...new Set(list.filter(a => !a.triggered_at).map(a => a.symbol))]
   const { quotes } = symbols.length ? await handle({ action: 'quotes', symbols }) as { quotes: Record<string, { price: number; currency: string; asOf: string; stale: boolean }> } : { quotes: {} }
-  let fired = 0, sent = 0, failed = 0, skipped = 0
+  let fired = 0, sent = 0, notes = 0, failed = 0, skipped = 0
   await pool(list, 4, async a => {
     try {
       let price = Number(a.triggered_price), at = a.quote_at ?? ''
@@ -357,16 +435,25 @@ async function checkAlerts() {
         const hit = reached(a.kind, q.price, Number(a.price_limit))
         if (a.waiting) { if (!hit) await rpc('arm_alert', { p_id: a.id }); return }
         if (!hit || !(await rpc('trigger_alert', { p_id: a.id, p_price: q.price, p_quote_at: q.asOf }))) return
-        fired++; price = q.price; at = q.asOf
+        fired++; price = q.price; at = q.asOf; a.push_state = null // der gelesene Wert gehört zur vorigen Auslösung
       }
+      // Push genau einmal je Auslösung. Wiederholt wird danach nur noch die E-Mail.
+      let pushed = a.push_state === 'sent'
+      if (a.channel && a.channel !== 'mail' && a.devices?.length && !a.push_state) {
+        const why = await Promise.all(a.devices.map(d => sendPush(d, alertPush(a, price), `alarm-${a.id}`))), good = why.filter(w => w === null).length
+        pushed = good > 0; if (pushed) notes++
+        await rpc('alert_push_result', { p_id: a.id, p_state: pushed ? 'sent' : 'failed', p_detail: pushed ? String(good) : why[0] ?? '' })
+      }
+      // Nur Push gewünscht: Kam sie auf keinem Gerät an, geht die E-Mail als Ersatz raus.
+      if (a.channel === 'push' && pushed) return void await rpc('alert_mail_result', { p_id: a.id, p_state: 'skipped', p_error: '' })
       if (!a.email) return void await rpc('alert_mail_result', { p_id: a.id, p_state: 'no_address', p_error: '' })
       const problem = await sendMail(a.email, alertMail(a, price, at), `alarm-${a.id}-${at}`)
       if (problem) failed++; else sent++
       await rpc('alert_mail_result', { p_id: a.id, p_state: problem ? 'failed' : 'sent', p_error: problem ?? '' })
     } catch (e) { failed++; console.error(`Alarm ${a.id}:`, (e as Error).message) }
   })
-  await rpc('alert_run_done', { p_result: `${list.length} geprüft, ${fired} ausgelöst, ${sent} E-Mails gesendet${failed ? `, ${failed} fehlgeschlagen` : ''}${skipped ? `, ${skipped} nicht prüfbar` : ''}` })
-  return { checked: list.length, fired, sent, failed }
+  await rpc('alert_run_done', { p_result: `${list.length} geprüft, ${fired} ausgelöst, ${sent} E-Mails gesendet${notes ? `, ${notes} per Push` : ''}${failed ? `, ${failed} fehlgeschlagen` : ''}${skipped ? `, ${skipped} nicht prüfbar` : ''}` })
+  return { checked: list.length, fired, sent, pushed: notes, failed }
 }
 async function testMail(uid: string) {
   const key = `mailtest:${uid}`, last = (await readCache([key])).get(key)
@@ -397,7 +484,7 @@ Deno.serve(async req => {
     const who = await user.json(), uid = who.id, body = await req.json()
     // Ist ein Code eingerichtet, gilt eine Anmeldung nur mit Passwort auch hier nicht. Das Token hat der Anmeldedienst eben geprüft.
     if (who.factors?.some((f: { status: string }) => f.status === 'verified') && levelOf(auth) !== 'aal2') return reply({ error: 'Code fehlt' }, 403)
-    return reply(body?.action === 'test-alert-mail' ? await testMail(uid) : await handle(body))
+    return reply(body?.action === 'test-alert-mail' ? await testMail(uid) : body?.action === 'test-push' ? await testPush(uid) : body?.action === 'push-key' ? { key: (await keysForPush()).public_key } : await handle(body))
   } catch (e) {
     if (e instanceof RangeError || e instanceof SyntaxError) return reply({ error: e.message }, 400)
     console.error(e)

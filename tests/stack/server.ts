@@ -6,7 +6,7 @@
  */
 import { spawn } from 'node:child_process'
 import { createHmac, randomUUID } from 'node:crypto'
-import { createReadStream, existsSync, statSync } from 'node:fs'
+import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs'
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http'
 import { extname, join, normalize } from 'node:path'
 import { asRole, startPostgres } from './postgres.ts'
@@ -18,13 +18,14 @@ const db = await startPostgres(55432)
 
 // ---------- simulierte Kursanbieter ----------
 const DAY = 86400
-const mock = { mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
+const mock = { pushStatus: 201, release: '', mailDown: false, down: false, fxDown: false, calls: [] as string[], price: {} as Record<string, number> }
 const BOOK: Record<string, { name: string; cur: string; base: number; exch: string; split?: [string, number] }> = {
   'SAP.DE': { name: 'SAP SE', cur: 'EUR', base: 200, exch: 'XETRA' }, 'BMW.DE': { name: 'Bayerische Motoren Werke AG', cur: 'EUR', base: 80, exch: 'XETRA' },
   AAPL: { name: 'Apple Inc.', cur: 'USD', base: 220, exch: 'NasdaqGS' }, 'SHEL.L': { name: 'Shell plc', cur: 'GBp', base: 2600, exch: 'LSE' }, NVDA: { name: 'NVIDIA Corporation', cur: 'USD', base: 120, exch: 'NasdaqGS', split: ['2024-06-10', 10] },
   'EUNL.DE': { name: 'iShares Core MSCI World', cur: 'EUR', base: 100, exch: 'XETRA' }, '^GDAXI': { name: 'DAX P', cur: 'EUR', base: 20000, exch: 'XETRA' },
 }
 const mails: { to: string[]; subject: string; text: string; key: string }[] = []
+const pushes: { path: string; headers: Record<string, unknown>; body: string }[] = []
 const at = (iso: string) => Date.parse(iso) / 1000
 createServer((req, res) => {
   const u = new URL(req.url!, 'http://x'), send = (s: number, b: unknown) => { res.writeHead(s, { 'content-type': 'application/json' }); res.end(JSON.stringify(b)) }
@@ -44,6 +45,7 @@ createServer((req, res) => {
       send(200, { id: 'x' })
     }); return
   }
+  if (u.pathname.startsWith('/push/')) { const c: Buffer[] = []; req.on('data', x => c.push(x)); req.on('end', () => { pushes.push({ path: u.pathname, headers: req.headers, body: Buffer.concat(c).toString('base64') }); send(mock.pushStatus, {}) }); return }
   if (mock.down) return send(503, {})
   if (u.pathname === '/v1/finance/search') { const q = u.searchParams.get('q')!.toLowerCase(); return send(200, { quotes: Object.entries(BOOK).filter(([s, b]) => (s + b.name + (s === 'BMW.DE' ? 'DE0005190003' : '')).toLowerCase().includes(q)).map(([symbol, b]) => ({ symbol, longname: b.name, exchDisp: b.exch, ...(symbol === 'EUNL.DE' ? { quoteType: 'ETF', typeDisp: 'ETF' } : { quoteType: 'EQUITY', typeDisp: 'Equity', ...(symbol === 'SHEL.L' ? {} : { sector: symbol === 'BMW.DE' ? 'Consumer Cyclical' : 'Technology' }) }) })) }) }
   if (u.pathname === '/api/v1/stock/profile2') return send(200, u.searchParams.get('symbol') === 'AAPL' ? { country: 'US', ticker: 'AAPL', finnhubIndustry: 'Technology' } : {})
@@ -66,7 +68,7 @@ createServer((req, res) => {
 // ---------- echter Kursdienst ----------
 const deno = spawn(join(ROOT, 'node_modules/.bin/deno'), ['run', '--no-check', '--allow-net=127.0.0.1', '--allow-env', join(ROOT, 'tests/stack/serve-market.ts'), String(FN)], {
   stdio: ['ignore', 'inherit', 'inherit'],
-  env: { PATH: process.env.PATH, HOME: process.env.HOME, SUPABASE_URL: `http://127.0.0.1:${PORT}`, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SECRET }), YAHOO_BASE: `http://127.0.0.1:${MOCK}`, FX_BASE: `http://127.0.0.1:${MOCK}`, FINNHUB_BASE: `http://127.0.0.1:${MOCK}`, QUOTE_TTL_SECONDS: '1', RESEND_BASE: `http://127.0.0.1:${MOCK}`, RESEND_API_KEY: 're_test' },
+  env: { PATH: process.env.PATH, HOME: process.env.HOME, SUPABASE_URL: `http://127.0.0.1:${PORT}`, SUPABASE_SECRET_KEYS: JSON.stringify({ default: SECRET }), YAHOO_BASE: `http://127.0.0.1:${MOCK}`, FX_BASE: `http://127.0.0.1:${MOCK}`, FINNHUB_BASE: `http://127.0.0.1:${MOCK}`, QUOTE_TTL_SECONDS: '1', PUSH_TEST_ORIGIN: `http://127.0.0.1:${MOCK}`, RESEND_BASE: `http://127.0.0.1:${MOCK}`, RESEND_API_KEY: 're_test' },
 })
 
 // ---------- Nachbildung Auth + PostgREST ----------
@@ -79,7 +81,7 @@ const sess = async (id: string, email: string, aal = 'aal1') => ({ access_token:
 /** Zeitbasierter Code nach RFC 6238, wie ihn jede Authenticator-App berechnet; der Schlüssel liegt hier hexadezimal vor. */
 const totp = (secret: string, step = 0) => { const c = Buffer.alloc(8); c.writeBigUInt64BE(BigInt(Math.floor(Date.now() / 30_000) + step)); const h = createHmac('sha1', Buffer.from(secret, 'hex')).update(c).digest(), o = h[19]! & 15; return String((h.readUInt32BE(o) & 0x7fffffff) % 1e6).padStart(6, '0') }
 const body = async (req: IncomingMessage) => { let s = ''; for await (const c of req) s += c; return s ? JSON.parse(s) : {} }
-const ident = (s: string) => { if (!/^[a-z_]+$/.test(s)) throw Object.assign(new Error('ident ' + s), { code: '42703' }); return `"${s}"` }
+const ident = (s: string) => { if (!/^[a-z_0-9]+$/.test(s)) throw Object.assign(new Error('ident ' + s), { code: '42703' }); return `"${s}"` }
 const col = (s: string) => { const [c, t] = s.split('::'); return `${ident(c!)}${t ? `::${ident(t)}` : ''} as ${ident(c!)}` }
 
 async function rest(req: IncomingMessage, res: ServerResponse, u: URL) {
@@ -96,6 +98,7 @@ async function rest(req: IncomingMessage, res: ServerResponse, u: URL) {
     for (const [k, v] of u.searchParams) {
       if (['select', 'order', 'limit', 'offset', 'on_conflict', 'columns'].includes(k)) continue
       if (v.startsWith('eq.')) where.push(`${ident(k)} = ${arg(v.slice(3))}`)
+      else if (v.startsWith('gte.')) where.push(`${ident(k)} >= ${arg(v.slice(4))}`)
       else if (v.startsWith('in.(')) where.push(`${ident(k)} = any(${arg(v.slice(4, -1).split(',').map(x => x.replace(/^"|"$/g, '')))})`)
       else throw new Error('Filter nicht nachgebildet: ' + v)
     }
@@ -120,6 +123,7 @@ createServer(async (req, res) => {
     if (u.pathname === '/__mock') { if (req.method === 'POST') { const o = await body(req); if (o.clearCache) await db.pool.query('truncate public.market_cache'); if (o.staleCache) await db.pool.query(`update public.market_cache set fetched_at = now() - interval '2 days'`); delete o.clearCache; delete o.staleCache; Object.assign(mock, o) } return send(200, mock) }
     if (u.pathname === '/__code') return send(200, { code: totp(u.searchParams.get('secret')!) })
     if (u.pathname === '/__mails') return send(200, mails)
+    if (u.pathname === '/__pushes') return send(200, pushes)
     if (u.pathname === '/__sql') return send(200, (await db.pool.query((await body(req)).sql)).rows)
     if (u.pathname.startsWith('/auth/v1/')) {
       const p = u.pathname.slice(9), q = async (e: string) => (await db.pool.query('select id, password from auth.users where email = $1', [e])).rows[0]
@@ -145,6 +149,8 @@ createServer(async (req, res) => {
     }
     const f = join(ROOT, 'dist-test', normalize(u.pathname === '/' ? '/index.html' : u.pathname))
     if (!existsSync(f) || !statSync(f).isFile()) return send(404)
+    // Neue Veröffentlichung nachstellen: andere Kennung in sw.js
+    if (u.pathname === '/sw.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); return res.end(readFileSync(f, 'utf8').replace(/'(stockwatch-[^']+)'/, `'$1${mock.release}'`)) }
     res.writeHead(200, { 'content-type': TYPES[extname(f)] ?? 'application/octet-stream' }); createReadStream(f).pipe(res)
   } catch (e) { console.error(e); send(500, { message: (e as Error).message }) }
 }).listen(PORT, '127.0.0.1', () => console.log('Teststack bereit', PUBLIC))

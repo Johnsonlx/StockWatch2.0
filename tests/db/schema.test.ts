@@ -150,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -424,5 +424,48 @@ describe('Steuerangaben 5.7', () => {
   it('alte Sicherung ohne die Angaben und App 5.6 funktionieren weiter', async () => {
     await as(a, c => c.query('select public.import_data($1::jsonb, $2::jsonb)', [JSON.stringify([{ ...S, watched: true, note: '', sector: 'Energy' }]), '[]'])); await as(a, c => c.query('select public.restore_extras($1::jsonb)', [JSON.stringify({ tax_years: [{ year: 2024, allowance: '1000', external: '0' }] })]))
     expect((await as(a, c => c.query('select bank_loss_shares from public.tax_years'))).rows).toEqual([{ bank_loss_shares: null }]); await as(a, c => c.query('insert into public.tax_years (year, allowance) values (2024, 900) on conflict (user_id, year) do update set allowance = excluded.allowance'))
+  })
+})
+
+describe('Push und Fehlerprotokoll 5.8', () => {
+  const srv = (q: string, p: unknown[] = []) => asRole(db.pool, 'service_role', null, async c => (await c.query(q, p)).rows)
+  const push = (uid: string, end: string = randomUUID(), label = 'iPhone') => as(uid, c => c.query('select public.save_push($1, $2, $3, $4)', [`https://web.push.apple.com/${end}`, 'k'.repeat(87), 'a'.repeat(22), label])).then(() => `https://web.push.apple.com/${end}`)
+  const devices = async (uid: string) => (await as(uid, c => c.query('select endpoint, label from public.push_subscriptions order by created_at'))).rows
+  beforeEach(async () => { await db.pool.query('truncate public.alerts, public.push_subscriptions, public.client_errors, public.push_config') })
+  it('Geräte: nur eigene sichtbar, höchstens zehn, ein Gerät gehört nur einem Konto', async () => {
+    const e = await push(a, 'gemeinsames-geraet'); expect(await devices(a)).toEqual([{ endpoint: e, label: 'iPhone' }]); expect(await devices(b)).toEqual([])
+    await push(b, 'gemeinsames-geraet'); expect(await devices(a)).toEqual([]); expect(await devices(b)).toHaveLength(1)
+    expect((await as(a, c => c.query('delete from public.push_subscriptions'))).rowCount).toBe(0)
+    for (let i = 0; i < 10; i++) await push(a); await expect(push(a)).rejects.toThrow('Höchstens zehn')
+    await expect(as(a, c => c.query(`insert into public.push_subscriptions (endpoint, p256dh, auth) values ('x', 'y', 'z')`))).rejects.toThrow('permission denied')
+  })
+  it('der private Schlüssel ist nur für den Kursdienst lesbar', async () => {
+    await srv(`insert into public.push_config (public_key, private_key) values ('o', 'g')`); await expect(srv(`insert into public.push_config (public_key, private_key) values ('o', 'g')`)).rejects.toThrow('duplicate')
+    for (const r of ['authenticated', 'anon'] as const) await expect(asRole(db.pool, r, r === 'anon' ? null : a, c => c.query('select * from public.push_config'))).rejects.toThrow('permission denied')
+    for (const q of [`select public.alert_push_result('${randomUUID()}', 'sent', '1')`, 'select public.clean_errors()']) await expect(as(a, c => c.query(q)), q).rejects.toThrow('permission denied')
+  })
+  it('Alarm mit Push: Weg und Geräte kommen beim Kursdienst an, danach ist er erledigt und protokolliert', async () => {
+    const sid = await record(a, {}), id = await as(a, async c => (await c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'below', 100) returning id`, [sid])).rows[0].id), one = async () => (await srv('select public.open_alerts() r'))[0].r[0]
+    expect(await one()).toMatchObject({ channel: 'mail', devices: [], push_state: null })
+    const e = await push(a); await push(b); await as(a, c => c.query(`select public.save_alert_channel('push')`)); await expect(as(a, c => c.query(`select public.save_alert_channel('fax')`))).rejects.toThrow('check')
+    const x = await one(); expect(x.channel).toBe('push'); expect(x.devices.map((d: { endpoint: string }) => d.endpoint)).toEqual([e])
+    await srv('select public.trigger_alert($1, 99, now())', [id]); await srv(`select public.alert_push_result($1, 'sent', '1')`, [id]); expect((await one()).push_state).toBe('sent')
+    await srv(`select public.alert_mail_result($1, 'skipped', '')`, [id]); expect((await srv('select public.open_alerts() r'))[0].r).toEqual([])
+    expect((await as(a, c => c.query('select event from public.alert_events order by id'))).rows.map(r => r.event)).toEqual(['triggered', 'push_sent'])
+  })
+  it('Fehlerprotokoll: Zahlen weg, begrenzt, nach 30 Tagen gelöscht, nur eigenes sichtbar', async () => {
+    const log = (uid: string, m: string) => as(uid, c => c.query(`insert into public.client_errors (version, page, message) values ('5.8.0', 'charts', $1)`, [m])), rows = async (uid: string) => (await as(uid, c => c.query('select message from public.client_errors order by id'))).rows
+    await log(a, 'Wert 1234.56 ' + 'x'.repeat(400)); expect((await rows(a))[0].message).toMatch(/^Wert #\.# x+$/); expect((await rows(a))[0].message).toHaveLength(200); expect(await rows(b)).toEqual([])
+    await expect(as(a, c => c.query(`insert into public.client_errors (page, message) values ('aktie/SAP.DE', 'x')`))).rejects.toThrow('check')
+    await db.pool.query(`update public.client_errors set at = now() - interval '31 days'`); await srv('select 1'); await log(b, 'b'); expect(await rows(a)).toHaveLength(1)
+    await db.pool.query('select public.clean_errors()'); expect(await rows(a)).toEqual([]); expect(await rows(b)).toHaveLength(1)
+    for (let i = 0; i < 55; i++) await log(a, 'Schleife'); expect(await rows(a)).toHaveLength(50)
+    await as(a, c => c.query('delete from public.client_errors')); expect(await rows(a)).toEqual([])
+  })
+  it('mit eingerichtetem Code gesperrt, bis der Code eingegeben ist; „Alle Daten löschen“ räumt auch hier auf', async () => {
+    await push(a); await as(a, c => c.query(`insert into public.client_errors (message) values ('x')`)); await db.pool.query(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [a])
+    expect(await devices(a)).toEqual([]); await expect(push(a)).rejects.toThrow('Nicht angemeldet')
+    await asRole(db.pool, 'authenticated', a, c => c.query('select public.delete_all_data()'), 'aal2')
+    expect((await db.pool.query('select (select count(*) from public.push_subscriptions) + (select count(*) from public.client_errors) n')).rows[0].n).toBe('0')
   })
 })

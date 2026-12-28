@@ -1,6 +1,7 @@
 import { isPrivate, MASK } from '../core/format'
 import type { DepotData, ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
-import type { Alert, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, Profile, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
+import type { ErrorEntry, ErrorReport } from '../core/errors'
+import type { Alert, AlertChannel, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, PushDevice, Profile, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
 export interface Depot extends DepotData { /** false, solange die Datenbank noch keine Depots kennt */ extended: boolean; /** false, solange die Spalten für Einordnung und Zielgewichte fehlen */ classified: boolean; /** false, solange die Spalten für die Steuer fehlen */ taxed: boolean }
 export type DepotDraft = Pick<DepotInfo, 'id' | 'name' | 'archived' | 'cash_since'>
@@ -43,6 +44,16 @@ export interface Store {
   deleteAlert(id: string): Promise<void>
   /** null, solange die Datenbank dafür noch nicht erweitert ist */
   alertLog(): Promise<AlertLogData | null>
+  saveAlertChannel(c: AlertChannel): Promise<void>
+  /** Push: Geräte und Schlüssel; null = Datenbank noch nicht erweitert, key null = Kursdienst noch nicht aktualisiert */
+  push(): Promise<{ key: string | null; devices: PushDevice[] } | null>
+  savePush(p: { endpoint: string; p256dh: string; auth: string; label: string }): Promise<void>
+  deletePush(endpoint: string): Promise<void>
+  testPush(): Promise<{ ok: boolean; reason?: string }>
+  /** Fehlerprotokoll des Browsers; null = Datenbank noch nicht erweitert */
+  logError(r: ErrorReport): Promise<void>
+  errors(): Promise<ErrorEntry[] | null>
+  clearErrors(): Promise<void>
   testAlertMail(): Promise<{ ok: boolean; reason?: string }>
   restoreExtras(x: ExtrasBackup): Promise<void>
   /** automatische Sicherungen und Zustand der Kursquellen; null, solange die Datenbank dafür noch nicht erweitert ist */

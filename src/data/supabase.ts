@@ -1,5 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { Alert, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, Intraday, LogEntry, PlanRun, Prefs, Profile, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
+import type { ErrorEntry } from '../core/errors'
+import type { Alert, AlertChannel, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, Intraday, LogEntry, PlanRun, Prefs, PushDevice, Profile, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Depot, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -126,10 +127,10 @@ export function supabaseStore(sb: SupabaseClient): Store {
     async deleteAll() { check(await sb.rpc('delete_all_data')) },
     async extras(): Promise<Extras | null> {
       const missing = (e: { code?: string } | null) => e?.code === '42P01' || e?.code === 'PGRST205' || e?.code === 'PGRST202'
-      const [s, y, a, r] = await Promise.all([sb.from('user_settings').select('prefs,alert_email').maybeSingle(), sb.from('tax_years').select('*').order('year'), sb.from('alerts').select(ALERT).order('created_at'), sb.rpc('alert_status')])
+      const [s, y, a, r] = await Promise.all([sb.from('user_settings').select('*').maybeSingle(), sb.from('tax_years').select('*').order('year'), sb.from('alerts').select(ALERT).order('created_at'), sb.rpc('alert_status')])
       for (const x of [s, y, a, r]) { if (missing(x.error)) return null; if (x.error) throw x.error }
       const run = r.data as { last_run: string | null; last_result: string | null } | null
-      return { prefs: (s.data?.prefs ?? {}) as Prefs, alertEmail: s.data?.alert_email ?? null, taxYears: ((y.data ?? []) as Record<string, unknown>[]).map(toYear), alerts: (a.data ?? []) as unknown as Alert[], lastRun: run?.last_run ?? null, lastResult: run?.last_result ?? null }
+      return { prefs: (s.data?.prefs ?? {}) as Prefs, alertEmail: s.data?.alert_email ?? null, alertChannel: (s.data?.alert_channel ?? 'mail') as AlertChannel, taxYears: ((y.data ?? []) as Record<string, unknown>[]).map(toYear), alerts: (a.data ?? []) as unknown as Alert[], lastRun: run?.last_run ?? null, lastResult: run?.last_result ?? null }
     },
     async savePrefs(p) { check(await sb.rpc('save_prefs', { p_prefs: p })) },
     async saveAlertEmail(e) { check(await sb.rpc('save_alert_email', { p_email: e })) },
@@ -153,6 +154,26 @@ export function supabaseStore(sb: SupabaseClient): Store {
       return { events: e.data as unknown as AlertEvent[], runs: r.data as AlertLogData['runs'] }
     },
     async deleteAlert(id) { check(await sb.from('alerts').delete().eq('id', id)) },
+    async saveAlertChannel(c) { check(await sb.rpc('save_alert_channel', { p_channel: c })) },
+    async push() {
+      const { data, error } = await sb.from('push_subscriptions').select('endpoint,label,created_at').order('created_at')
+      if (error?.code === '42P01' || error?.code === 'PGRST205') return null
+      if (error) throw error
+      // Der Kursdienst vor 5.8 kennt die Aktion nicht.
+      const key = await market<{ key: string }>({ action: 'push-key' }).then(r => r.key, e => { if ([400, 502].includes((e as { status?: number }).status ?? 0)) return null; throw e })
+      return { key, devices: data as unknown as PushDevice[] }
+    },
+    async savePush(p) { check(await sb.rpc('save_push', { p_endpoint: p.endpoint, p_p256dh: p.p256dh, p_auth: p.auth, p_label: p.label })) },
+    async deletePush(endpoint) { check(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint)) },
+    testPush: () => market({ action: 'test-push' }),
+    async logError(r) { check(await sb.from('client_errors').insert(r)) },
+    async errors() {
+      const { data, error } = await sb.from('client_errors').select('id,at,version,page,message,place,browser').order('id', { ascending: false }).limit(50)
+      if (error?.code === '42P01' || error?.code === 'PGRST205') return null
+      if (error) throw error
+      return data as unknown as ErrorEntry[]
+    },
+    async clearErrors() { check(await sb.from('client_errors').delete().gte('id', 0)) },
     testAlertMail: () => market({ action: 'test-alert-mail' }),
     async restoreExtras(x) { check(await sb.rpc('restore_extras', { p_extras: x })) },
     async safety() {

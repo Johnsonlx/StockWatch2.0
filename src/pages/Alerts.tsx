@@ -5,6 +5,7 @@ import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
 import { explain, NOT_EXTENDED } from '../data/store'
 import { Confirm, toast } from '../ui/basics'
 import { AlertForm } from '../ui/AlertForm'
+import { Push } from '../ui/Push'
 import { AlertLog } from '../ui/AlertLog'
 import { chartPath } from './Charts'
 import { Field } from '../ui/TransactionForm'
@@ -30,7 +31,7 @@ export function Alerts() {
     const p = pos.get(a.security_id)!, s = p.security, limit = a.kind === 'buy' ? s.buy_target : a.kind === 'sell' ? s.sell_target : a.price
     return <li key={a.id}><div><a href={`#/aktie/${s.id}`}><b>{s.name}</b></a> <span className="quiet">{s.symbol}</span><p><span className={a.kind === 'buy' ? 'goal' : a.kind === 'sell' ? 'goal sell' : undefined}>{TITLE[a.kind]}</span>{limit ? `: ${money(limit, s.currency)}` : ''}</p>
       {!limit && <p className="hint error">An dieser Aktie ist kein {a.kind === 'buy' ? 'Kauflimit' : 'Verkaufsziel'} mehr hinterlegt. Der Alarm ruht.</p>}
-      {a.triggered_at && <p className="hint">Ausgelöst am {moment(a.triggered_at)} bei {money(a.triggered_price, s.currency)}{a.quote_at && `, Kurs vom ${moment(a.quote_at)}`}. {a.mail_state === 'sent' ? 'E-Mail gesendet.' : a.mail_state === 'no_address' ? 'Keine E-Mail, weil keine Adresse hinterlegt war.' : a.mail_state === 'failed' ? <span className="error">E-Mail nicht gesendet: {a.mail_error}</span> : 'E-Mail wird gesendet.'}</p>}
+      {a.triggered_at && <p className="hint">Ausgelöst am {moment(a.triggered_at)} bei {money(a.triggered_price, s.currency)}{a.quote_at && `, Kurs vom ${moment(a.quote_at)}`}. {a.mail_state === 'skipped' ? 'Push gesendet.' : a.mail_state === 'sent' ? 'E-Mail gesendet.' : a.mail_state === 'no_address' ? 'Keine E-Mail, weil keine Adresse hinterlegt war.' : a.mail_state === 'failed' ? <span className="error">E-Mail nicht gesendet: {a.mail_error}</span> : 'E-Mail wird gesendet.'}</p>}
       {a.waiting && !a.triggered_at && <p className="hint">Wird scharf, sobald der Kurs die Grenze wieder verlassen hat.</p>}</div>
       <div className="r">{p.quote && <><b>{money(p.quote.price, p.quote.currency)}</b><p className="hint">{p.quote.stale ? 'veraltet, ' : ''}{moment(p.quote.asOf)}</p></>}</div>
       <div className="row-actions">{a.triggered_at && <button className="link" onClick={() => change.mutate({ a, done: 'Alarm wieder aktiv', patch: { enabled: true, triggered_at: null, waiting: true, mail_state: null, mail_error: null, mail_tries: 0 } })}>Erneut aktivieren</button>}
@@ -40,9 +41,10 @@ export function Alerts() {
     <>
       <div className="bar-head"><h1>Kursalarme</h1><button className="primary" onClick={() => setForm(true)}>Alarm anlegen</button></div>
       <Monitor lastRun={x.data.lastRun} result={x.data.lastResult} />
-      {list.length === 0 ? <p className="placeholder">Noch kein Alarm. Du bekommst eine E-Mail, sobald ein Kurs deine Grenze erreicht, auch wenn StockWatch nicht geöffnet ist.</p>
+      {list.length === 0 ? <p className="placeholder">Noch kein Alarm. Du bekommst eine Nachricht, sobald ein Kurs deine Grenze erreicht, auch wenn StockWatch nicht geöffnet ist.</p>
         : groups.filter(g => g[1].length).map(([title, rows]) => <section key={title}><h2>{title}</h2><ul className="entries">{rows.map(item)}</ul></section>)}
       <Address key={x.data.alertEmail ?? ''} email={x.data.alertEmail} />
+      <Push channel={x.data.alertChannel ?? 'mail'} />
       <AlertLog />
       <p className="hint">Geprüft wird werktags alle 15 Minuten, dazu kommen je nach Börse etwa 15 Minuten Kursverzögerung. Kurze Ausschläge dazwischen können unbemerkt bleiben. Eine Meldung ist keine Garantie, dass du zu diesem Kurs kaufen oder verkaufen kannst, und löst keinen Auftrag aus.</p>
       {form && <AlertForm onClose={() => setForm(false)} />}

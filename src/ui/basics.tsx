@@ -4,6 +4,7 @@ import { DASH, eur, eurSigned, isPrivate, moment, pctSigned, tone } from '../cor
 import type { Dec } from '../core/ledger'
 import type { Quote } from '../core/types'
 import type { DepotState } from '../data/hooks'
+import { useOffline } from '../data/offline'
 import { explain } from '../data/store'
 
 type Toast = { id: number; text: string; kind: 'ok' | 'error' }
@@ -59,7 +60,8 @@ export function QuoteAge({ q }: { q: Quote | null }) {
 }
 /** Sammelhinweis zu fehlenden oder veralteten Kursen. */
 export function MarketNotice({ d }: { d: DepotState }) {
-  const stale = d.positions.filter(p => p.quote?.stale).map(p => p.security.symbol)
+  const offline = useOffline() !== false // dann steht der Stand schon oben
+  const stale = offline ? [] : d.positions.filter(p => p.quote?.stale).map(p => p.security.symbol)
   const missing = d.pricing ? [] : d.totals.missing.map(p => p.security.symbol)
   if (d.marketError && !d.quotes.data) return <p className="notice" role="alert">{explain(d.marketError)} Bestand und realisierte Ergebnisse stimmen trotzdem. <button className="link" onClick={() => { void d.quotes.refetch(); void d.fx.refetch() }}>Kurse erneut abrufen</button></p>
   if (!stale.length && !missing.length) return null

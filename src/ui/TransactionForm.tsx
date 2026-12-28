@@ -6,6 +6,7 @@ import { sharesBefore, similarDividend } from '../core/dividends'
 import { buildLedger, changedTrades, D, OversoldError, sellable, eurValue } from '../core/ledger'
 import type { Kind, SecurityDraft, Transaction, TransactionDraft } from '../core/types'
 import { fxAt, lookup } from '../core/valuation'
+import { useOffline } from '../data/offline'
 import { useSave, useStore } from '../data/hooks'
 import { explain } from '../data/store'
 import { Dialog, toast } from './basics'
@@ -23,6 +24,7 @@ export function Field({ label, hint, error, children }: { label: ReactNode; hint
 interface Preset { security?: SecurityDraft; kind?: Kind; edit?: Transaction; date?: string; ratio?: string; /** vorausgefüllter Vorschlag eines Sparplans */ draft?: TransactionDraft; plan?: { id: string; due: string } }
 
 export function TransactionForm({ onClose, preset = {} }: { onClose: () => void; preset?: Preset }) {
+  const offline = useOffline() !== false
   const store = useStore(), { securities, every: transactions, quotes, active, depots, main, book, depotId } = useDepotView(), e = preset.edit, v = e ?? preset.draft
   const [id] = useState(() => v?.id ?? crypto.randomUUID())
   const [security, setSecurity] = useState<SecurityDraft | null>(preset.security ?? null)
@@ -149,7 +151,7 @@ export function TransactionForm({ onClose, preset = {} }: { onClose: () => void;
             {valid && foreign && trade && <small>{amount(new D(draft.quantity!).mul(draft.price!), currency)} zu 1 EUR = {num(draft.fx_rate, 4, 6)} {currency}</small>}
           </div>
         </div>
-        <footer className="dialog-foot"><button type="button" onClick={onClose}>Abbrechen</button><button className="primary" disabled={save.isPending}>{save.isPending ? 'Wird gespeichert …' : e ? 'Änderung speichern' : `${KINDS[kind]} buchen`}</button></footer>
+        <footer className="dialog-foot"><button type="button" onClick={onClose}>Abbrechen</button>{offline && <p className="hint error">Ohne Internet kannst du nichts buchen.</p>}<button className="primary" disabled={save.isPending || offline}>{save.isPending ? 'Wird gespeichert …' : e ? 'Änderung speichern' : `${KINDS[kind]} buchen`}</button></footer>
       </form>
     </Dialog>)
 }
