@@ -1,5 +1,5 @@
 /** Bewertung offener Bestände. Fehlt Kurs oder Währungskurs, bleibt der Wert `null` - nie 0 und nie 1:1. */
-import { buildLedger, dec, type Dec, type Ledger } from './ledger'
+import { buildLedger, dec, inDepot, type Dec, type Ledger } from './ledger'
 import type { FxTable, Quote, Security, Series, Transaction } from './types'
 
 /** letzter Wert am oder vor `date` */
@@ -18,6 +18,8 @@ export function fxAt(fx: FxTable, currency: string, date: string): number | null
 
 export interface Position {
   security: Security
+  /** gewähltes Depot, null = alle zusammen */
+  depot: string | null
   ledger: Ledger
   transactions: Transaction[]
   quote: Quote | null
@@ -34,7 +36,7 @@ export interface Position {
   buyTargetHit: boolean
 }
 
-export function buildPositions(securities: Security[], transactions: Transaction[], quotes: Record<string, Quote>, fx: FxTable, today: string): Position[] {
+export function buildPositions(securities: Security[], transactions: Transaction[], quotes: Record<string, Quote>, fx: FxTable, today: string, depot: string | null = null): Position[] {
   const bySecurity = new Map<string, Transaction[]>()
   for (const t of transactions) {
     const list = bySecurity.get(t.security_id)
@@ -42,7 +44,7 @@ export function buildPositions(securities: Security[], transactions: Transaction
   }
   return securities.map(security => {
     const txs = bySecurity.get(security.id) ?? []
-    const ledger = buildLedger(txs)
+    const ledger = buildLedger(txs, depot)
     const quote = quotes[security.symbol] ?? null
     const rate = quote ? fxAt(fx, quote.currency, today) : null
     const open = ledger.quantity.gt(0)
@@ -51,7 +53,7 @@ export function buildPositions(securities: Security[], transactions: Transaction
     const dayPct = quote?.previousClose ? (quote.price / quote.previousClose - 1) * 100 : null
     const dayChange = !open ? dec(0) : quote?.previousClose && rate ? ledger.quantity.mul(dec(quote.price).sub(quote.previousClose)).div(rate) : null
     return {
-      security, ledger, transactions: txs, quote, fx: rate, value, unrealized, dayChange, dayPct,
+      security, depot, ledger, transactions: depot === null ? txs : txs.filter(t => inDepot(t, depot)), quote, fx: rate, value, unrealized, dayChange, dayPct,
       unrealizedPct: unrealized && ledger.cost.gt(0) ? unrealized.div(ledger.cost).mul(100) : null,
       total: unrealized ? unrealized.add(ledger.realized).add(ledger.dividends) : null,
       sellTargetHit: open && !!quote && !!security.sell_target && dec(security.sell_target).lte(quote.price),

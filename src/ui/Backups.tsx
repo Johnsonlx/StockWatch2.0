@@ -11,7 +11,7 @@ import { KINDS } from './TransactionForm'
 export function useBackupFile() {
   const d = useDepot(), extras = useExtras(), store = useStore()
   return (remember = true) => {
-    download(`stockwatch-sicherung-${todayIso()}.json`, JSON.stringify(makeBackup(d.securities, d.transactions, new Date().toISOString(), extras.data), null, 1), 'application/json')
+    download(`stockwatch-sicherung-${todayIso()}.json`, JSON.stringify(makeBackup(d.depot.data!, new Date().toISOString(), extras.data), null, 1), 'application/json')
     if (remember && extras.data) void store.savePrefs({ backupFile: todayIso() }).then(() => extras.refetch(), () => {})
   }
 }
@@ -33,7 +33,7 @@ export function Backups() {
   }
   const last = extras.data?.prefs.backupFile
   return <section aria-labelledby="sich"><h2 id="sich">Sicherung</h2>
-    <p>Die Datei enthält alle Aktien, Ziele, Notizen, Buchungen, Freibeträge und Alarme.{extras.data && <> Zuletzt heruntergeladen: <b>{last ? day(last) : 'noch nie'}</b>.</>}</p>
+    <p>Die Datei enthält alle Depots, Aktien, Ziele, Notizen, Buchungen, Kontobewegungen, Sparpläne, Freibeträge und Alarme.{extras.data && <> Zuletzt heruntergeladen: <b>{last ? day(last) : 'noch nie'}</b>.</>}</p>
     <p className="actions"><button onClick={() => save()} disabled={!d.securities.length}>Sicherung herunterladen</button><label className={`button${busy ? ' off' : ''}`}>{busy ? 'Wird eingelesen …' : 'Sicherung wiederherstellen'}<input type="file" accept=".json,application/json" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) void open(async () => JSON.parse(await f.text()), setPlan); e.target.value = '' }} /></label></p>
     <h3>Automatische Sicherungen</h3>
     {q.error ? <p className="error">{explain(q.error)}</p> : q.isPending ? <p className="quiet">Wird geladen …</p> : !q.data ? <p className="notice">{NOT_EXTENDED}</p> : <>
@@ -47,7 +47,7 @@ export function Backups() {
 const line = (t: ImportTransaction) => `${day(t.trade_date)}: ${KINDS[t.kind]} ${t.symbol}`
 function Restore({ b, onClose }: { b: Backup; onClose: () => void }) {
   const store = useStore(), d = useDepot(), extras = useExtras(), [busy, setBusy] = useState(false)
-  const [p] = useState(() => planRestore(b, d.securities, d.transactions, extras.data)), nothing = !p.securities.length && !p.transactions.length && !p.taxYears && !p.alerts
+  const [p] = useState(() => planRestore(b, d.depot.data!, extras.data)), nothing = !p.securities.length && !p.transactions.length && !p.taxYears && !p.alerts && !p.depots.length && !p.cash && !p.plans
   const run = async () => {
     setBusy(true)
     try {
@@ -62,7 +62,7 @@ function Restore({ b, onClose }: { b: Backup; onClose: () => void }) {
   const list = (items: string[]) => <ul className="bullets">{items.slice(0, 8).map((x, i) => <li key={i}>{x}</li>)}{items.length > 8 && <li>und {items.length - 8} weitere</li>}</ul>
   return <Dialog title="Sicherung wiederherstellen?" onClose={onClose}><div className="dialog-body">
     <p>Stand vom {moment(b.exported)}. Vorhandene Daten bleiben unverändert, es wird nur ergänzt, was fehlt.</p>
-    {nothing ? <p><b>Es kommt nichts hinzu.</b> Alles aus dieser Sicherung ist schon vorhanden ({count(p.known, 'Buchung', 'Buchungen')}).</p> : <div><h3>Das kommt hinzu</h3><p>{[[p.transactions.length, 'Buchung', 'Buchungen'] as const, [p.securities.length, 'Aktie', 'Aktien'] as const, [p.taxYears, 'Steuerjahr', 'Steuerjahre'] as const, [p.alerts, 'Alarm', 'Alarme'] as const].filter(x => x[0]).map(x => count(x[0], x[1], x[2])).join(', ')}. {p.known > 0 && `Schon vorhanden: ${count(p.known, 'Buchung', 'Buchungen')}.`}</p>
+    {nothing ? <p><b>Es kommt nichts hinzu.</b> Alles aus dieser Sicherung ist schon vorhanden ({count(p.known, 'Buchung', 'Buchungen')}).</p> : <div><h3>Das kommt hinzu</h3><p>{[[p.transactions.length, 'Buchung', 'Buchungen'] as const, [p.securities.length, 'Aktie', 'Aktien'] as const, [p.depots.length, 'Depot', 'Depots'] as const, [p.cash, 'Kontobewegung', 'Kontobewegungen'] as const, [p.plans, 'Sparplan', 'Sparpläne'] as const, [p.taxYears, 'Steuerjahr', 'Steuerjahre'] as const, [p.alerts, 'Alarm', 'Alarme'] as const].filter(x => x[0]).map(x => count(x[0], x[1], x[2])).join(', ')}. {p.known > 0 && `Schon vorhanden: ${count(p.known, 'Buchung', 'Buchungen')}.`}</p>
       {p.transactions.length > 0 && list(p.transactions.map(line))}{p.securities.length > 0 && <><p>Neue Aktien:</p>{list(p.securities.map(s => `${s.name} (${s.symbol})`))}</>}</div>}
     {p.different.length > 0 && <div className="notice"><p>{p.different.length === 1 ? 'Eine Buchung wurde' : `${p.different.length} Buchungen wurden`} seit der Sicherung geändert und {p.different.length === 1 ? 'bleibt' : 'bleiben'} auf dem heutigen Stand:</p>{list(p.different.map(line))}<p>Die alten Werte stehen unter „Buchungen“ bei „Geänderte und gelöschte Buchungen“.</p></div>}
   </div><footer className="dialog-foot"><button onClick={onClose}>{nothing ? 'Schließen' : 'Abbrechen'}</button>{!nothing && <button className="primary" disabled={busy} onClick={() => void run()}>{busy ? 'Wird eingelesen …' : 'Fehlendes ergänzen'}</button>}</footer></Dialog>

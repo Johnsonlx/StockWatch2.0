@@ -1,20 +1,22 @@
 import { useEffect, useMemo, useState } from 'react'
 import { eur, eurSigned, pctSigned, todayIso, tone } from '../core/format'
 import { period } from '../core/performance'
-import { useDepot, useSeries } from '../data/hooks'
+import { useSeries } from '../data/hooks'
 import { Changed, Fact, Gain, Loading, MarketNotice, Value } from '../ui/basics'
 import { BackupReminder } from '../ui/Backups'
 import { LineChart } from '../ui/charts'
 import { Compare } from '../ui/Compare'
+import { EmptyDepot, useDepotView } from '../ui/depotView'
 import { Largest, Movers } from '../ui/Movers'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
+import { PlanNotice } from './Plans'
 import { NoBookings } from './Portfolio'
 
 const RANGES = [['1M', 31], ['3M', 92], ['6M', 183], ['Lfd. Jahr', -1], ['1J', 365], ['Gesamt', 0]] as const
 let seen = false
 /** Dashboard: Depotwert, Tagesveränderung, Gesamtergebnis und Verlauf; alle Positionen stehen im Portfolio. */
 export function Overview() {
-  const d = useDepot(), { history, series } = useSeries(d)
+  const d = useDepotView(), { history, series } = useSeries(d)
   const [range, setRange] = useState(5)
   const [versus, setVersus] = useState(false), [more, setMore] = useState(readMore)
   // Das ruhige Einblenden gibt es nur einmal je Sitzung, nicht bei jedem Wechsel zum Dashboard.
@@ -26,25 +28,28 @@ export function Overview() {
   const whole = useMemo(() => (series ? period(series.points, null) : null), [series])
   const line = useMemo(() => p?.points.map(x => ({ date: x.date, value: x.value, base: x.invested })) ?? [], [p])
   if (!d.depot.data) return <Loading d={d} />
-  if (!d.transactions.length) return <NoBookings />
+  const cash = d.cash, worth = t.value.add(cash.balance), extra = cash.interest.sub(cash.fees)
+  if (!d.transactions.length && !cash.on) return d.every.length || d.depotId ? <EmptyDepot /> : <NoBookings />
   const complete = !d.pricing && t.missing.length === 0
   return (
     <div className={`dash${first ? ' first' : ''}`}>
       <MarketNotice d={d} />
       <BackupReminder />
+      <PlanNotice />
       <SplitNotice missing={[...splits.values()].flat()} />
       <div className="hero night">
       <section className="lead top-lead" aria-label="Depotwert">
-        <div className="lead-main"><h1>Depotwert</h1><p className="big">{t.openCount && !t.value.gt(0) ? <Value v={null} pricing={d.pricing} /> : <Changed on={String(t.value)}>{eur(t.value)}</Changed>}</p></div>
+        <div className="lead-main"><h1>Depotwert</h1><p className="big">{t.openCount && !t.value.gt(0) ? <Value v={null} pricing={d.pricing} /> : <Changed on={String(worth)}>{eur(worth)}</Changed>}</p>{cash.on && <p className="quiet">davon Guthaben <span className={cash.balance.lt(0) ? 'neg' : undefined}>{eur(cash.balance)}</span></p>}</div>
         <dl className="headline">
           <Fact label="Tagesveränderung" hint={t.openCount ? 'am letzten Handelstag' : 'keine offenen Positionen'}>{t.openCount > 0 && t.value.gt(0) ? <Changed on={String(t.dayChange)}><Gain v={t.dayChange} p={t.dayPct} /></Changed> : t.openCount ? <Value v={null} pricing={d.pricing} /> : eur(0)}</Fact>
-          <Fact label="Gesamtergebnis" hint={<>{splits.size > 0 ? 'vorläufig, ein Aktiensplit fehlt' : complete ? 'Kursgewinne, Verkäufe und Dividenden' : 'ohne Positionen ohne Kurs'}{!splits.size && whole && whole.points.length > 1 && !series!.missing.length && <>, Rendite <span className={tone(whole.ttwror)}>{pctSigned(whole.ttwror)}</span> zeitgewichtet</>}</>}>{splits.size > 0 ? <span className="doubt">{eurSigned(t.unrealized.add(t.realized).add(t.dividends))}</span> : <Gain v={t.unrealized.add(t.realized).add(t.dividends)} />}</Fact>
+          <Fact label="Gesamtergebnis" hint={<>{splits.size > 0 ? 'vorläufig, ein Aktiensplit fehlt' : complete ? cash.on ? 'Kursgewinne, Verkäufe, Dividenden, Zinsen' : 'Kursgewinne, Verkäufe und Dividenden' : 'ohne Positionen ohne Kurs'}{!splits.size && whole && whole.points.length > 1 && !series!.missing.length && !series!.negative && <>, Rendite <span className={tone(whole.ttwror)}>{pctSigned(whole.ttwror)}</span> zeitgewichtet</>}</>}>{splits.size > 0 ? <span className="doubt">{eurSigned(t.unrealized.add(t.realized).add(t.dividends).add(extra))}</span> : <Gain v={t.unrealized.add(t.realized).add(t.dividends).add(extra)} />}</Fact>
         </dl>
         <details className="more" open={more} onToggle={e => { setMore(e.currentTarget.open); saveMore(e.currentTarget.open) }}><summary>Weitere Kennzahlen</summary><dl className="facts">
           <Fact label="Eingesetztes Kapital" hint="Einstand offener Stücke">{eur(t.cost)}</Fact>
           <Fact label="Nicht realisiert" hint="Kursgewinn offener Stücke">{t.value.gt(0) ? <Gain v={t.unrealized} p={t.unrealizedPct} /> : t.openCount ? <Value v={null} pricing={d.pricing} /> : eur(0)}</Fact>
           <Fact label="Realisiert" hint={<a href="#/auswertung">aus Verkäufen</a>}><Gain v={t.realized} /></Fact>
           <Fact label="Dividenden" hint={<a href="#/auswertung/dividenden">vor Steuern</a>}>{eur(t.dividends)}</Fact>
+          {cash.on && <Fact label="Zinsen und Kontogebühren" hint={<a href="#/depots">vom Verrechnungskonto</a>}><Gain v={extra} /></Fact>}
         </dl></details>
       </section>
       <section aria-labelledby="verlauf">
@@ -52,6 +57,8 @@ export function Overview() {
         {versus && series && p && line.length > 1 ? <Compare d={d} series={series} from={from} /> : p && line.length > 1 ? <>
           <p className="summary">Im Zeitraum <b className={tone(p.gain)}>{eurSigned(p.gain)}</b>, zeitgewichtete Rendite <b className={tone(p.ttwror)}>{pctSigned(p.ttwror)}</b></p>
           <LineChart sensitive points={line} format={v => eur(v)} label={`Depotwert im Verlauf, zuletzt ${eur(line.at(-1)!.value)} bei ${eur(line.at(-1)!.base)} eingesetztem Kapital`} valueName="Depotwert" baseName="Eingesetztes Kapital" />
+          {cash.on && <p className="hint">Mit Verrechnungskonto zählt das Guthaben zum Depotwert und zum eingesetzten Kapital. Für die Rendite gelten nur Ein- und Auszahlungen als Geldzufluss, Steuern mindern sie.</p>}
+          {series!.negative && <p className="notice">Das Verrechnungskonto war zeitweise höher im Minus, als die Aktien wert waren. Die Rendite stimmt erst, wenn die fehlenden Einzahlungen erfasst sind.</p>}
           {series!.missing.length > 0 && <p className="hint">Tage ohne Kurs sind ausgelassen, betroffen: {series!.missing.join(', ')}.</p>}
         </> : <p className={`placeholder${history.isFetching || d.pricing ? " loading" : ""}`}>{history.isFetching || d.pricing ? 'Kurshistorie wird geladen …' : history.error || series?.missing.length ? <>Der Verlauf lässt sich gerade nicht berechnen, weil die Kurshistorie fehlt. <button className="link" onClick={() => history.refetch()}>Erneut laden</button></> : 'Der Verlauf erscheint ab dem zweiten Handelstag.'}</p>}
       </section>

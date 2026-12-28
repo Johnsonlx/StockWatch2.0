@@ -36,7 +36,7 @@ describe('Zeitreihe', () => {
   })
   it('Tage ohne Kurs werden ausgelassen und gemeldet', () => {
     const r = buildSeries([sec()], [buy('2026-01-01', 1, 100)], {}, {}, '2026-01-02')
-    expect(r).toEqual({ points: [], missing: ['AAA.DE'] })
+    expect(r).toEqual({ points: [], missing: ['AAA.DE'], negative: false })
   })
   it('aktueller Kurs ersetzt heute den Schlusskurs; Einstand stimmt mit dem Journal überein', () => {
     const h = { 'AAA.DE': hist([['2026-01-01', 100]]) }

@@ -11,7 +11,7 @@ import { makeBackup, readBackup } from '../../src/core/transfer'
 import type { History, Quote, Security, Transaction } from '../../src/core/types'
 import { buildPositions } from '../../src/core/valuation'
 import { alertMail, reached, type OpenAlert } from '../../supabase/functions/market/providers'
-import { buy, div, sell, split } from './helpers'
+import { buy, data, div, sell, split } from './helpers'
 
 const sec = (id: string, currency = 'EUR'): Security => ({ id, symbol: id.toUpperCase(), name: id, currency, exchange: '', watched: false, sell_target: null, buy_target: null, note: '', created_at: '', updated_at: '' })
 const quote = (id: string, price: number, prev: number | null, o: Partial<Quote> = {}): Quote => ({ symbol: id.toUpperCase(), name: id, exchange: '', currency: 'EUR', price, previousClose: prev, asOf: '2026-12-23T16:35:00Z', source: 'T', stale: false, ...o })
@@ -132,9 +132,9 @@ describe('Alarm', () => {
 })
 describe('Sicherung und Mini-Kurve', () => {
   it('nimmt Freibetrag und Alarme mit; alte Sicherungen bleiben lesbar', () => {
-    const b = makeBackup([sec('a')], [], 'x', { prefs: {}, alertEmail: 'a@b.de', taxYears: [emptyYear(2026)], alerts: [{ id: '1', security_id: 'a', kind: 'above', price: '5', enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: '' }], lastRun: null, lastResult: null })
+    const b = makeBackup(data([sec('a')], []), 'x', { prefs: {}, alertEmail: 'a@b.de', taxYears: [emptyYear(2026)], alerts: [{ id: '1', security_id: 'a', kind: 'above', price: '5', enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: '' }], lastRun: null, lastResult: null })
     expect(readBackup(JSON.parse(JSON.stringify(b))).extras!.alerts).toEqual([{ symbol: 'A', kind: 'above', price: '5', enabled: true }])
-    expect(readBackup(makeBackup([], [], 'x')).extras).toBeUndefined()
+    expect(readBackup(makeBackup(data([], []), 'x')).extras).toBeUndefined()
   })
   it('30 Tage: Vergleich mit dem Kurs vor dem Stichtag, sonst keine Zahl', () => {
     expect(lastDays([['2026-11-20', 10], ['2026-12-23', 12]], 30, '2026-12-26')!.base).toBe(10)

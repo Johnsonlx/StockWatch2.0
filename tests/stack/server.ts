@@ -99,7 +99,7 @@ async function rest(req: IncomingMessage, res: ServerResponse, u: URL) {
       else throw new Error('Filter nicht nachgebildet: ' + v)
     }
     const W = where.length ? ` where ${where.join(' and ')}` : '', sel = u.searchParams.get('select'), cols = !sel || sel === '*' ? '*' : sel.split(',').map(col).join(', ')
-    if (req.method === 'GET') { const o = u.searchParams.get('order'); sql = `select ${cols} from ${T}${W}${o ? ` order by ${ident(o.split('.')[0]!)}${o.includes('.desc') ? ' desc' : ''}` : ''} limit ${Math.min(1000, Number(u.searchParams.get('limit') ?? 1000))} offset ${Number(u.searchParams.get('offset') ?? 0)}` }
+    if (req.method === 'GET') { const o = u.searchParams.get('order'); sql = `select ${cols} from ${T}${W}${o ? ` order by ${o.split(',').map(x => `${ident(x.split('.')[0]!)}${x.includes('.desc') ? ' desc' : ''}`).join(', ')}` : ''} limit ${Math.min(1000, Number(u.searchParams.get('limit') ?? 1000))} offset ${Number(u.searchParams.get('offset') ?? 0)}` }
     else if (req.method === 'DELETE') sql = `delete from ${T}${W}`
     else if (req.method === 'PATCH') sql = `update ${T} set ${Object.entries(data).map(([k, v]) => `${ident(k)} = ${arg(v)}`).join(', ')}${W}${sel ? ` returning ${cols}` : ''}`
     else { const rows = [data].flat(), keys = Object.keys(rows[0]), c = u.searchParams.get('on_conflict'); sql = `insert into ${T} (${keys.map(ident).join(', ')}) values ${rows.map(r => `(${keys.map(k => arg(typeof r[k] === 'object' && r[k] ? JSON.stringify(r[k]) : r[k])).join(', ')})`).join(', ')}${c ? ` on conflict (${c.split(',').map(ident).join(', ')}) do update set ${keys.map(k => `${ident(k)} = excluded.${ident(k)}`).join(', ')}` : ''}` }

@@ -191,6 +191,7 @@ const MINOR: Record<string, string> = { GBX: 'GBP', GBp: 'GBP', ILA: 'ILS', ZAc:
 type Reading = { kind: Kind } | { ignored: string } | { problem: string }
 export function readKind(text: string): Reading {
   const t = text.toLowerCase()
+  if (/^depotübertrag$/i.test(text.trim())) return { ignored: 'Depotübertrag: bitte unter „Depots“ selbst erfassen' }
   if (/dividend|ausschütt|distribution|ertragsgutschrift|erträgnis/.test(t)) return { kind: 'dividend' }
   if (/split/.test(t)) return { kind: 'split' }
   if (/einlieferung|auslieferung|übertrag|transfer|einbuchung|ausbuchung|spin|fusion|merger|umtausch|bezugsrecht|kapitalma/.test(t)) return { problem: `„${text}“ ist kein normaler Kauf oder Verkauf. Bitte die Art selbst festlegen oder die Zeile auslassen.` }
@@ -274,7 +275,7 @@ export function rateFor(row: Pick<Row, 'currency' | 'fx' | 'date'>, fx: FxTable)
   if (off(1 / own) <= 0.1) return { rate: dec(1).div(row.fx).toDecimalPlaces(10).toFixed() }
   return { rate: String(ecb), hint: `Der Umrechnungskurs ${row.fx.replace('.', ',')} in der Datei passt nicht zur EZB. Verwendet wird der EZB-Kurs.` }
 }
-export function check(rows: Row[], picks: Record<string, SecurityDraft | null | undefined>, existing: { transactions: Transaction[]; idOf: (symbol: string) => string | undefined }, fx: FxTable, file: string, today: string, fees: Options['fees'] = 'row'): Checked[] {
+export function check(rows: Row[], picks: Record<string, SecurityDraft | null | undefined>, existing: { transactions: Transaction[]; idOf: (symbol: string) => string | undefined }, fx: FxTable, file: string, today: string, fees: Options['fees'] = 'row', depot?: string): Checked[] {
   const refs = new Set(existing.transactions.map(t => t.import_ref).filter(Boolean))
   const bySecurity = new Map<string, Transaction[]>()
   for (const t of existing.transactions) { const l = bySecurity.get(t.security_id); if (l) l.push(t); else bySecurity.set(t.security_id, [t]) }
@@ -295,13 +296,13 @@ export function check(rows: Row[], picks: Record<string, SecurityDraft | null | 
     if (bad.length || !pick || !row.kind || !r.rate) return { row, state: 'problem', messages: [...new Set([...bad, ...messages])], tx: null }
     const trade = row.kind === 'buy' || row.kind === 'sell', eur = (v: string) => (row.currency === 'EUR' || fees === 'eur' ? v : dec(v).div(r.rate!).toDecimalPlaces(4).toFixed())
     const tx: ImportTransaction = {
-      symbol: pick.symbol, import_ref: row.ref, kind: row.kind, trade_date: row.date, trade_time: trade ? row.time : null,
+      symbol: pick.symbol, ...(depot ? { depot_id: depot } : {}), import_ref: row.ref, kind: row.kind, trade_date: row.date, trade_time: trade ? row.time : null,
       quantity: trade ? row.quantity : null, price: trade ? row.price : null, amount: row.kind === 'dividend' ? row.amount : null, ratio: split ? row.ratio : null,
       currency: split ? 'EUR' : row.currency, fx_rate: r.rate, fee: split ? '0' : eur(row.fee), tax: split || row.kind === 'buy' ? '0' : eur(row.tax),
       note: [`Import ${file.slice(0, 120)}, Zeile ${row.line}`, row.note].filter(Boolean).join(' – ').slice(0, 1000),
     }
     const id = existing.idOf(pick.symbol), near = (t: Transaction, days: number) => Math.abs(Date.parse(t.trade_date) - Date.parse(row.date)) <= days * DAY
-    const twin = (id ? bySecurity.get(id) ?? [] : []).find(t => t.kind === row.kind && (trade ? near(t, 4) && close(t.quantity, row.quantity, 0.0001) && close(dec(t.price).div(dec(t.fx_rate)).toString(), dec(row.price).div(r.rate!).toString(), 0.03)
+    const twin = (id ? bySecurity.get(id) ?? [] : []).find(t => t.kind === row.kind && (split || !depot || t.depot_id === depot) && (trade ? near(t, 4) && close(t.quantity, row.quantity, 0.0001) && close(dec(t.price).div(dec(t.fx_rate)).toString(), dec(row.price).div(r.rate!).toString(), 0.03)
       : split ? near(t, 7) && close(t.ratio, row.ratio, 0.0001) : near(t, 10) && close(dec(t.amount).div(dec(t.fx_rate)).toString(), dec(row.amount).div(r.rate!).toString(), 0.35)))
     if (twin) return { row, state: 'duplicate', messages: [`Sieht aus wie die vorhandene Buchung vom ${twin.trade_date.split('-').reverse().join('.')}.`, ...messages], tx }
     if (row.repeated) return { row, state: 'duplicate', messages: ['Diese Zeile steht mehrfach in der Datei.', ...messages], tx }
@@ -313,7 +314,7 @@ export function oversold(chosen: ImportTransaction[], existing: { transactions: 
   const out = new Map<string, OversoldError>()
   for (const symbol of new Set(chosen.map(t => t.symbol))) {
     const id = existing.idOf(symbol)
-    const all: Transaction[] = [...existing.transactions.filter(t => t.security_id === id), ...chosen.filter(t => t.symbol === symbol).map((t, i) => ({ ...t, id: `neu${String(i).padStart(6, '0')}`, security_id: id ?? 'neu', created_at: '9999', updated_at: '' }))]
+    const all: Transaction[] = [...existing.transactions.filter(t => t.security_id === id), ...chosen.filter(t => t.symbol === symbol).map((t, i) => ({ ...t, depot_id: t.depot_id ?? 'd1', to_depot_id: null, id: `neu${String(i).padStart(6, '0')}`, security_id: id ?? 'neu', created_at: '9999', updated_at: '' }))]
     try { buildLedger(all) } catch (e) { if (e instanceof OversoldError) out.set(symbol, e); else throw e }
   }
   return out

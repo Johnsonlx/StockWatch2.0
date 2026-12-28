@@ -1,5 +1,5 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
-import type { Alert, AlertEvent, AlertLogData, BackupInfo, Extras, Intraday, LogEntry, Prefs, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
+import type { Alert, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, Intraday, LogEntry, PlanRun, Prefs, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
 import { AppError, type Depot, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -9,7 +9,11 @@ export const client: SupabaseClient | null = configured ? createClient(URL!, KEY
 
 // Dezimalzahlen als Text laden, damit unterwegs keine Stelle verloren geht.
 const SEC = 'id,symbol,name,currency,exchange,watched,sell_target::text,buy_target::text,note,created_at,updated_at'
-const TX = 'id,security_id,kind,trade_date,trade_time,quantity::text,price::text,amount::text,ratio::text,currency,fx_rate::text,fee::text,tax::text,note,import_ref,created_at,updated_at'
+const OLD_TX = 'id,security_id,kind,trade_date,trade_time,quantity::text,price::text,amount::text,ratio::text,currency,fx_rate::text,fee::text,tax::text,note,import_ref,created_at,updated_at'
+const TX = `${OLD_TX},depot_id,to_depot_id`
+const DEPOT = 'id,name,is_main,archived,cash_since,import_ref,created_at'
+const CASH = 'id,depot_id,kind,entry_date,amount::text,tax::text,note,import_ref,created_at'
+const PLAN = 'id,security_id,depot_id,amount::text,fee::text,rhythm,start_date,end_date,active,import_ref,created_at'
 const ALERT = 'id,security_id,kind,price::text,enabled,waiting,triggered_at,triggered_price::text,quote_at,mail_state,mail_error,created_at'
 const PAGE = 1000
 
@@ -26,10 +30,10 @@ export function needsCode(s: Session | null | undefined): boolean {
 export function supabaseStore(sb: SupabaseClient): Store {
   let last: { version: string; depot: Depot } | null = null
   /** Supabase liefert höchstens 1000 Zeilen je Abruf; ohne Blättern fehlten Buchungen unbemerkt. */
-  async function all<T>(table: string, columns: string): Promise<T[]> {
+  async function all<T>(table: string, columns: string, order = 'id'): Promise<T[]> {
     const out: T[] = []
     for (let from = 0; ; from += PAGE) {
-      const { data, error } = await sb.from(table).select(columns).order('id').range(from, from + PAGE - 1)
+      const { data, error } = await sb.from(table).select(columns).order(order).range(from, from + PAGE - 1)
       if (error) throw error
       out.push(...(data as T[]))
       if (data.length < PAGE) return out
@@ -59,8 +63,19 @@ export function supabaseStore(sb: SupabaseClient): Store {
       }
       const version = v.error ? null : (v.data as string) // Datenbank ohne diese Funktion: wie bisher immer alles laden
       if (version && last?.version === version) return last.depot
-      const [securities, transactions] = await Promise.all([all<Security>('securities', SEC), all<Transaction>('transactions', TX)])
-      const depot = { securities, transactions }
+      const securities = all<Security>('securities', SEC)
+      const depot = await Promise.all([securities, all<Transaction>('transactions', TX), all<DepotInfo>('depots', DEPOT, 'created_at'), all<CashEntry>('cash_entries', CASH), all<SavingsPlan>('savings_plans', PLAN), all<PlanRun>('plan_runs', 'plan_id,due_date,status,transaction_id', 'plan_id,due_date')])
+        .then(async ([securities, transactions, depots, cash, plans, runs]): Promise<Depot> => {
+          if (depots.length) return { securities, transactions, depots, cash, plans, runs, extended: true }
+          // neues Konto: das Hauptdepot entsteht beim ersten Laden
+          check(await sb.rpc('my_main_depot'))
+          return { securities, transactions, depots: await all<DepotInfo>('depots', DEPOT, 'created_at'), cash, plans, runs, extended: true }
+        }, async (e: { code?: string }): Promise<Depot> => {
+          if (!['42703', '42P01', 'PGRST204', 'PGRST205'].includes(e?.code ?? '')) throw e
+          // Datenbank vor Version 5.5: alles liegt in einem Depot
+          const old = await all<Transaction>('transactions', OLD_TX)
+          return { securities: await securities, transactions: old.map(t => ({ ...t, depot_id: 'main', to_depot_id: null })), depots: [{ id: 'main', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: '' }], cash: [], plans: [], runs: [], extended: false }
+        })
       last = version ? { version, depot } : null
       return depot
     },
@@ -70,14 +85,30 @@ export function supabaseStore(sb: SupabaseClient): Store {
       if (error) throw error
       return data as unknown as LogEntry[]
     },
-    async addTransaction(s, t) { check(await sb.rpc('record_transaction', { p_security: s, p_transaction: t })) },
+    async addTransaction(s, t, plan) {
+      if (!plan) return void check(await sb.rpc('record_transaction', { p_security: s, p_transaction: t }))
+      if (!check(await sb.rpc('book_plan', { p_plan: plan.id, p_due: plan.due, p_security: s, p_transaction: t }))) throw new AppError('Dieser Termin ist schon erledigt, vermutlich auf einem anderen Gerät. Es wurde nichts gebucht.')
+    },
     async updateTransaction(old, t) {
-      const { id: _id, import_ref: _ref, ...values } = t
+      const { id: _id, import_ref: _ref, ...rest } = t, { depot_id: _d, to_depot_id: _t, ...without } = rest, values = old.depot_id === 'main' ? without : rest
       // Nur speichern, wenn die Buchung seit dem Öffnen nicht anderswo geändert wurde.
       const rows = check(await sb.from('transactions').update(values).eq('id', old.id).eq('updated_at', old.updated_at).select('id'))
       if (!rows?.length) throw new AppError('Diese Buchung wurde inzwischen auf einem anderen Gerät geändert oder gelöscht. Der aktuelle Stand wird geladen.')
     },
     async deleteTransaction(id) { check(await sb.from('transactions').delete().eq('id', id)) },
+    async saveDepot({ id, ...d }) {
+      // Neue Depots haben noch keine Zeile; ein Ändern trifft dann nichts und legt an.
+      if (!check(await sb.from('depots').update(d).eq('id', id).select('id'))?.length) check(await sb.from('depots').insert({ id, ...d }))
+    },
+    async saveCash(e) { check(await sb.from('cash_entries').upsert(e, { onConflict: 'id' })) },
+    async deleteCash(id) { check(await sb.from('cash_entries').delete().eq('id', id)) },
+    async savePlan(p) { check(await sb.from('savings_plans').upsert(p, { onConflict: 'id' })) },
+    async deletePlan(id) { check(await sb.from('savings_plans').delete().eq('id', id)) },
+    async closePlanDate(r) {
+      const { error } = await sb.from('plan_runs').insert(r)
+      if (error && error.code !== '23505') throw error
+    },
+    async reopenPlanDate(id, due) { check(await sb.from('plan_runs').delete().eq('plan_id', id).eq('due_date', due)) },
     async addSecurity(s) {
       const { error } = await sb.from('securities').insert(s)
       if (error?.code === '23505') check(await sb.from('securities').update({ watched: true }).eq('symbol', s.symbol))
@@ -85,7 +116,7 @@ export function supabaseStore(sb: SupabaseClient): Store {
     },
     async updateSecurity(id, patch) { check(await sb.from('securities').update(patch).eq('id', id)) },
     async deleteSecurity(id) { check(await sb.from('securities').delete().eq('id', id)) },
-    async importData(p) { return check(await sb.rpc('import_data', { p_securities: p.securities, p_transactions: p.transactions })) },
+    async importData(p) { return check(await sb.rpc('import_data', { p_securities: p.securities, p_transactions: p.transactions, ...(p.depots ? { p_more: { depots: p.depots, cash: p.cash ?? [], plans: p.plans ?? [] } } : {}) })) },
     async deleteAll() { check(await sb.rpc('delete_all_data')) },
     async extras(): Promise<Extras | null> {
       const missing = (e: { code?: string } | null) => e?.code === '42P01' || e?.code === 'PGRST205' || e?.code === 'PGRST202'

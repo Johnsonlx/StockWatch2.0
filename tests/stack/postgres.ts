@@ -31,7 +31,8 @@ export const SUPABASE_BASE = `
   grant usage on schema public, auth to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;`
 
-export async function startPostgres(port: number) {
+/** `only` begrenzt auf die ersten Migrationen, um das Aktualisieren eines älteren Stands zu prüfen */
+export async function startPostgres(port: number, only = Infinity) {
   const dir = mkdtempSync(join(tmpdir(), 'sw-pg-'))
   if (asPostgres) { chmodSync(dir, 0o755); execFileSync('chown', ['postgres', dir]) }
   const data = join(dir, 'data')
@@ -47,7 +48,7 @@ export async function startPostgres(port: number) {
     create table public.sw_userdata (user_id uuid primary key references auth.users on delete cascade, trade_log jsonb default '[]', watchlist jsonb default '[]', settings jsonb default '{}', updated_at timestamptz default now());
     alter table public.sw_userdata enable row level security; create policy own on public.sw_userdata for all using (auth.uid() = user_id);
     grant all on public.sw_portfolio, public.sw_userdata to authenticated;`)
-  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).sort()) await pool.query(readFileSync(join(ROOT, 'supabase/migrations', f), 'utf8'))
+  for (const f of readdirSync(join(ROOT, 'supabase/migrations')).sort().slice(0, only)) await pool.query(readFileSync(join(ROOT, 'supabase/migrations', f), 'utf8'))
   return {
     pool,
     async stop() { await pool.end(); run('pg_ctl', ['-D', data, '-m', 'immediate', 'stop']); rmSync(dir, { recursive: true, force: true }) },

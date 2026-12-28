@@ -6,10 +6,12 @@ import { StoreContext } from './data/hooks'
 import { client, needsCode, supabaseStore } from './data/supabase'
 import { Analysis } from './pages/Analysis'
 import { Auth, CodeStep, NewPassword, Setup } from './pages/Auth'
+import { Depots } from './pages/Depots'
 import { Import } from './pages/Import'
 import { Charts } from './pages/Charts'
 import { Bookings } from './pages/Bookings'
 import { Overview } from './pages/Overview'
+import { Plans } from './pages/Plans'
 import { Portfolio } from './pages/Portfolio'
 import { Security } from './pages/Security'
 import { Settings } from './pages/Settings'
@@ -55,7 +57,7 @@ function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => v
   usePrivate() // zeichnet beim Umschalten alles neu, ohne Eingaben zu verlieren
   return (
     <Shell page={page} id={id} leaveDemo={leaveDemo}>
-      {page === 'portfolio' ? <Portfolio /> : page === 'charts' ? <Charts id={id} /> : page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'import' ? <Import /> :
+      {page === 'portfolio' ? <Portfolio /> : page === 'charts' ? <Charts id={id} /> : page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'depots' ? <Depots /> : page === 'sparplaene' ? <Plans /> : page === 'import' ? <Import /> :
         page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'einstellungen' ? <Settings email={email} /> : <Overview />}
     </Shell>)
 }

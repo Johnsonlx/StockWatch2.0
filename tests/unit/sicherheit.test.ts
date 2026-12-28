@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { buildLedger, deletePreview } from '../../src/core/ledger'
 import { backupDue, makeBackup, planRestore } from '../../src/core/transfer'
 import type { Extras, Security } from '../../src/core/types'
-import { buy, sell, split } from './helpers'
+import { buy, data, sell, split } from './helpers'
 
 const usd = (fx: string, fee = '0') => ({ currency: 'USD', fx_rate: fx, fee })
 const META = [
@@ -38,11 +38,11 @@ describe('Vorschau vor dem Wiederherstellen', () => {
   const t1 = { ...buy('2026-01-02', 10, '100'), security_id: 's1' }, t2 = { ...buy('2026-01-03', 5, '20'), security_id: 's2' }, t3 = { ...buy('2026-01-04', 1, '7'), security_id: 's1', import_ref: 'csv:1' }
   const x: Extras = { prefs: {}, alertEmail: null, taxYears: [{ year: 2026, allowance: '1000', external: '0', bank_used: null, note: '' }], alerts: [], lastRun: null, lastResult: null }
   it('unterscheidet neu, vorhanden und inzwischen geändert', () => {
-    const p = planRestore(makeBackup([a, b], [t1, t2, t3], '', x), [a], [{ ...t1, price: '100.00' }, { ...t3, quantity: '2' }], { ...x, taxYears: [] })
+    const p = planRestore(makeBackup(data([a, b], [t1, t2, t3]), '', x), data([a], [{ ...t1, price: '100.00' }, { ...t3, quantity: '2' }]), { ...x, taxYears: [] })
     expect([p.securities.map(s => s.symbol), p.transactions.map(t => t.symbol), p.known, p.different.map(t => t.import_ref), p.taxYears]).toEqual([['B'], ['B'], 2, ['csv:1'], 1])
   })
   it('gleicher Stand: nichts kommt hinzu', () => {
-    const p = planRestore(makeBackup([a, b], [t1, t2, t3], '', x), [a, b], [t1, t2, t3], x)
+    const p = planRestore(makeBackup(data([a, b], [t1, t2, t3]), '', x), data([a, b], [t1, t2, t3]), x)
     expect([p.securities.length, p.transactions.length, p.different.length, p.taxYears, p.alerts]).toEqual([0, 0, 0, 0, 0])
   })
 })

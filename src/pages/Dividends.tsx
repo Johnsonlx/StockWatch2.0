@@ -4,14 +4,15 @@ import { dividendRows, entitledShares } from '../core/dividends'
 import { amount, day, eur, money, pct } from '../core/format'
 import { dec, type Dec } from '../core/ledger'
 import { buckets } from '../core/stats'
-import { useDepot, useHistory } from '../data/hooks'
+import { useHistory } from '../data/hooks'
 import { download, Fact } from '../ui/basics'
 import { BarChart } from '../ui/charts'
+import { useDepotView } from '../ui/depotView'
 import { TransactionForm } from '../ui/TransactionForm'
 
 const sum = (xs: Dec[]) => xs.reduce<Dec>((s, x) => s.add(x), dec(0))
 export function Dividends() {
-  const d = useDepot(), history = useHistory(d), [span, setSpan] = useState('all'), [form, setForm] = useState(false)
+  const d = useDepotView(), history = useHistory(d), [span, setSpan] = useState('all'), [form, setForm] = useState(false)
   const income = useMemo(() => d.positions.flatMap(p => p.ledger.income).sort((a, b) => (a.date < b.date ? 1 : -1)), [d.positions])
   const years = useMemo(() => [...new Set([...income.map(i => i.date.slice(0, 4)), d.today.slice(0, 4)])].sort().reverse(), [income, d.today])
   const within = (i: { date: string }) => span === 'all' || i.date.startsWith(span)
@@ -24,7 +25,7 @@ export function Dividends() {
   const bars = parts.map(b => ({ key: b.key, label: b.label, value: Number(b.value), detail: <><b>{unit === 'year' ? b.label : `${b.label}/${span}`}</b><span>Brutto: {eur(b.value)}</span></>, row: [b.label, eur(b.value)] }))
   const gross = sum(inc.map(i => i.gross)), net = sum(inc.map(i => i.net)), open = d.positions.filter(p => p.ledger.quantity.gt(0))
   const lastYear = rows.filter(r => r.perShare && r.position.ledger.quantity.gt(0)), yearly = sum(lastYear.map(r => r.perShare!.mul(r.position.ledger.quantity))), cost = sum(open.map(p => p.ledger.cost))
-  const paid = (i: (typeof inc)[number]) => { const p = d.positions.find(x => x.security.id === i.securityId)!, t = p.transactions.find(x => x.id === i.txId)!, q = entitledShares(p.transactions, i.date, history.data?.history[p.security.symbol]); return [q.gt(0) && `${money(i.gross.div(q), 'EUR')} je Aktie`, t.currency !== 'EUR' && `gezahlt ${amount(t.amount, t.currency)}`].filter(Boolean).join(', ') }
+  const paid = (i: (typeof inc)[number]) => { const p = d.positions.find(x => x.security.id === i.securityId)!, t = p.transactions.find(x => x.id === i.txId)!, q = entitledShares(p.transactions, i.date, history.data?.history[p.security.symbol], i.depotId); return [q.gt(0) && `${money(i.gross.div(q), 'EUR')} je Aktie`, t.currency !== 'EUR' && `gezahlt ${amount(t.amount, t.currency)}`].filter(Boolean).join(', ') }
   const csv = () => download('stockwatch-dividenden.csv', toCsv([['Zahlungsdatum', 'Symbol', 'Name', 'Brutto EUR', 'Netto EUR'], ...inc.map(i => [day(i.date), sec.get(i.securityId)!.symbol, sec.get(i.securityId)!.name, csvNum(i.gross), csvNum(i.net)])]), 'text/csv;charset=utf-8')
   return (
     <>

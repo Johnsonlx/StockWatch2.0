@@ -2,7 +2,7 @@
  * Dividenden. Grundlage sind ausschließlich die gebuchten Zahlungen; die Kursquelle liefert nur
  * Ex-Tage und die marktübliche Rendite zum Vergleich.
  */
-import { dec, sortTx, type Dec, type Income } from './ledger'
+import { change, dec, sortTx, type Dec, type Income } from './ledger'
 import type { History, Quote, Transaction } from './types'
 import type { Position } from './valuation'
 
@@ -19,20 +19,18 @@ export function trailingYear<T extends { date: string }>(items: T[], today: stri
   return last ? [last] : []
 }
 /** Stücke, die vor Handelsbeginn an `date` im Bestand waren, umgerechnet auf den heutigen Split-Stand. */
-export function sharesBefore(txs: Transaction[], date: string): Dec {
+export function sharesBefore(txs: Transaction[], date: string, depot: string | null = null): Dec {
   let q = dec(0)
   for (const t of sortTx(txs)) {
     if (t.kind === 'split') q = q.mul(dec(t.ratio))
-    else if (t.trade_date >= date) continue
-    else if (t.kind === 'buy') q = q.add(dec(t.quantity))
-    else if (t.kind === 'sell') q = q.sub(dec(t.quantity))
+    else if (t.trade_date < date) q = q.add(change(t, depot))
   }
   return q
 }
 /** Dividendenberechtigt ist, wer vor dem Ex-Tag hält. Der liegt vor der Zahlung; ohne Ex-Tag gilt der Zahltag. */
-export function entitledShares(txs: Transaction[], payDate: string, h: History | undefined): Dec {
+export function entitledShares(txs: Transaction[], payDate: string, h: History | undefined, depot: string | null = null): Dec {
   const ex = (h?.dividends ?? []).filter(d => d[0] <= payDate && d[0] > minus(payDate, 60)).at(-1)?.[0]
-  return sharesBefore(txs, ex ?? payDate)
+  return sharesBefore(txs, ex ?? payDate, depot)
 }
 export interface DividendRow {
   position: Position
@@ -55,7 +53,7 @@ export function marketYield(h: History | undefined, quote: Quote | null, today: 
 export function dividendRows(positions: Position[], history: Record<string, History>, today: string, within: (i: Income) => boolean): DividendRow[] {
   return positions.map((position): DividendRow => {
     const l = position.ledger, h = history[position.security.symbol], inc = l.income.filter(within)
-    const year = trailingYear(l.income, today).map(i => ({ i, q: entitledShares(position.transactions, i.date, h) })).filter(x => x.q.gt(0))
+    const year = trailingYear(l.income, today).map(i => ({ i, q: entitledShares(position.transactions, i.date, h, i.depotId) })).filter(x => x.q.gt(0))
     const perShare = year.length ? sum(year.map(x => x.i.gross.div(x.q))) : null
     return {
       position, gross: sum(inc.map(i => i.gross)), net: sum(inc.map(i => i.net)), count: inc.length, perShare,

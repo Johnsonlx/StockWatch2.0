@@ -1,8 +1,9 @@
 /** Demobetrieb: erfundene Firmen, erfundene Kurse, nichts wird gespeichert. Die Oberfläche weist dauerhaft darauf hin. */
 import { todayIso } from '../core/format'
+import { dueDates } from '../core/plans'
 import { BENCHMARKS } from '../core/benchmark'
 import { buildLedger } from '../core/ledger'
-import type { Extras, FxTable, History, LogEntry, Quote, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
+import type { CashEntry, DepotInfo, Extras, FxTable, History, LogEntry, PlanRun, Quote, SavingsPlan, SecurityDraft, Security, Series, Transaction, TransactionDraft } from '../core/types'
 import { makeBackup } from '../core/transfer'
 import { lookup } from '../core/valuation'
 import { AppError, type Store } from './store'
@@ -41,13 +42,18 @@ export function demoStore(now = new Date()): Store {
   Object.assign(securities[3]!, { watched: true, buy_target: '32' })
   Object.assign(securities[5]!, { watched: true, buy_target: '80' })
   let transactions: Transaction[] = []
-  const book = (i: number, kind: Transaction['kind'], days: number, q: number, fee = '1') => {
+  let depots: DepotInfo[] = [{ id: 'd1', name: 'Hauptdepot', is_main: true, archived: false, cash_since: null, import_ref: null, created_at: stamp() }, { id: 'd2', name: 'Zweitdepot (Demo)', is_main: false, archived: false, cash_since: ago(80), import_ref: null, created_at: stamp() }]
+  let cash: CashEntry[] = [{ id: 'c1', depot_id: 'd2', kind: 'deposit', entry_date: ago(80), amount: '1500', tax: '0', note: '', import_ref: null, created_at: stamp() }, { id: 'c2', depot_id: 'd2', kind: 'interest', entry_date: ago(20), amount: '4.2', tax: '0', note: '', import_ref: null, created_at: stamp() }]
+  let plans: SavingsPlan[] = [{ id: 'p1', security_id: 'ALQ.DEMO', depot_id: 'd2', amount: '100', fee: '1', rhythm: 'month', start_date: ago(70), end_date: null, active: true, import_ref: null, created_at: stamp() }]
+  let runs: PlanRun[] = []
+  const book = (i: number, kind: Transaction['kind'], days: number, q: number, fee = '1', depot_id = 'd1') => {
     const f = FIRMS[i]!, d = ago(days), px = lookup(prices.get(f.symbol), d)!
-    transactions.push({ id: crypto.randomUUID(), security_id: f.symbol, kind, trade_date: d, trade_time: null, quantity: kind === 'dividend' ? null : String(q), price: kind === 'dividend' ? null : String(px), amount: kind === 'dividend' ? String(q) : null, ratio: null, currency: f.currency, fx_rate: String(rate(f.currency, d)), fee: kind === 'dividend' ? '0' : fee, tax: '0', note: '', import_ref: null, created_at: stamp(), updated_at: stamp() })
+    transactions.push({ id: crypto.randomUUID(), security_id: f.symbol, depot_id, to_depot_id: null, kind, trade_date: d, trade_time: null, quantity: kind === 'dividend' ? null : String(q), price: kind === 'dividend' ? null : String(px), amount: kind === 'dividend' ? String(q) : null, ratio: null, currency: f.currency, fx_rate: String(rate(f.currency, d)), fee: kind === 'dividend' ? '0' : fee, tax: '0', note: '', import_ref: null, created_at: stamp(), updated_at: stamp() })
   }
   book(0, 'buy', 700, 40); book(1, 'buy', 640, 25); book(2, 'buy', 560, 30); book(0, 'buy', 430, 20); book(4, 'buy', 410, 8)
   book(1, 'dividend', 390, 62.5); book(2, 'sell', 300, 12); book(3, 'buy', 280, 60); book(4, 'sell', 220, 8); book(5, 'buy', 210, 15)
-  book(3, 'sell', 150, 60); book(5, 'sell', 95, 15); book(0, 'dividend', 80, 48); book(2, 'buy', 60, 6); book(1, 'sell', 30, 10)
+  book(3, 'sell', 150, 60); book(5, 'sell', 95, 15); book(0, 'dividend', 80, 48); book(2, 'buy', 60, 6); book(1, 'sell', 30, 10); book(3, 'buy', 70, 3.5, '1', 'd2'); book(3, 'buy', 40, 3.25, '1', 'd2')
+  runs = [70, 40].map((n, i) => ({ plan_id: 'p1', due_date: dueDates(plans[0]!, now.toISOString().slice(0, 10))[i]!, status: 'booked', transaction_id: transactions.find(t => t.depot_id === 'd2' && t.trade_date === ago(n))!.id }))
 
   extras.alerts = [
     { id: 'a1', security_id: 'MOOS.DEMO', kind: 'buy', price: null, enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: stamp() },
@@ -61,24 +67,37 @@ export function demoStore(now = new Date()): Store {
     if (!x) { x = { watched: false, sell_target: null, buy_target: null, note: '', ...s, id: crypto.randomUUID(), created_at: stamp(), updated_at: stamp() }; securities = [...securities, x] }
     return x
   }
+  const all = () => ({ securities: [...securities], transactions: [...transactions], depots: [...depots], cash: [...cash], plans: [...plans], runs: [...runs] })
+  const put = <T extends { id: string }>(list: T[], x: Partial<T> & { id: string }, fresh: object): T[] => (list.some(y => y.id === x.id) ? list.map(y => (y.id === x.id ? { ...y, ...x } : y)) : [...list, { ...fresh, ...x } as unknown as T])
   const full = (t: TransactionDraft, security_id: string): Transaction => ({ ...t, security_id, created_at: stamp(), updated_at: stamp() })
   return {
     demo: true,
-    load: async () => ({ securities: [...securities], transactions: [...transactions] }),
-    async addTransaction(s, t) { if (!transactions.some(x => x.id === t.id)) verify([...transactions, full(t, ensure(s).id)]) },
+    load: async () => ({ ...all(), extended: true }),
+    async addTransaction(s, t, plan) {
+      if (plan && runs.some(r => r.plan_id === plan.id && r.due_date === plan.due)) throw new AppError('Dieser Termin ist schon erledigt. Es wurde nichts gebucht.')
+      if (!transactions.some(x => x.id === t.id)) verify([...transactions, full(t, ensure(s).id)])
+      if (plan) runs = [...runs, { plan_id: plan.id, due_date: plan.due, status: 'booked', transaction_id: t.id }]
+    },
+    async saveDepot(d) { if (depots.some(x => x.id !== d.id && x.name.trim().toLowerCase() === d.name.trim().toLowerCase())) throw new AppError('Ein Depot mit diesem Namen gibt es schon.'); depots = put(depots, d, { is_main: false, import_ref: null, created_at: stamp() }) },
+    async saveCash(e) { cash = put(cash, e, { import_ref: null, created_at: stamp() }) },
+    async deleteCash(id) { cash = cash.filter(c => c.id !== id) },
+    async savePlan(p) { plans = put(plans, p, { import_ref: null, created_at: stamp() }) },
+    async deletePlan(id) { plans = plans.filter(p => p.id !== id); runs = runs.filter(r => r.plan_id !== id) },
+    async closePlanDate(r) { runs = [...runs, r] },
+    async reopenPlanDate(id, due) { runs = runs.filter(r => !(r.plan_id === id && r.due_date === due)) },
     async updateTransaction(old, t) { verify(transactions.map(x => (x.id === old.id ? { ...x, ...t, updated_at: stamp() } : x))); note(old, transactions.find(x => x.id === old.id)) },
-    async deleteTransaction(id) { const t = transactions.find(x => x.id === id); verify(transactions.filter(x => x.id !== id)); note(t) },
+    async deleteTransaction(id) { const t = transactions.find(x => x.id === id); verify(transactions.filter(x => x.id !== id)); runs = runs.filter(r => r.transaction_id !== id); note(t) },
     async addSecurity(s) { const x = ensure(s); securities = securities.map(y => (y.id === x.id ? { ...y, watched: s.watched ?? true } : y)) },
     async updateSecurity(id, patch) { securities = securities.map(s => (s.id === id ? { ...s, ...patch } : s)) },
-    async deleteSecurity(id) { transactions.filter(t => t.security_id === id).forEach(t => note(t)); securities = securities.filter(s => s.id !== id); transactions = transactions.filter(t => t.security_id !== id) },
+    async deleteSecurity(id) { transactions.filter(t => t.security_id === id).forEach(t => note(t)); securities = securities.filter(s => s.id !== id); transactions = transactions.filter(t => t.security_id !== id); plans = plans.filter(p => p.security_id !== id) },
     async importData(p) {
       const before = securities.length
       p.securities.forEach(ensure)
       const fresh = p.transactions.filter(t => !transactions.some(x => (x.import_ref ?? `tx:${x.id}`) === t.import_ref))
-      verify([...transactions, ...fresh.map(({ symbol, ...t }) => full({ ...t, id: crypto.randomUUID() }, securities.find(s => s.symbol === symbol)!.id))])
+      verify([...transactions, ...fresh.map(({ symbol, depot, to_depot, depot_id, to_depot_id, ...t }) => full({ ...t, depot_id: depot_id ?? depot ?? 'd1', to_depot_id: to_depot_id ?? to_depot ?? null, id: crypto.randomUUID() }, securities.find(s => s.symbol === symbol)!.id))])
       return { securities: securities.length - before, transactions: fresh.length, skipped: p.transactions.length - fresh.length }
     },
-    async deleteAll() { securities = []; transactions = []; log.length = 0 },
+    async deleteAll() { securities = []; transactions = []; cash = []; plans = []; runs = []; depots = depots.filter(d => d.is_main).map(d => ({ ...d, cash_since: null })); log.length = 0 },
     log: async () => [...log],
     extras: async () => structuredClone(extras),
     async savePrefs(p) { Object.assign(extras.prefs, p) },
@@ -94,7 +113,7 @@ export function demoStore(now = new Date()): Store {
     testAlertMail: async () => ({ ok: false, reason: 'Im Demobetrieb werden keine E-Mails gesendet.' }),
     restoreExtras: async () => {},
     safety: async () => ({ backups: [3, 10, 17].map((n, i) => ({ id: 3 - i, created_at: ago(n) + 'T03:15:00Z', securities: securities.length, transactions: transactions.length, bytes: 9400 })), sources: [{ source: 'EZB', last_ok: stamp(), last_error_at: null, last_error: null }, { source: 'Yahoo', last_ok: stamp(), last_error_at: ago(6) + 'T09:12:00Z', last_error: 'HTTP 429' }] }),
-    backup: async () => makeBackup(securities, transactions, stamp(), extras),
+    backup: async () => makeBackup(all(), stamp(), extras),
     async quotes(symbols) {
       const quotes: Record<string, Quote> = {}, errors: Record<string, string> = {}
       for (const s of symbols) {

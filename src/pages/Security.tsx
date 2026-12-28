@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
-import { dec, eurValue, sortTx } from '../core/ledger'
+import { buildLedger, dec, eurValue, hasMoney, sortTx } from '../core/ledger'
 import type { Kind, Security as Sec, Transaction } from '../core/types'
 import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
 import type { SecurityPatch } from '../data/store'
@@ -10,7 +10,7 @@ import { StockChart } from '../ui/StockChart'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
 import { ALERT_KINDS, AlertForm } from '../ui/AlertForm'
 import { DeleteBooking } from '../ui/DeleteBooking'
-import { describe } from '../ui/describe'
+import { depotText, describe } from '../ui/describe'
 import { go } from '../ui/route'
 import { Field, KINDS, TransactionForm } from '../ui/TransactionForm'
 
@@ -29,6 +29,7 @@ export function Security({ id }: { id: string }) {
   if (!d.depot.data) return <Loading d={d} />
   if (!p) return <div className="empty"><p>Diese Aktie gibt es nicht mehr.</p><a href="#/portfolio">Zum Portfolio</a></div>
   const s = p.security, l = p.ledger, open = l.quantity.gt(0)
+  const several = d.depots.length > 1, place = (x: string) => d.depots.find(y => y.id === x)?.name, held = several ? d.depots.map(x => ({ x, l: buildLedger(p.transactions, x.id) })).filter(y => y.l.quantity.gt(0)) : [], split = held.length > 1
   return (
     <>
       <a className="back" href="#/portfolio">Zurück zum Portfolio</a>
@@ -49,16 +50,18 @@ export function Security({ id }: { id: string }) {
       <SplitNotice missing={splits} single />
       <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2>
         <StockChart security={s} position={p} quote={p.quote} today={d.today} /></section>
-      {l.lots.length > 0 && <section aria-labelledby="lots"><h2 id="lots">Offene Käufe</h2><p className="hint">In dieser Reihenfolge werden Stücke beim nächsten Verkauf verbraucht.</p>
+      {held.length > 0 && <section aria-labelledby="jedepot"><h2 id="jedepot">Bestand je Depot</h2><div className="scroll"><table><thead><tr><th>Depot</th><th className="r">Stück</th><th className="r">Einstand</th><th className="r">Wert</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{held.map(({ x, l: own }) => { const v = p.value ? p.value.mul(own.quantity).div(l.quantity) : null; return <tr key={x.id}><td>{x.name}</td><td className="r">{qty(own.quantity)}</td><td className="r">{eur(own.cost)}</td><td className="r"><Value v={v} pricing={d.pricing} /></td><td className="r"><Gain v={v ? v.sub(own.cost) : null} /></td></tr> })}</tbody></table></div>
+        {d.active.length > 1 && <p className="actions"><button onClick={() => setForm({ kind: 'transfer' })}>In ein anderes Depot übertragen</button></p>}</section>}
+      {l.lots.length > 0 && <section aria-labelledby="lots"><h2 id="lots">Offene Käufe</h2><p className="hint">In dieser Reihenfolge werden Stücke beim nächsten Verkauf verbraucht{split && ', jeweils innerhalb eines Depots'}.</p>
         <div className="scroll"><table><thead><tr><th>Gekauft am</th><th className="r">Noch offen</th><th className="r">Kaufkurs</th><th className="r">Einstand</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{l.lots.map(x => {
           const v = p.value ? p.value.mul(x.quantity).div(l.quantity).sub(x.cost) : null
-          return <tr key={x.txId}><td>{day(x.date)}</td><td className="r">{qty(x.quantity)}{!x.quantity.eq(x.boughtQuantity) && <small> von {qty(x.boughtQuantity)}</small>}</td><td className="r">{money(x.price, x.currency)}</td><td className="r">{eur(x.cost)}</td><td className="r"><Gain v={v} p={v && x.cost.gt(0) ? v.div(x.cost).mul(100) : null} /></td></tr>
+          return <tr key={x.txId + x.depotId}><td>{day(x.date)}{split && <small className="quiet"> {place(x.depotId)}</small>}</td><td className="r">{qty(x.quantity)}{!x.quantity.eq(x.boughtQuantity) && <small> von {qty(x.boughtQuantity)}</small>}</td><td className="r">{money(x.price, x.currency)}</td><td className="r">{eur(x.cost)}</td><td className="r"><Gain v={v} p={v && x.cost.gt(0) ? v.div(x.cost).mul(100) : null} /></td></tr>
         })}</tbody></table></div></section>}
       <section aria-labelledby="buch"><h2 id="buch">Buchungen</h2>
         {p.transactions.length === 0 ? <p className="placeholder">Noch keine Buchungen zu dieser Aktie.</p> :
           <ul className="entries">{sortTx(p.transactions).reverse().map(t => { const tr = l.trades.find(x => x.txId === t.id); return <li key={t.id}>
-            <div><b>{KINDS[t.kind]}</b> <span className="quiet">{day(t.trade_date)}{t.trade_time && `, ${t.trade_time.slice(0, 5)} Uhr`}</span><p>{describe(t)}{t.currency !== 'EUR' && t.kind !== 'split' && <span className="quiet"> zu {num(t.fx_rate, 4)}</span>}</p>{t.note && <p className="hint">{t.note}</p>}</div>
-            <div className="r">{t.kind !== 'split' && <b>{eur(eurValue(t))}</b>}{tr && <p><Gain v={tr.profit} p={tr.roi} /></p>}{(dec(t.fee).gt(0) || dec(t.tax).gt(0)) && <p className="hint">{[dec(t.fee).gt(0) && `Gebühr ${eur(t.fee)}`, dec(t.tax).gt(0) && `Steuer ${eur(t.tax)}`].filter(Boolean).join(', ')}</p>}</div>
+            <div><b>{KINDS[t.kind]}</b> <span className="quiet">{day(t.trade_date)}{t.trade_time && `, ${t.trade_time.slice(0, 5)} Uhr`}{several && `, ${depotText(t, d.depots)}`}</span><p>{describe(t)}{t.currency !== 'EUR' && hasMoney(t) && <span className="quiet"> zu {num(t.fx_rate, 4)}</span>}</p>{t.note && <p className="hint">{t.note}</p>}</div>
+            <div className="r">{hasMoney(t) && <b>{eur(eurValue(t))}</b>}{tr && <p><Gain v={tr.profit} p={tr.roi} /></p>}{(dec(t.fee).gt(0) || dec(t.tax).gt(0)) && <p className="hint">{[dec(t.fee).gt(0) && `Gebühr ${eur(t.fee)}`, dec(t.tax).gt(0) && `Steuer ${eur(t.tax)}`].filter(Boolean).join(', ')}</p>}</div>
             <div className="row-actions"><button className="link" onClick={() => setForm({ edit: t })}>Ändern</button><button className="link" onClick={() => setGone(t)}>Löschen</button></div></li> })}</ul>}</section>
       <SecurityAlerts s={s} />
       <Notes key={s.updated_at} s={s} price={p.quote?.price ?? null} />

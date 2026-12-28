@@ -11,7 +11,7 @@ const mark = (s: MissingSplit) => `${s.security.symbol}|${s.date}`
 
 /** Splits laut Kursquelle, die im Bestand noch nicht berücksichtigt sind, je Aktie nach Datum. */
 export function useMissingSplits(d: DepotState, history: Record<string, History> | undefined): Map<string, MissingSplit[]> {
-  const found = useMemo(() => d.positions.flatMap(p => unbookedSplits(p.transactions, history?.[p.security.symbol]).map(([date, ratio]): MissingSplit => ({ security: p.security, date, ratio }))), [d.positions, history])
+  const found = useMemo(() => d.positions.flatMap(p => unbookedSplits(d.every.filter(t => t.security_id === p.security.id), history?.[p.security.symbol]).map(([date, ratio]): MissingSplit => ({ security: p.security, date, ratio }))), [d.positions, d.every, history])
   // Bestätigungen nur laden, wenn es überhaupt etwas zu melden gibt
   const ok = useExtras(found.length > 0).data?.prefs.splitsOk
   return useMemo(() => {

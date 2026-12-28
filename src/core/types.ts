@@ -2,7 +2,7 @@
 export type Num = string
 export type IsoDate = string // JJJJ-MM-TT
 
-export type Kind = 'buy' | 'sell' | 'dividend' | 'split'
+export type Kind = 'buy' | 'sell' | 'dividend' | 'split' | 'transfer'
 
 export interface Security {
   id: string
@@ -22,6 +22,10 @@ export interface Security {
 export interface Transaction {
   id: string
   security_id: string
+  /** Depot der Buchung; beim Übertrag das abgebende. Ein Split gilt immer für alle Depots. */
+  depot_id: string
+  /** nur beim Übertrag: das aufnehmende Depot */
+  to_depot_id: string | null
   kind: Kind
   trade_date: IsoDate
   trade_time: string | null
@@ -43,6 +47,31 @@ export interface Transaction {
   created_at: string
   updated_at: string
 }
+
+export interface DepotInfo {
+  id: string
+  name: string
+  /** Hauptdepot: nimmt alles auf, was keinem anderen Depot zugeordnet ist */
+  is_main: boolean
+  archived: boolean
+  /** Verrechnungskonto ab diesem Tag; null = ausgeschaltet */
+  cash_since: IsoDate | null
+  import_ref: string | null
+  created_at: string
+}
+export type CashKind = 'deposit' | 'withdrawal' | 'interest' | 'fee'
+/** Von Hand erfasste Bewegung auf dem Verrechnungskonto, immer in EUR */
+export interface CashEntry { id: string; depot_id: string; kind: CashKind; entry_date: IsoDate; amount: Num; /** nur bei Zinsen: einbehaltene Steuer */ tax: Num; note: string; import_ref: string | null; created_at: string }
+export type Rhythm = 'week' | 'two_weeks' | 'month' | 'two_months' | 'quarter' | 'half_year'
+export interface SavingsPlan {
+  id: string; security_id: string; depot_id: string
+  /** Sparrate in EUR, Gebühr ist darin enthalten */
+  amount: Num; fee: Num
+  rhythm: Rhythm; start_date: IsoDate; end_date: IsoDate | null
+  active: boolean; import_ref: string | null; created_at: string
+}
+/** Erledigter Termin. `due_date` ist der Kalendertermin, nicht der Handelstag. */
+export interface PlanRun { plan_id: string; due_date: IsoDate; status: 'booked' | 'skipped'; transaction_id: string | null }
 
 export type SecurityDraft = Pick<Security, 'symbol' | 'name' | 'currency' | 'exchange'> &
   Partial<Pick<Security, 'watched' | 'sell_target' | 'buy_target' | 'note'>>

@@ -8,6 +8,7 @@ import type { ImportPayload, ImportResult } from '../core/transfer'
 import type { Kind, SecurityDraft, Transaction } from '../core/types'
 import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
 import { Confirm, Dialog, download, Loading, toast } from '../ui/basics'
+import { useDepotView } from '../ui/depotView'
 import { SecuritySearch } from '../ui/SecuritySearch'
 import { Field, KINDS } from '../ui/TransactionForm'
 
@@ -49,6 +50,8 @@ function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
   const [chosen, setChosen] = useState<Record<number, boolean>>({}), [filter, setFilter] = useState<State | 'all'>('all'), [shown, setShown] = useState(100)
   const [editing, setEditing] = useState<Row | null>(null), [assign, setAssign] = useState<Group | null>(null), [sure, setSure] = useState(false), [result, setResult] = useState<{ r: ImportResult; left: Checked[] } | null>(null)
 
+  const chosenDepot = useDepotView().depotId, [depot, setDepot] = useState(() => (d.active.some(x => x.id === chosenDepot) ? chosenDepot! : d.main))
+
   const raw = useMemo(() => readRows(loaded.table, mapping, options), [loaded, mapping, options])
   const rows = useMemo(() => raw.map(r => (edits[r.line] ? { ...r, problems: [], hints: ['Von dir korrigiert.'], ...edits[r.line] } : r)), [raw, edits])
   const groups = useMemo(() => {
@@ -87,7 +90,7 @@ function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
   const currencies = [...new Set(rows.filter(r => !r.ignored && r.kind !== 'split').map(r => r.currency))].filter(c => c !== 'EUR' && /^[A-Z]{3}$/.test(c)).sort(), first = rows.filter(r => r.date).map(r => r.date).sort()[0] ?? d.today
   const fx = useQuery({ queryKey: ['csv-fx', currencies.join(), first], queryFn: () => store.fx(currencies, first), enabled: currencies.length > 0, staleTime: 3_600_000 })
   const existing = useMemo(() => { const ids = new Map(d.securities.map(s => [s.symbol, s.id])); return { transactions: d.transactions, idOf: (s: string) => ids.get(s) } }, [d.securities, d.transactions])
-  const checked = useMemo(() => check(rows, picks, existing, fx.data?.rates ?? {}, loaded.file, d.today, options.fees), [rows, picks, existing, fx.data, loaded.file, d.today, options.fees])
+  const checked = useMemo(() => check(rows, picks, existing, fx.data?.rates ?? {}, loaded.file, d.today, options.fees, d.extended ? depot : undefined), [rows, picks, existing, fx.data, loaded.file, d.today, options.fees, d.extended, depot])
   const isOn = (c: Checked) => !!c.tx && (chosen[c.row.line] ?? c.state === 'ready')
   const selected = checked.filter(isOn)
   const over = useMemo(() => oversold(checked.filter(c => c.tx && (chosen[c.row.line] ?? c.state === 'ready')).map(c => c.tx!), existing), [checked, chosen, existing])
@@ -123,6 +126,7 @@ function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
   return (
     <>
       <p><b>{loaded.file}</b>, {loaded.table.rows.length} Zeilen{loaded.profile && <>, erkannt: <b>{loaded.profile}</b></>}. <button className="link" onClick={onReset}>Andere Datei</button></p>
+      {d.active.length > 1 && <Field label="In welches Depot?" hint="gilt für die ganze Datei">{p => <select {...p} value={depot} onChange={e => setDepot(e.target.value)}>{d.active.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select>}</Field>}
       {loaded.hints.map(h => <p key={h} className="notice">{h}</p>)}
       <section><details open={!loaded.profile || loaded.hints.length > 0}><summary><b>1. Spalten zuordnen</b></summary>
         <div className="cols map">{(Object.keys(FIELDS) as FieldKey[]).map(column)}</div>
@@ -141,11 +145,11 @@ function Work({ loaded, onReset }: { loaded: Loaded; onReset: () => void }) {
           <div className="r">{t && t.kind !== 'split' && <b>{eur(eurValue(t as unknown as Transaction))}</b>}<p><em className={`tag${c.state === 'problem' || c.state === 'duplicate' ? ' warn' : c.state === 'ready' ? '' : ' mute'}`}>{STATES[c.state]}</em></p></div>
           {c.state !== 'ignored' && c.state !== 'imported' && <div className="row-actions detail"><button className="link" onClick={() => setEditing(r)}>Korrigieren</button></div>}</li> })}</ul>
         {view.length > shown && <p className="center"><button onClick={() => setShown(shown + 300)}>Weitere anzeigen</button></p>}</section>
-      {[...over].map(([symbol, e]) => <p key={symbol} className="notice" role="alert"><b>{symbol}:</b> Am {day(e.tx.trade_date)} würden {qty(e.wanted)} Stück verkauft, vorhanden wären {qty(e.available)}. Es fehlt ein früherer Kauf. Ergänze ihn oder wähle den Verkauf ab.</p>)}
+      {[...over].map(([symbol, e]) => <p key={symbol} className="notice" role="alert"><b>{symbol}:</b> Am {day(e.tx.trade_date)} würden {qty(e.wanted)} Stück verkauft, im Depot wären {qty(e.available)}. Es fehlt ein früherer Kauf. Ergänze ihn oder wähle den Verkauf ab.</p>)}
       <div className="sticky-foot"><p>{selected.length} von {checked.length} Zeilen ausgewählt{open.length > 0 && `, ${open.length} ${open.length === 1 ? 'Aktie' : 'Aktien'} noch ohne Zuordnung`}</p><button className="primary" disabled={!selected.length || over.size > 0 || loading || save.isPending} onClick={() => setSure(true)}>{loading ? 'Wird geprüft …' : `${selected.length} ${selected.length === 1 ? 'Buchung' : 'Buchungen'} importieren`}</button></div>
       {assign && <Dialog title={`${assign.name} zuordnen`} onClose={() => setAssign(null)}><div className="dialog-body tall">{assign.isin && <p className="hint">ISIN {assign.isin}</p>}<SecuritySearch autoFocus onPick={s => { setPicks({ ...picks, [assign.key]: { ...s, currency: s.currency || assign.currency } }); setAssign(null) }} /></div></Dialog>}
       {editing && <EditRow row={editing} onClose={() => setEditing(null)} onSave={p => { setEdits({ ...edits, [editing.line]: p }); setEditing(null) }} />}
-      {sure && <Confirm title="Import bestätigen" action="Jetzt importieren" busy={save.isPending} onClose={() => setSure(false)} onYes={run} text={<>{(Object.keys(KINDS) as Kind[]).map(k => [k, selected.filter(c => c.tx!.kind === k).length] as const).filter(x => x[1]).map(([k, n]) => `${n} × ${KINDS[k]}`).join(', ')} aus {loaded.file}. Es werden nur neue Buchungen angelegt, vorhandene bleiben unverändert.</>} />}
+      {sure && <Confirm title="Import bestätigen" action="Jetzt importieren" busy={save.isPending} onClose={() => setSure(false)} onYes={run} text={<>{(Object.keys(KINDS) as Kind[]).map(k => [k, selected.filter(c => c.tx!.kind === k).length] as const).filter(x => x[1]).map(([k, n]) => `${n} × ${KINDS[k]}`).join(', ')} aus {loaded.file}{d.active.length > 1 && ` in ${d.active.find(x => x.id === depot)?.name}`}. Es werden nur neue Buchungen angelegt, vorhandene bleiben unverändert.</>} />}
     </>)
 }
 function EditRow({ row, onClose, onSave }: { row: Row; onClose: () => void; onSave: (p: Partial<Row>) => void }) {

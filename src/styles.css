@@ -73,6 +73,10 @@ input::-webkit-date-and-time-value{text-align:left}
 .code{font-size:1.4rem;letter-spacing:.3em;font-variant-numeric:tabular-nums;max-width:12rem}
 .qr{width:min(12rem,100%);aspect-ratio:1;padding:.6rem;background:var(--qr);border-radius:var(--r-m);justify-self:center}
 .secret-key{overflow-wrap:anywhere;user-select:all}
+.depot-picker{display:flex;align-items:center;gap:.6rem}
+.depot-picker label{color:var(--sub);font-size:var(--t-s)}
+.depot-picker select{width:auto;min-width:0;max-width:22rem}
+.segments.five{flex-wrap:wrap}
 .segments{display:flex;padding:3px;background:var(--soft);border-radius:var(--r-m);gap:2px}
 .segments button{flex:1;border:0;border-radius:calc(var(--r-m) - 3px);background:none;padding:.3rem .5rem;color:var(--sub);min-height:42px}
 .segments button:hover{color:var(--ink)}

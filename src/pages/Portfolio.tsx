@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { eur, eurSigned, money, pctSigned, qty, tone } from '../core/format'
 import { adjusted, change, lastDays } from '../core/ranges'
 import type { Position } from '../core/valuation'
-import { useDepot, useSeries } from '../data/hooks'
+import { useSeries } from '../data/hooks'
 import { Allocation } from '../ui/Allocation'
 import { Gain, Icon, Loading, MarketNotice, Percent, Value } from '../ui/basics'
+import { EmptyDepot, useDepotView } from '../ui/depotView'
 import { Spark } from '../ui/charts'
 import { go } from '../ui/route'
 import { ratioText, SplitNotice, useMissingSplits } from '../ui/Splits'
@@ -17,7 +18,7 @@ const SORTS: [Sort, string][] = [['value', 'Wert'], ['gain', 'Ergebnis in €'],
 
 /** Alle Positionen mit Filter und Sortierung, darunter die Aufteilung. */
 export function Portfolio() {
-  const d = useDepot(), { history } = useSeries(d)
+  const d = useDepotView(), { history } = useSeries(d)
   const [filter, setFilter] = useState<Filter>('open'), [sort, setSort] = useState<Sort>('value'), [up, setUp] = useState(false)
   const splits = useMissingSplits(d, history.data?.history)
   const sparks = useMemo(() => new Map(d.positions.map(x => [x.security.id, lastDays(adjusted(history.data?.history[x.security.symbol], x.quote?.stale ? null : x.quote), 30, d.today)])), [d.positions, history.data, d.today])
@@ -38,7 +39,7 @@ export function Portfolio() {
   }, [d.positions, filter, sort, up])
 
   if (!d.depot.data) return <Loading d={d} />
-  if (!d.transactions.length) return <NoBookings />
+  if (!d.transactions.length) return d.every.length || d.depotId ? <EmptyDepot /> : <NoBookings />
   const col = (k: Sort, label: string, cls = 'r') => <th className={cls} aria-sort={sort === k ? (up !== (k === 'name') ? 'ascending' : 'descending') : undefined}><button onClick={() => { if (sort === k) setUp(!up); else { setSort(k); setUp(false) } }}>{label}</button></th>
   return (
     <>
@@ -61,6 +62,7 @@ export function Portfolio() {
               <td className="r c-value"><b><Value v={x.value} pricing={d.pricing} /></b></td>
               <td className="r c-gain">{filter === 'closed' ? <Gain v={x.ledger.realized} /> : splits.has(x.security.id) ? <span className="doubt" title="Stimmt erst, wenn der Aktiensplit gebucht ist">{eurSigned(x.unrealized)}<small> vorläufig</small></span> : <Gain v={x.unrealized} p={x.unrealizedPct} />}</td>
             </tr>)}</tbody></table></div>}
+        {d.cash.on && <p className="summary">Verrechnungskonto: <b className={d.cash.balance.lt(0) ? 'neg' : undefined}>{eur(d.cash.balance)}</b> <a href="#/depots">Bewegungen ansehen</a></p>}
       </section>
       {d.totals.openCount > 0 && <Allocation d={d} />}
     </>)

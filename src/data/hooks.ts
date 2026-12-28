@@ -1,6 +1,8 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, useContext, useMemo } from 'react'
+import { cashSummary, type Book } from '../core/cash'
 import { todayIso } from '../core/format'
+import { inDepot } from '../core/ledger'
 import { buildSeries } from '../core/performance'
 import { buildPositions, totals } from '../core/valuation'
 import { toast } from '../ui/basics'
@@ -9,22 +11,35 @@ import { explain, type Store } from './store'
 export const StoreContext = createContext<Store>(null!)
 export const useStore = () => useContext(StoreContext)
 
-/** Alles, was die Seiten brauchen, aus einer gemeinsamen Datenbasis. */
-export function useDepot() {
+const NONE: never[] = []
+/**
+ * Alles, was die Seiten brauchen, aus einer gemeinsamen Datenbasis. Mit `view` nur ein Depot (siehe useDepotView):
+ * Dann zeigen Positionen, Buchungen und Summen dieses Depot, `every` enthält weiter alle Buchungen.
+ */
+export function useDepot(view: string | null = null) {
   const store = useStore()
   const today = todayIso()
   // Regelmäßig und bei Rückkehr in die App neu laden: Änderungen anderer Geräte erscheinen spätestens nach 30 s.
   const depot = useQuery({ queryKey: ['depot'], queryFn: () => store.load(), refetchInterval: 30_000, refetchOnWindowFocus: 'always' })
   const securities = useMemo(() => depot.data?.securities ?? [], [depot.data])
-  const transactions = useMemo(() => depot.data?.transactions ?? [], [depot.data])
+  const every = useMemo(() => depot.data?.transactions ?? [], [depot.data])
+  const depots = depot.data?.depots ?? NONE, cash = depot.data?.cash ?? NONE
+  const depotId = depots.some(d => d.id === view) ? view : null
+  const transactions = useMemo(() => (depotId === null ? every : every.filter(t => inDepot(t, depotId))), [every, depotId])
+  const book = useMemo((): Book => ({ depots, cash, depot: depotId }), [depots, cash, depotId])
   const symbols = useMemo(() => securities.map(s => s.symbol).sort(), [securities])
   const quotes = useQuery({ queryKey: ['quotes', symbols], queryFn: () => store.quotes(symbols), enabled: symbols.length > 0, refetchInterval: 120_000, staleTime: 60_000, placeholderData: keepPreviousData })
-  const from = useMemo(() => transactions.reduce((m, t) => (t.trade_date < m ? t.trade_date : m), today), [transactions, today])
+  const from = useMemo(() => [...every.map(t => t.trade_date), ...cash.map(c => c.entry_date)].reduce((m, d) => (d < m ? d : m), today), [every, cash, today])
   const currencies = useMemo(() => [...new Set([...Object.values(quotes.data?.quotes ?? {}).map(q => q.currency), ...securities.map(s => s.currency)])].filter(c => c !== 'EUR').sort(), [quotes.data, securities])
   const fx = useQuery({ queryKey: ['fx', currencies, from], queryFn: () => store.fx(currencies, from), enabled: currencies.length > 0, staleTime: 3_600_000, placeholderData: keepPreviousData })
-  const positions = useMemo(() => buildPositions(securities, transactions, quotes.data?.quotes ?? {}, fx.data?.rates ?? {}, today), [securities, transactions, quotes.data, fx.data, today])
+  const positions = useMemo(() => buildPositions(securities, every, quotes.data?.quotes ?? {}, fx.data?.rates ?? {}, today, depotId), [securities, every, quotes.data, fx.data, today, depotId])
   return {
-    depot, quotes, fx, securities, transactions, positions, today, from,
+    depot, quotes, fx, securities, transactions, every, positions, today, from, depots, depotId, book,
+    extended: depot.data?.extended ?? false, plans: depot.data?.plans ?? NONE, runs: depot.data?.runs ?? NONE,
+    /** ohne archivierte, für neue Buchungen */
+    active: useMemo(() => depots.filter(d => !d.archived), [depots]),
+    main: depots.find(d => d.is_main)?.id ?? '',
+    cash: useMemo(() => cashSummary(every, book), [every, book]),
     totals: useMemo(() => totals(positions), [positions]),
     /** Kurse werden noch geholt: fehlende Werte sind dann kein Fehler */
     pricing: symbols.length > 0 && (quotes.isPending || (currencies.length > 0 && fx.isPending)),
@@ -38,9 +53,9 @@ export function useExtras(enabled = true) {
 }
 export type DepotState = ReturnType<typeof useDepot>
 
-export function useHistory(d: Pick<DepotState, 'securities' | 'transactions' | 'from'>) {
+export function useHistory(d: Pick<DepotState, 'securities' | 'every' | 'from'>) {
   const store = useStore()
-  const symbols = useMemo(() => { const used = new Set(d.transactions.map(t => t.security_id)); return d.securities.filter(s => used.has(s.id)).map(s => s.symbol).sort() }, [d.securities, d.transactions])
+  const symbols = useMemo(() => { const used = new Set(d.every.map(t => t.security_id)); return d.securities.filter(s => used.has(s.id)).map(s => s.symbol).sort() }, [d.securities, d.every])
   // mindestens 45 Tage, damit auch ein junges Depot Mini-Kurven zeigt
   const early = todayIso(new Date(Date.now() - 45 * 86_400_000)), from = d.from < early ? d.from : early
   return useQuery({ queryKey: ['history', symbols, from], queryFn: () => store.history(symbols, from), enabled: symbols.length > 0, staleTime: 3_600_000, placeholderData: keepPreviousData })
@@ -50,8 +65,8 @@ export function useSeries(d: DepotState) {
   const series = useMemo(() => {
     if (!history.data) return null
     const live = Object.fromEntries(Object.values(d.quotes.data?.quotes ?? {}).map(q => [q.symbol, q]))
-    return buildSeries(d.securities, d.transactions, history.data.history, d.fx.data?.rates ?? {}, d.today, live)
-  }, [history.data, d.securities, d.transactions, d.quotes.data, d.fx.data, d.today])
+    return buildSeries(d.securities, d.every, history.data.history, d.fx.data?.rates ?? {}, d.today, live, d.book)
+  }, [history.data, d.securities, d.every, d.book, d.quotes.data, d.fx.data, d.today])
   return { history, series }
 }
 

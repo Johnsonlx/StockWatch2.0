@@ -1,0 +1,23 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { expect, it } from 'vitest'
+import { asRole, startPostgres } from '../stack/postgres'
+
+const DIR = 'supabase/migrations', FILES = readdirSync(DIR).sort()
+it('Aktualisieren von 5.4: Buchungen, Änderungsdatum und Verlauf bleiben Zeichen für Zeichen gleich', async () => {
+  const db = await startPostgres(55433, 5)
+  try {
+    const ids: string[] = (await db.pool.query(`insert into auth.users (email) select 'u' || n from generate_series(1, 3) n returning id`)).rows.map(r => r.id)
+    for (const u of ids.slice(0, 2)) await asRole(db.pool, 'authenticated', u, async c => {
+      for (let i = 0; i < 40; i++) await c.query('select public.record_transaction($1, $2)', [{ symbol: `S${i % 4}`, name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: i % 5 === 4 ? 'sell' : 'buy', trade_date: `2026-01-${10 + (i % 18)}`, quantity: i % 5 === 4 ? '0.1' : '3.123456789', price: '10.000000001', currency: 'EUR', fx_rate: '1' }]).catch(() => {})
+    }).catch(() => {})
+    await db.pool.query(`insert into public.securities (user_id, symbol, name, currency) values ($1, 'A', 'A', 'EUR')`, [ids[0]])
+    await db.pool.query(`insert into public.transactions (id, user_id, security_id, kind, trade_date, quantity, price, currency, fx_rate) select gen_random_uuid(), user_id, id, 'buy', '2026-01-02', 3.30, 1.23456, 'EUR', 1 from public.securities`)
+    const snap = async () => (await db.pool.query(`select (to_jsonb(t) - 'depot_id' - 'to_depot_id')::text x from public.transactions t order by id`)).rows, log = async () => (await db.pool.query('select count(*) n from public.transaction_log')).rows[0].n
+    const before = await snap(), logs = await log(); expect(before.length).toBeGreaterThan(0)
+    for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[5]}`, 'utf8'))
+    expect(await snap()).toEqual(before); expect(await log()).toBe(logs)
+    const r = await db.pool.query('select t.user_id, d.user_id as owner, d.is_main, d.name from public.transactions t join public.depots d on d.id = t.depot_id'); for (const x of r.rows) expect([x.owner, x.is_main, x.name]).toEqual([x.user_id, true, 'Hauptdepot'])
+    // Trigger sind wieder scharf
+    await expect(db.pool.query(`update public.transactions set quantity = 1000, kind = 'sell'`)).rejects.toThrow('OVERSOLD')
+  } finally { await db.stop() }
+}, 60_000)

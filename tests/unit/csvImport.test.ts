@@ -58,7 +58,7 @@ describe('Profile', () => {
 describe('Prüfung', () => {
   const H = 'Datum;Typ;ISIN;Stück;Kurs;Betrag;Währung;Umrechnungskurs\n', line = '03.02.2026;Kauf;DE0007164600;5;100,00;;EUR;\n'
   it('zweiter Import derselben Datei wird erkannt, auch nach Korrektur in der Vorschau', () => {
-    const first = run(H + line).c[0]!.tx!, stored: Transaction = { ...first, quantity: '6', id: 'x', security_id: 's1', created_at: '', updated_at: '' }
+    const first = run(H + line).c[0]!.tx!, stored: Transaction = { ...first, depot_id: 'd1', to_depot_id: null, quantity: '6', id: 'x', security_id: 's1', created_at: '', updated_at: '' }
     expect(run(H + line, { transactions: [stored], idOf: () => 's1' }).c[0]!.state).toBe('imported')
   })
   it('von Hand gebuchte Zwillinge und doppelte Zeilen sind nicht vorausgewählt', () => {

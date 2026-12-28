@@ -2,9 +2,11 @@
  * Zeitreihe und Renditen des Depots.
  *  - Zufluss  = Kaufkosten inkl. Gebühr, Abfluss = Verkaufserlös / Dividende nach Gebühr.
  *  - Zeitgewichtete Rendite (TTWROR): r = (Wert_t + Abfluss_t) / (Wert_{t-1} + Zufluss_t) - 1, verkettet.
+ *  - Mit Verrechnungskonto gehört das Guthaben zum Wert, und nur Ein- und Auszahlungen sind Zu- und Abflüsse.
  *  - Interner Zinsfuß (IZF): Jahreszins, bei dem alle Zahlungen und der Endwert den Barwert 0 ergeben.
  */
-import { compareTx, dec, eurValue, sortTx } from './ledger'
+import { cashOn, entryCash, NO_BOOK, txCash, type Book } from './cash'
+import { change, compareTx, dec, eurValue, hasMoney, inDepot, sortTx } from './ledger'
 import type { FxTable, History, Security, Transaction } from './types'
 import { fxAt, lookup } from './valuation'
 
@@ -18,48 +20,74 @@ export interface DayPoint {
   /** kumulierte zeitgewichtete Rendite als Faktor */
   index: number
 }
-export interface SeriesResult { points: DayPoint[]; missing: string[] }
+export interface SeriesResult { points: DayPoint[]; missing: string[]; /** Kontostand war so weit im Minus, dass an diesen Tagen keine Rendite berechenbar ist */ negative: boolean }
 
-/** Tagesreihe ab der ersten Buchung. Tage, an denen für ein gehaltenes Papier kein Kurs existiert, werden ausgelassen. */
-export function buildSeries(securities: Security[], transactions: Transaction[], history: Record<string, History>, fx: FxTable, today: string, live: Record<string, { price: number; currency: string }> = {}): SeriesResult {
-  const txs = sortTx(transactions)
-  if (!txs.length) return { points: [], missing: [] }
+/**
+ * Tagesreihe ab der ersten Buchung. Tage, an denen für ein gehaltenes Papier kein Kurs existiert, werden ausgelassen.
+ * `transactions` sind immer alle Buchungen; die Ansicht steht in `book.depot`.
+ */
+export function buildSeries(securities: Security[], transactions: Transaction[], history: Record<string, History>, fx: FxTable, today: string, live: Record<string, { price: number; currency: string }> = {}, book: Book = NO_BOOK): SeriesResult {
+  const txs = sortTx(transactions), info = new Map(book.depots.map(d => [d.id, d])), view = book.depot, seen = (id: string) => view === null || id === view
+  const entries = book.cash.filter(e => seen(e.depot_id) && cashOn(info.get(e.depot_id), e.entry_date)).sort((a, b) => (a.entry_date < b.entry_date ? -1 : a.entry_date > b.entry_date ? 1 : 0))
+  const relevant = view === null ? txs : txs.filter(t => t.kind !== 'split' && inDepot(t, view))
+  const start = [relevant[0]?.trade_date, entries[0]?.entry_date].filter(x => x !== undefined).sort()[0]
+  if (!start) return { points: [], missing: [], negative: false }
   const symbolOf = new Map(securities.map(s => [s.id, s.symbol]))
-  const start = txs[0]!.trade_date
   const dates = new Set<string>([today])
-  for (const t of txs) if (t.trade_date <= today) dates.add(t.trade_date)
+  for (const t of relevant) if (t.trade_date <= today) dates.add(t.trade_date)
+  for (const e of entries) if (e.entry_date <= today) dates.add(e.entry_date)
   for (const h of Object.values(history)) for (const [d] of h.closes) if (d >= start && d <= today) dates.add(d)
 
-  type Lot = { q: number; c: number }
-  const held = new Map<string, Lot[]>()
+  type Lot = { q: number; c: number; date: string; n: number }
+  /** Aktie -> Depot -> offene Kauflots */
+  const held = new Map<string, Map<string, Lot[]>>()
   const missing = new Set<string>()
   const points: DayPoint[] = []
-  let i = 0, index = 1, previous = 0, inflow = 0, outflow = 0
+  let i = 0, e = 0, n = 0, index = 1, previous = 0, inflow = 0, outflow = 0, balance = 0, paid = 0, negative = false
+  const take = (lots: Lot[], quantity: number) => {
+    let open = quantity
+    const rest: Lot[] = [], taken: Lot[] = []
+    for (const l of lots) {
+      const q = Math.min(open, l.q)
+      open -= q
+      if (q > 0) taken.push({ ...l, q, c: l.c * (q / l.q) })
+      if (l.q - q > 1e-9) rest.push({ ...l, q: l.q - q, c: l.c * (1 - q / l.q) })
+    }
+    return { rest, taken }
+  }
 
   for (const date of [...dates].sort()) {
     while (i < txs.length && txs[i]!.trade_date <= date) {
-      const t = txs[i++]!
-      let lots = held.get(t.security_id) ?? []
-      const eur = eurValue(t).toNumber()
-      if (t.kind === 'split') lots = lots.map(l => ({ q: l.q * Number(t.ratio), c: l.c }))
-      else if (t.kind === 'buy') { lots = [...lots, { q: Number(t.quantity), c: eur }]; inflow += eur }
-      else if (t.kind === 'dividend') outflow += eur
+      const t = txs[i++]!, mine = seen(t.depot_id), eur = eurValue(t).toNumber(), onCash = cashOn(info.get(t.depot_id), t.trade_date)
+      let per = held.get(t.security_id)
+      if (!per) held.set(t.security_id, (per = new Map()))
+      const lots = per.get(t.depot_id) ?? []
+      if (onCash && mine) balance += txCash(t).toNumber()
+      if (t.kind === 'split') for (const [d, ls] of per) per.set(d, ls.map(l => ({ ...l, q: l.q * Number(t.ratio) })))
+      else if (t.kind === 'buy') { per.set(t.depot_id, [...lots, { q: Number(t.quantity), c: eur, date: t.trade_date, n: n++ }]); if (mine && !onCash) inflow += eur }
+      else if (t.kind === 'dividend') { if (mine && !onCash) outflow += eur }
+      else if (t.kind === 'sell') { per.set(t.depot_id, take(lots, Number(t.quantity)).rest); if (mine && !onCash) outflow += eur }
       else {
-        outflow += eur
-        let open = Number(t.quantity)
-        const rest: Lot[] = []
-        for (const l of lots) {
-          const take = Math.min(open, l.q)
-          open -= take
-          if (l.q - take > 1e-9) rest.push({ q: l.q - take, c: l.c * (1 - take / l.q) })
+        const { rest, taken } = take(lots, Number(t.quantity)), to = t.to_depot_id!
+        per.set(t.depot_id, rest)
+        per.set(to, [...(per.get(to) ?? []), ...taken].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : a.n - b.n)))
+        // Nur in der Ansicht eines Depots ist der Übertrag ein Zu- oder Abfluss, bewertet zum Kurs des Tages.
+        if (view !== null && t.depot_id !== to) {
+          const h = history[symbolOf.get(t.security_id) ?? ''], price = lookup(h?.closes, t.trade_date), rate = fxAt(fx, h?.currency ?? '', t.trade_date)
+          const worth = price != null && rate ? (Number(t.quantity) * price) / rate : taken.reduce((s, l) => s + l.c, 0)
+          if (to === view) inflow += worth
+          else if (t.depot_id === view) outflow += worth
         }
-        lots = rest
       }
-      held.set(t.security_id, lots)
     }
-    let value = 0, invested = 0, complete = true
-    for (const [id, lots] of held) {
-      if (!lots.length) continue
+    for (; e < entries.length && entries[e]!.entry_date <= date; e++) {
+      const x = entries[e]!, v = entryCash(x).toNumber()
+      balance += v
+      if (x.kind === 'deposit' || x.kind === 'withdrawal') paid += v
+    }
+    let value = balance, invested = balance, complete = true
+    for (const [id, per] of held) for (const [depot, lots] of per) {
+      if (!lots.length || !seen(depot)) continue
       const symbol = symbolOf.get(id) ?? ''
       const h = history[symbol]
       const now = date === today ? live[symbol] : undefined
@@ -69,12 +97,15 @@ export function buildSeries(securities: Security[], transactions: Transaction[],
       for (const l of lots) { value += (l.q * price) / rate; invested += l.c }
     }
     if (!complete) continue // Zahlungen bleiben gesammelt und zählen beim nächsten vollständigen Tag
+    // Ein- und Auszahlungen desselben Tages heben sich auf, etwa beim Umbuchen zwischen zwei Depots.
+    if (paid > 0) inflow += paid; else outflow -= paid
     const base = previous + inflow
-    if (base > 0) index *= (value + outflow) / base
+    if (base > 0 && value + outflow >= 0) index *= (value + outflow) / base
+    else if (base < -0.005 || value + outflow < -0.005) negative = true
     points.push({ date, value, invested, inflow, outflow, index })
-    previous = value; inflow = 0; outflow = 0
+    previous = value; inflow = 0; outflow = 0; paid = 0
   }
-  return { points, missing: [...missing] }
+  return { points, missing: [...missing], negative }
 }
 
 export interface PeriodResult { points: DayPoint[]; gain: number; ttwror: number }
@@ -90,11 +121,21 @@ export function period(points: DayPoint[], from: string | null): PeriodResult {
   return { points: before ? [before, ...inside] : inside, gain, ttwror: (last.index / (before?.index ?? 1) - 1) * 100 }
 }
 
-/** Interner Zinsfuß p. a. in %; null, wenn nicht bestimmbar oder Zeitraum unter einem Jahr. */
-export function irr(transactions: Transaction[], endValue: number, today: string): number | null {
-  const flows = transactions.filter(t => t.kind !== 'split' && t.trade_date <= today)
-    .sort(compareTx)
-    .map(t => ({ date: t.trade_date, v: (t.kind === 'buy' ? eurValue(t).neg() : eurValue(t)).toNumber() }))
+/**
+ * Interner Zinsfuß p. a. in %; null, wenn nicht bestimmbar oder Zeitraum unter einem Jahr.
+ * Mit Verrechnungskonto zählen dort nur Ein- und Auszahlungen; `endValue` enthält dann das Guthaben.
+ */
+export function irr(transactions: Transaction[], endValue: number, today: string, book: Book = NO_BOOK): number | null {
+  const info = new Map(book.depots.map(d => [d.id, d])), seen = (id: string) => book.depot === null || id === book.depot
+  // Für ein einzelnes Depot mit Überträgen fehlt der Marktwert am Übertragstag.
+  if (book.depot !== null && transactions.some(t => t.kind === 'transfer' && inDepot(t, book.depot))) return null
+  const flows = [
+    ...transactions.filter(t => hasMoney(t) && t.trade_date <= today && seen(t.depot_id) && !cashOn(info.get(t.depot_id), t.trade_date))
+      .sort(compareTx)
+      .map(t => ({ date: t.trade_date, v: (t.kind === 'buy' ? eurValue(t).neg() : eurValue(t)).toNumber() })),
+    ...book.cash.filter(e => (e.kind === 'deposit' || e.kind === 'withdrawal') && e.entry_date <= today && seen(e.depot_id) && cashOn(info.get(e.depot_id), e.entry_date))
+      .map(e => ({ date: e.entry_date, v: entryCash(e).neg().toNumber() })),
+  ].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0))
   if (!flows.length) return null
   const t0 = Date.parse(flows[0]!.date)
   const years = (d: string) => (Date.parse(d) - t0) / (365 * 86_400_000)
@@ -116,9 +157,7 @@ export function unbookedSplits(transactions: Transaction[], h: History | undefin
     let q = dec(0)
     for (const t of txs) {
       if (t.trade_date >= date) break
-      if (t.kind === 'buy') q = q.add(dec(t.quantity))
-      else if (t.kind === 'sell') q = q.sub(dec(t.quantity))
-      else if (t.kind === 'split') q = q.mul(dec(t.ratio))
+      q = t.kind === 'split' ? q.mul(dec(t.ratio)) : q.add(change(t, null))
     }
     return q.gt(0)
   })

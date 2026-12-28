@@ -17,6 +17,21 @@ const S = { symbol: 'SAP.DE', name: 'SAP SE', currency: 'EUR', exchange: 'XETRA'
 const record = (uid: string, t: object, s: object = S) => as(uid, async c => (await c.query('select public.record_transaction($1, $2) id', [s, T(t)])).rows[0].id as string)
 const count = (uid: string) => as(uid, async c => Number((await c.query('select count(*) n from public.transactions')).rows[0].n))
 
+/** zweites Depot mit Konto, Übertrag, Sparplan samt erledigten Terminen */
+async function fill(uid: string) {
+  return as(uid, async c => {
+    const d1 = (await c.query('select public.my_main_depot() id')).rows[0].id, d2 = (await c.query(`insert into public.depots (name, cash_since) values ('Zweites', '2026-01-01') returning id`)).rows[0].id
+    const s = { ...S, symbol: 'BMW.DE' }, book = T({ depot_id: d2, trade_date: '2026-02-02', quantity: '1', price: '99' })
+    const sid = (await c.query('select public.record_transaction($1, $2) id', [s, T({ depot_id: d1 })])).rows[0].id
+    await c.query('select public.record_transaction($1, $2)', [s, T({ kind: 'transfer', depot_id: d1, to_depot_id: d2, price: null, quantity: '4.5', trade_date: '2026-01-05' })])
+    await c.query(`insert into public.cash_entries (depot_id, kind, entry_date, amount, tax) values ($1, 'deposit', '2026-01-01', 1000.50, 0), ($1, 'interest', '2026-01-31', 2, 0.5)`, [d2])
+    const plan = (await c.query(`insert into public.savings_plans (security_id, depot_id, amount, fee, rhythm, start_date) values ($1, $2, 100, 1, 'month', '2026-01-31') returning id`, [sid, d2])).rows[0].id
+    await c.query(`insert into public.plan_runs (plan_id, due_date, status) values ($1, '2026-01-31', 'skipped')`, [plan])
+    const booked = (await c.query('select public.book_plan($1, $2, $3, $4) r', [plan, '2026-02-28', s, book])).rows[0].r
+    return { d1, d2, sid, plan, booked, tx: book.id }
+  })
+}
+
 describe('Buchungen', () => {
   it('legt Wertpapier und Buchung an, ein Wertpapier je Symbol', async () => {
     const x = await record(a, {}), y = await record(a, { trade_date: '2026-01-03' })
@@ -103,8 +118,8 @@ describe('Import', () => {
   const secs = [S], txs = [T({ symbol: 'SAP.DE', import_ref: 'legacy:1' }), T({ symbol: 'SAP.DE', import_ref: 'legacy:2', kind: 'sell', trade_date: '2026-01-02' })]
   const imp = (uid: string, s: object[], t: object[]) => as(uid, async c => (await c.query('select public.import_data($1::jsonb, $2::jsonb) r', [JSON.stringify(s), JSON.stringify(t)])).rows[0].r)
   it('ist wiederholbar', async () => {
-    expect(await imp(a, secs, txs)).toEqual({ securities: 1, transactions: 2, skipped: 0 })
-    expect(await imp(a, secs, txs)).toEqual({ securities: 0, transactions: 0, skipped: 2 })
+    expect(await imp(a, secs, txs)).toMatchObject({ securities: 1, transactions: 2, skipped: 0 })
+    expect(await imp(a, secs, txs)).toMatchObject({ securities: 0, transactions: 0, skipped: 2 })
   })
   it('ist ganz oder gar nicht', async () => {
     await expect(imp(a, secs, [...txs, T({ symbol: 'SAP.DE', import_ref: 'legacy:3', kind: 'sell', trade_date: '2026-01-03' })])).rejects.toThrow('OVERSOLD')
@@ -135,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -286,13 +301,16 @@ describe('Wöchentliche Sicherung 5.4', () => {
     const sid = await record(a, { currency: 'USD', fx_rate: '1.0850', note: 'ä"\\' }, { ...S, symbol: 'AAPL', currency: 'USD' })
     await as(a, c => c.query('update public.securities set sell_target = 250.50, watched = true where id = $1', [sid])); await as(a, c => c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'above', 300.10)`, [sid]))
     await as(a, c => c.query(`insert into public.tax_years (year, allowance, external) values (2026, 1000, 12.5)`)); await as(a, c => c.query(`select public.save_prefs('{"splitsOk":["X"]}')`)); await as(a, c => c.query(`select public.save_alert_email('a@b.de')`))
+    await fill(a)
     await run(); const [b1] = await list(a), { makeBackup, readBackup } = await import('../../src/core/transfer')
     const rows = async (q: string) => (await as(a, c => c.query(q))).rows
     const secs = await rows('select id, symbol, name, currency, exchange, watched, sell_target::text, buy_target::text, note from public.securities order by id')
-    const txs = await rows('select id, security_id, kind, trade_date, trade_time::text, quantity::text, price::text, amount::text, ratio::text, currency, fx_rate::text, fee::text, tax::text, note, import_ref, created_at from public.transactions order by id')
+    const txs = await rows('select id, security_id, kind, trade_date, trade_time::text, quantity::text, price::text, amount::text, ratio::text, currency, fx_rate::text, fee::text, tax::text, note, import_ref, created_at, depot_id, to_depot_id from public.transactions order by id')
+    const depots = await rows('select id, name, is_main, archived, cash_since, import_ref, created_at from public.depots'), cash = await rows('select id, depot_id, kind, entry_date, amount::text, tax::text, note, import_ref, created_at from public.cash_entries')
+    const plans = await rows('select id, security_id, depot_id, amount::text, fee::text, rhythm, start_date, end_date, active, import_ref, created_at from public.savings_plans'), runs = await rows('select plan_id, due_date, status, transaction_id from public.plan_runs')
     const x = { prefs: { splitsOk: ['X'] }, alertEmail: 'a@b.de', taxYears: [{ year: 2026, allowance: '1000', external: '12.5', bank_used: null, orders: null, foreign_tax: null, note: '' }], alerts: await rows('select security_id, kind, price::text, enabled from public.alerts'), lastRun: null, lastResult: null }
-    const file = JSON.parse(JSON.stringify(makeBackup(secs, txs, b1.payload.exported, x as never)))
-    expect(b1.payload).toEqual(file); expect(readBackup(b1.payload).transactions).toHaveLength(4); expect([b1.securities, b1.transactions]).toEqual([2, 4]); expect(b1.bytes).toBeGreaterThan(500)
+    const file = JSON.parse(JSON.stringify(makeBackup({ securities: secs, transactions: txs, depots, cash, plans, runs }, b1.payload.exported, x as never)))
+    expect(b1.payload).toEqual(file); expect(readBackup(b1.payload).transactions).toHaveLength(7); expect(b1.payload.cash).toHaveLength(2); expect(b1.payload.plans[0].runs).toHaveLength(2); expect([b1.securities, b1.transactions]).toEqual([3, 7]); expect(b1.bytes).toBeGreaterThan(500)
   })
   it('höchstens einmal je Woche, die letzten acht bleiben, ein leeres Depot verdrängt nichts', async () => {
     await record(a, {}); await run(); await run(); expect(await list(a)).toHaveLength(1)
@@ -321,5 +339,57 @@ describe('Zustand der Kursquellen 5.4', () => {
     await srv(null); const one = await get(); expect([!!one.last_ok, one.last_error]).toEqual([true, null])
     await srv('HTTP 429'); const two = await get(); expect(two.last_ok).toBe(one.last_ok); expect(two.last_error).toBe('HTTP 429'); expect(two.last_error_at > two.last_ok).toBe(true)
     await srv(null); const three = await get(); expect(three.last_ok > three.last_error_at).toBe(true); expect(three.last_error).toBe('HTTP 429')
+  })
+})
+
+describe('Depots 5.5', () => {
+  const all = async (uid: string, t: string, cols = '*') => (await as(uid, c => c.query(`select ${cols} from public.${t} order by 1`))).rows
+  it('ohne Angabe landet alles im Hauptdepot; genau eines je Nutzer', async () => {
+    await record(a, {}); await record(a, {}); const d = await all(a, 'depots'); expect(d.map(x => [x.name, x.is_main])).toEqual([['Hauptdepot', true]])
+    expect(new Set((await all(a, 'transactions', 'depot_id')).map(t => t.depot_id))).toEqual(new Set([d[0].id])); expect(await all(b, 'depots')).toEqual([])
+  })
+  it('Bestand wird je Depot geprüft, auch bei Übertrag, Umbuchen und Löschen', async () => {
+    const { d1, d2 } = await fill(a), s = { ...S, symbol: 'BMW.DE' } // d1: 5,5  d2: 4,5 + 1
+    await expect(record(a, { kind: 'sell', depot_id: d2, quantity: '5.6', trade_date: '2026-03-01' }, s)).rejects.toThrow('OVERSOLD'); await record(a, { kind: 'sell', depot_id: d2, quantity: '5.5', trade_date: '2026-03-01' }, s)
+    await expect(record(a, { kind: 'transfer', depot_id: d1, to_depot_id: d2, price: null, quantity: '5.6', trade_date: '2026-03-01' }, s)).rejects.toThrow('OVERSOLD')
+    await expect(as(a, c => c.query(`delete from public.transactions where kind = 'transfer'`))).rejects.toThrow('OVERSOLD'); await expect(as(a, c => c.query(`update public.transactions set depot_id = $1 where kind = 'sell'`, [d1]))).resolves.toBeTruthy()
+  })
+  it('Split gilt für alle Depots', async () => {
+    const { d2 } = await fill(a), s = { ...S, symbol: 'BMW.DE' }; await record(a, { kind: 'split', trade_date: '2026-03-01', quantity: null, price: null, ratio: '2' }, s); await record(a, { kind: 'sell', depot_id: d2, quantity: '11', trade_date: '2026-03-02' }, s)
+  })
+  it.each([['Übertrag ohne Ziel', { to_depot_id: null }], ['Übertrag in dasselbe Depot', { same: true }], ['Übertrag mit Gebühr', { fee: '1' }], ['Übertrag mit Kurs', { price: '5' }]])('lehnt ab: %s', async (_n, x) => {
+    const o = x as { same?: boolean }
+    const { d1, d2 } = await fill(a); await expect(record(a, { kind: 'transfer', depot_id: d1, to_depot_id: o.same ? d1 : d2, price: null, quantity: '1', trade_date: '2026-03-01', ...o }, { ...S, symbol: 'BMW.DE' })).rejects.toThrow('check constraint')
+  })
+  it('fremde Depots, Konten und Sparpläne sind unsichtbar und nicht benutzbar', async () => {
+    const { d2, sid, plan } = await fill(a); for (const t of ['depots', 'cash_entries', 'savings_plans', 'plan_runs']) expect(await all(b, t), t).toEqual([])
+    await expect(record(b, { depot_id: d2 })).rejects.toThrow('foreign key'); await expect(as(b, c => c.query(`insert into public.cash_entries (depot_id, kind, entry_date, amount) values ($1, 'deposit', '2026-01-01', 1)`, [d2]))).rejects.toThrow('foreign key')
+    await expect(as(b, c => c.query('select public.book_plan($1, $2, $3, $4)', [plan, '2026-03-31', S, T({})]))).rejects.toThrow('nicht mehr'); expect(sid).toBeTruthy()
+    await expect(as(b, c => c.query('select public.main_depot($1)', [a]))).rejects.toThrow('row-level security'); await expect(as(a, c => c.query('delete from public.depots'))).rejects.toThrow('permission denied')
+    await expect(as(a, c => c.query(`update public.depots set archived = true where is_main`))).rejects.toThrow('check constraint'); await expect(as(a, c => c.query(`insert into public.depots (name) values (' zweites ')`))).rejects.toThrow('depots_name')
+  })
+  it('Sparplan: jeder Termin wird höchstens einmal gebucht, auch gleichzeitig; Löschen der Buchung öffnet ihn wieder', async () => {
+    const { plan, booked, tx, d2 } = await fill(a); expect(booked).toBe(true)
+    const again = () => as(a, async c => (await c.query('select public.book_plan($1, $2, $3, $4) r', [plan, '2026-03-31', { ...S, symbol: 'BMW.DE' }, T({ depot_id: d2 })])).rows[0].r); const n = await count(a)
+    expect((await Promise.all([again(), again(), again()])).sort()).toEqual([false, false, true]); expect(await count(a)).toBe(n + 1)
+    await as(a, c => c.query('delete from public.transactions where id = $1', [tx])); expect((await all(a, 'plan_runs', 'due_date, status')).map(r => r.due_date)).toEqual(['2026-01-31', '2026-03-31'])
+  })
+  it('Sicherung: dasselbe Konto verdoppelt nichts, ein anderes erhält alles, auch mit eigenem Namen', async () => {
+    await fill(a); await as(a, c => c.query(`update public.depots set name = 'Mein Depot', cash_since = '2025-01-01' where is_main`))
+    const b1 = (await db.pool.query('select public.build_backup($1) r', [a])).rows[0].r, imp = (u: string) => as(u, async c => (await c.query('select public.import_data($1::jsonb, $2::jsonb, $3::jsonb) r', [b1.securities, b1.transactions, { depots: b1.depots, cash: b1.cash, plans: b1.plans }].map(x => JSON.stringify(x)))).rows[0].r)
+    expect(await imp(a)).toMatchObject({ transactions: 0, cash: 0, plans: 0 }); expect(await imp(b)).toMatchObject({ securities: 1, transactions: 3, cash: 2, plans: 1 }); expect(await imp(b)).toMatchObject({ transactions: 0, cash: 0, plans: 0 })
+    const b2 = (await db.pool.query('select public.build_backup($1) r', [b])).rows[0].r; expect({ ...b2, exported: '' }).toEqual({ ...b1, exported: '' }); expect(b2.depots.map((d: { name: string }) => d.name)).toEqual(['Mein Depot', 'Zweites'])
+  })
+  it('alte Sicherung ohne Depots kommt ins Hauptdepot', async () => {
+    await as(a, c => c.query('select public.import_data($1::jsonb, $2::jsonb)', [JSON.stringify([S]), JSON.stringify([T({ symbol: 'SAP.DE', import_ref: 'tx:alt' })])])); expect((await all(a, 'depots'))[0].name).toBe('Hauptdepot'); expect(await count(a)).toBe(1)
+  })
+  it('Kennung ändert sich bei Depot, Konto, Sparplan und Termin; „Alles löschen“ und Konto löschen hinterlassen nichts', async () => {
+    const v = async () => (await as(a, c => c.query('select public.depot_version() v'))).rows[0].v as string, { plan, d2 } = await fill(a), seen = [await v()]
+    for (const q of [`update public.depots set name = 'x' where id = '${d2}'`, `update public.cash_entries set note = 'x'`, `update public.savings_plans set active = false`, `insert into public.plan_runs (plan_id, due_date, status) values ('${plan}', '2026-05-31', 'skipped')`]) { await as(a, c => c.query(q)); seen.push(await v()) }
+    expect(new Set(seen).size).toBe(5); await as(a, c => c.query('select public.delete_all_data()')); for (const t of ['depots', 'cash_entries', 'savings_plans', 'plan_runs', 'transactions']) expect(await all(a, t), t).toEqual([])
+    await fill(a); await db.pool.query('delete from auth.users where id = $1', [a]); for (const t of ['depots', 'transactions', 'transaction_log', 'plan_runs']) expect((await db.pool.query(`select 1 from public.${t} where user_id = $1`, [a])).rowCount, t).toBe(0)
+  })
+  it('alte App-Version 5.4 funktioniert nach dem Einspielen weiter', async () => {
+    const id = randomUUID(); await record(a, { id }); await as(a, c => c.query('update public.transactions set price = 101 where id = $1', [id])); expect((await as(a, c => c.query('select public.import_data(p_securities => $1::jsonb, p_transactions => $2::jsonb) r', [JSON.stringify([S]), '[]']))).rows[0].r.skipped).toBe(0)
   })
 })

@@ -4,6 +4,7 @@ import { day, eur, eurSigned, money, num, pct, pctSigned, qty } from '../core/fo
 import { irr } from '../core/performance'
 import { buckets, tradeStats } from '../core/stats'
 import { useDepot } from '../data/hooks'
+import { useDepotView } from '../ui/depotView'
 import { download, Fact, Gain, Loading, Percent } from '../ui/basics'
 import { BarChart } from '../ui/charts'
 import { Allowance } from './Allowance'
@@ -17,7 +18,7 @@ export function Analysis({ tab = '' }: { tab?: string }) {
     {tab === 'dividenden' ? <Dividends /> : tab === 'freibetrag' ? <Allowance /> : <Sales />}</>
 }
 function Sales() {
-  const d = useDepot(), [span, setSpan] = useState('all'), [who, setWho] = useState('all'), [result, setResult] = useState('all'), [open, setOpen] = useState<string | null>(null)
+  const d = useDepotView(), [span, setSpan] = useState('all'), [who, setWho] = useState('all'), [result, setResult] = useState('all'), [open, setOpen] = useState<string | null>(null)
   const name = useMemo(() => new Map(d.securities.map(s => [s.id, s])), [d.securities])
   const all = useMemo(() => d.positions.flatMap(p => p.ledger.trades).sort((a, b) => (a.date < b.date ? 1 : -1)), [d.positions])
   const income = useMemo(() => d.positions.flatMap(p => p.ledger.income), [d.positions])
@@ -29,11 +30,12 @@ function Sales() {
   const list = trades.filter(t => (who === 'all' || t.securityId === who) && (result === 'all' || (result === 'win' ? t.profit.gt(0) : t.profit.lt(0))))
   const monthly = buckets(trades, inc, 'month', trades[0]?.date ?? d.today), unit = monthly.length > 36 ? 'year' as const : 'month' as const
   const bars = (unit === 'year' ? buckets(trades, inc, 'year', trades[0]?.date ?? d.today) : monthly).map(b => { const label = unit === 'year' ? b.key : `${b.key.slice(5)}/${b.key.slice(2, 4)}`; return { key: b.key, label, value: Number(b.profit), detail: <><b>{label}</b><span>Realisiert: {eurSigned(b.profit)}</span><span>Dividenden: {eur(b.income)}</span></>, row: [label, eurSigned(b.profit), eur(b.income)] } })
-  const total = d.totals.missing.length || d.pricing ? null : irr(d.transactions, Number(d.totals.value), d.today)
+  const total = d.totals.missing.length || d.pricing ? null : irr(d.every, Number(d.totals.value.add(d.cash.balance)), d.today, d.book)
 
+  const several = d.depots.length > 1 && d.depotId === null, place = (id: string) => d.depots.find(x => x.id === id)?.name, shifted = d.depotId !== null && d.transactions.some(t => t.kind === 'transfer')
   if (!all.length && !income.length) return <div className="empty"><h1>Noch keine abgeschlossenen Trades</h1><p>Sobald du einen Verkauf oder eine Dividende buchst, erscheint hier die Auswertung.</p><a href="#/">Zum Depot</a></div>
-  const csv = () => download('stockwatch-trades.csv', toCsv([['Verkauft am', 'Symbol', 'Name', 'Stück', 'Kurs', 'Währung', 'Erlös EUR', 'Einstand EUR', 'Ergebnis EUR', 'Rendite %', 'Haltedauer Tage'],
-    ...list.map(t => [day(t.date), name.get(t.securityId)!.symbol, name.get(t.securityId)!.name, csvNum(t.quantity, 6), csvNum(t.price, 4), t.currency, csvNum(t.proceeds), csvNum(t.cost), csvNum(t.profit), csvNum(t.roi), t.holdingDays])]), 'text/csv;charset=utf-8')
+  const csv = () => download('stockwatch-trades.csv', toCsv([['Verkauft am', 'Symbol', 'Name', 'Stück', 'Kurs', 'Währung', 'Erlös EUR', 'Einstand EUR', 'Ergebnis EUR', 'Rendite %', 'Haltedauer Tage', 'Depot'],
+    ...list.map(t => [day(t.date), name.get(t.securityId)!.symbol, name.get(t.securityId)!.name, csvNum(t.quantity, 6), csvNum(t.price, 4), t.currency, csvNum(t.proceeds), csvNum(t.cost), csvNum(t.profit), csvNum(t.roi), t.holdingDays, place(t.depotId) ?? ''])]), 'text/csv;charset=utf-8')
   return (
     <>
       <div className="bar-head"><h1>Trades</h1><select aria-label="Zeitraum" value={span} onChange={e => setSpan(e.target.value)}><option value="all">Gesamter Zeitraum</option><option value="12">Letzte 12 Monate</option>{years.map(y => <option key={y}>{y}</option>)}</select></div>
@@ -44,7 +46,7 @@ function Sales() {
           <Fact label="Profitfaktor" hint="Gewinne je 1 € Verlust">{s.profitFactor ? num(s.profitFactor) : 'keine Verluste'}</Fact>
           <Fact label="Ø Haltedauer">{s.avgHoldingDays == null ? '–' : `${num(s.avgHoldingDays, 0)} Tage`}</Fact>
           <Fact label="Dividenden" hint="vor Steuern">{eur(inc.reduce((x, i) => x + Number(i.gross), 0))}</Fact>
-          <Fact label="Rendite pro Jahr" hint="interner Zinsfuß, gesamtes Depot seit Beginn">{total == null ? <span className="quiet">ab 1 Jahr Laufzeit</span> : <Percent v={total} />}</Fact>
+          <Fact label="Rendite pro Jahr" hint={shifted ? 'nur für alle Depots zusammen, weil hier Stücke übertragen wurden' : 'interner Zinsfuß, gesamtes Depot seit Beginn'}>{total == null ? <span className="quiet">{shifted ? '–' : 'ab 1 Jahr Laufzeit'}</span> : <Percent v={total} />}</Fact>
         </dl></section>
       <section aria-labelledby="zeit"><h2 id="zeit">Realisiertes Ergebnis je {unit === 'year' ? 'Jahr' : 'Monat'}</h2><BarChart sensitive bars={bars} head={[unit === 'year' ? 'Jahr' : 'Monat', 'Realisiert', 'Dividenden']} label={`Realisiertes Ergebnis je ${unit === 'year' ? 'Jahr' : 'Monat'}, Summe ${eurSigned(s.profit)}`} /></section>
       <section aria-labelledby="aktien"><h2 id="aktien">Nach Aktie</h2><div className="scroll"><table><thead><tr><th>Aktie</th><th className="r">Realisiert</th><th className="r">Rendite</th><th className="r">Verkäufe</th><th className="r">Gewinnquote</th><th className="r">Einstand</th><th className="r">Dividenden</th></tr></thead>
@@ -54,7 +56,7 @@ function Sales() {
         <select aria-label="Ergebnis" value={result} onChange={e => setResult(e.target.value)}><option value="all">Alle Ergebnisse</option><option value="win">Nur Gewinne</option><option value="loss">Nur Verluste</option></select>
         <button onClick={csv} disabled={!list.length}>CSV herunterladen</button></div></div>
         {list.length === 0 ? <p className="placeholder">Kein Verkauf passt zu dieser Auswahl.</p> : <ul className="entries">{list.map(t => <li key={t.txId}>
-          <div><b>{name.get(t.securityId)!.name}</b> <span className="quiet">{day(t.date)}</span><p>{qty(t.quantity)} × {money(t.price, t.currency)}<span className="quiet">, {num(t.holdingDays, 0)} Tage gehalten</span></p></div>
+          <div><b>{name.get(t.securityId)!.name}</b> <span className="quiet">{day(t.date)}{several && `, ${place(t.depotId)}`}</span><p>{qty(t.quantity)} × {money(t.price, t.currency)}<span className="quiet">, {num(t.holdingDays, 0)} Tage gehalten</span></p></div>
           <div className="r"><b><Gain v={t.profit} /></b><p>{pctSigned(t.roi)}</p></div>
           <div className="row-actions"><button className="link" aria-expanded={open === t.txId} onClick={() => setOpen(open === t.txId ? null : t.txId)}>{open === t.txId ? 'Rechnung ausblenden' : 'Rechnung zeigen'}</button></div>
           {open === t.txId && <table className="calc"><tbody><tr><td>Erlös nach Gebühren</td><td className="r">{eur(t.proceeds)}</td></tr>{t.uses.map((u, i) => <tr key={i}><td>Einstand {qty(u.quantity)} Stück vom {day(u.buyDate)}</td><td className="r">{eur(u.cost.neg())}</td></tr>)}<tr className="sum"><td>Ergebnis</td><td className="r"><Gain v={t.profit} /></td></tr></tbody></table>}</li>)}</ul>}</section>

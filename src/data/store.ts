@@ -1,8 +1,11 @@
 import { isPrivate, MASK } from '../core/format'
-import type { ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
-import type { Alert, AlertKind, AlertLogData, BackupInfo, Extras, FxTable, History, Intraday, LogEntry, Prefs, Quote, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
+import type { DepotData, ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
+import type { Alert, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
-export interface Depot { securities: Security[]; transactions: Transaction[] }
+export interface Depot extends DepotData { /** false, solange die Datenbank noch keine Depots kennt */ extended: boolean }
+export type DepotDraft = Pick<DepotInfo, 'id' | 'name' | 'archived' | 'cash_since'>
+export type CashDraft = Omit<CashEntry, 'import_ref' | 'created_at'>
+export type PlanDraft = Omit<SavingsPlan, 'import_ref' | 'created_at'>
 export type SecurityPatch = Partial<Pick<Security, 'name' | 'watched' | 'sell_target' | 'buy_target' | 'note'>>
 type Errors = Record<string, string>
 
@@ -10,10 +13,19 @@ type Errors = Record<string, string>
 export interface Store {
   demo: boolean
   load(): Promise<Depot>
-  /** legt das Wertpapier bei Bedarf mit an; dieselbe id bucht nie doppelt */
-  addTransaction(security: SecurityDraft, tx: TransactionDraft): Promise<void>
+  /** legt das Wertpapier bei Bedarf mit an; dieselbe id bucht nie doppelt. Mit `plan` gilt der Termin danach als erledigt. */
+  addTransaction(security: SecurityDraft, tx: TransactionDraft, plan?: { id: string; due: string }): Promise<void>
   updateTransaction(old: Transaction, tx: TransactionDraft): Promise<void>
   deleteTransaction(id: string): Promise<void>
+  /** Depots, Kontobewegungen und Sparpläne: neu oder geändert, je nach id */
+  saveDepot(d: DepotDraft): Promise<void>
+  saveCash(e: CashDraft): Promise<void>
+  deleteCash(id: string): Promise<void>
+  savePlan(p: PlanDraft): Promise<void>
+  deletePlan(id: string): Promise<void>
+  /** Termin ohne neue Buchung erledigen: ausgelassen oder mit einem vorhandenen Kauf verknüpft */
+  closePlanDate(r: PlanRun): Promise<void>
+  reopenPlanDate(planId: string, due: string): Promise<void>
   addSecurity(s: SecurityDraft): Promise<void>
   updateSecurity(id: string, patch: SecurityPatch): Promise<void>
   deleteSecurity(id: string): Promise<void>
@@ -56,7 +68,7 @@ export function explain(e: unknown): string {
   if (m.includes('OVERSOLD')) {
     const [d, want, had] = (x.details ?? '').split('|')
     const de = (s = '') => (isPrivate() ? MASK : s.replace('.', ','))
-    return d ? `Nicht gespeichert: Am ${d.split('-').reverse().join('.')} würden ${de(want)} Stück verkauft, vorhanden waren ${de(had)}.` : 'Nicht gespeichert: Es würden mehr Stücke verkauft als vorhanden.'
+    return d ? `Nicht gespeichert: Am ${d.split('-').reverse().join('.')} würden ${de(want)} Stück verkauft oder übertragen, im Depot waren ${de(had)}.` : 'Nicht gespeichert: Es würden mehr Stücke verkauft als vorhanden.'
   }
   if (/fetch|network|load failed|timeout/i.test(m) || x?.name === 'FunctionsFetchError' || x?.name === 'AuthRetryableFetchError') return 'Keine Verbindung zum Server. Internet prüfen und erneut versuchen.'
   if (m.includes('MFA_REQUIRED') || /aal2/i.test(m)) return 'Bitte zuerst mit dem Code aus deiner Authenticator-App anmelden.'
@@ -65,11 +77,12 @@ export function explain(e: unknown): string {
   if (/already registered|already exists/i.test(m)) return 'Für diese E-Mail gibt es schon ein Konto. Bitte anmelden.'
   if (/email not confirmed/i.test(m)) return 'Bitte zuerst den Bestätigungslink in der E-Mail öffnen.'
   if (/password/i.test(m) && /short|least|weak/i.test(m)) return 'Das Passwort ist zu kurz oder zu einfach.'
+  if (x?.code === '23505' && m.includes('depots_name')) return 'Ein Depot mit diesem Namen gibt es schon.'
   if (/rate limit/i.test(m)) return 'Zu viele Versuche. Bitte einige Minuten warten.'
   if (/signups? not allowed|signup.*disabled/i.test(m)) return 'Neue Konten sind in diesem Projekt abgeschaltet.'
   if (/jwt|not authenticated/i.test(m) || x?.code === '42501') return 'Die Anmeldung ist abgelaufen. Bitte neu anmelden.'
   if (x?.code === '23514' || x?.code === '22P02') return 'Nicht gespeichert: Mindestens ein Wert ist unzulässig.'
-  if (x?.code === 'PGRST202' || x?.code === 'PGRST204' || (/user_settings|tax_years|alerts/.test(m) && (x?.code === '42P01' || x?.code === 'PGRST205'))) return NOT_EXTENDED
+  if (x?.code === 'PGRST202' || x?.code === 'PGRST204' || (/user_settings|tax_years|alerts|depots|cash_entries|savings_plans|plan_runs/.test(m) && (x?.code === '42P01' || x?.code === 'PGRST205'))) return NOT_EXTENDED
   if (x?.code === '42P01' || x?.code === 'PGRST205') return 'Die Datenbank ist noch nicht eingerichtet. Bitte die Migration ausführen (siehe docs/EINRICHTUNG.md).'
   return `Fehler: ${m}`
 }

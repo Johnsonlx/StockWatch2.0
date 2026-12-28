@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { makeBackup, readBackup } from '../../src/core/transfer'
-import { buy, sec, sell } from './helpers'
+import { buy, data, sec, sell } from './helpers'
 
 describe('Sicherung', () => {
-  const b = () => makeBackup([sec()], [sell('2026-02-01', 1, 5), buy('2026-01-01', 1, 4, { import_ref: 'legacy:x' })], '2026-01-01')
+  const b = () => makeBackup(data([sec()], [sell('2026-02-01', 1, 5), buy('2026-01-01', 1, 4, { import_ref: 'legacy:x' })]), '2026-01-01')
   it('Rundlauf ohne Verlust, in Buchungsreihenfolge', () => {
     const r = readBackup(JSON.parse(JSON.stringify(b())))
     expect(r.transactions.map(t => t.kind)).toEqual(['buy', 'sell'])
