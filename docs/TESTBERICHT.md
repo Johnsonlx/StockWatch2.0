@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 28. Dezember 2026, Version 5.7, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium.
+Stand 28. Dezember 2026, Version 5.8, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 206 | 0 |
-| Datenbank auf echtem PostgreSQL | 71 | 0 |
-| Browser (Chromium) | 73 | 0 |
-| **Summe** | **350** | **0** |
+| Rechenkern, Import, Anbieterformate | 214 | 0 |
+| Datenbank auf echtem PostgreSQL | 77 | 0 |
+| Browser (Chromium) | 86 | 0 |
+| **Summe** | **377** | **0** |
 
-Der Browserlauf umfasst 68 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil.
+Der Browserlauf umfasst 81 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 81 Tests am Desktop, in WebKit alle 86. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 
@@ -20,7 +20,7 @@ Der Browserlauf umfasst 68 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Anwendung, Rechenkern, Migration, Zugriffsregeln, Kursdienst | **echt**, unverändert ausgeliefert |
 | PostgreSQL | **echt**, lokal |
 | Supabase Auth und REST-Schnittstelle | **nachgebildet** (`tests/stack/server.ts`) |
-| Yahoo, Finnhub, Frankfurter, Resend | **simuliert** |
+| Yahoo, Finnhub, Frankfurter, Resend, Push-Dienst der Hersteller | **simuliert** |
 
 ## Nach Bereich
 
@@ -38,6 +38,7 @@ Der Browserlauf umfasst 68 verschiedene Tests. Fünf davon laufen zweimal, mit D
 | Depots, Konto, Sparpläne | erfolgreich getestet | nachgerechnete Beispiele, 300 Zufallsläufe mit einem Depot, Datenbankregeln, fremder Zugriff, gleichzeitiges Buchen, Sicherung in anderes Konto, Datenbank vor 5.5 |
 | Risiko, Einordnung, Zielgewichte | erfolgreich getestet | nachgerechnete Beispiele, Einzahlung ohne Einfluss, eigene Angabe vor Vorschlag, 300 Zufallsläufe der Verteilung, Sicherung und Wiederherstellung, Datenbank und Kursdienst vor 5.6 |
 | Steuer, Jahresbericht, Vorschau | erfolgreich getestet | nachgerechnete Beispiele zu Töpfen und Teilfreistellung, Vorrang der Bankwerte, gleiche Summen wie auf den Seiten, Druckansicht in drei Designs, Datenbank und Kursdienst vor 5.7 |
+| Betrieb auf dem Gerät | erfolgreich getestet | ohne Internet, abgelaufene Anmeldung, Server weg, Rückkehr, neue Version, Abmelden, Push mit echter Verschlüsselung bis zum nachgebildeten Dienst, Ersatz per E-Mail, Fehlerprotokoll, Datenbank und Kursdienst vor 5.8 |
 | Anmeldung in zwei Schritten | Sperre auf echtem PostgreSQL, Anmeldedienst nachgebildet | Einrichten, Abbrechen, falscher Code, zweites Gerät, schon angemeldetes anderes Gerät, Entfernen, direkter Zugriff ohne Code, Alarmlauf |
 | Automatische Sicherung | erfolgreich getestet | echter Zeitplaner, gleicher Inhalt wie die Datei, höchstens acht, leeres Depot, Vorschau, Erinnerung |
 | Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
@@ -49,6 +50,7 @@ Der Browserlauf umfasst 68 verschiedene Tests. Fünf davon laufen zweimal, mit D
 2. Der Plus-Knopf hatte auf dem Smartphone keinen Namen für Screenreader
 3. „Alle verkaufen“ verschwand genau dann, wenn zu viele Stücke eingegeben waren
 4. Fehlermeldungen lagen verdeckt hinter offenen Dialogen
+5. Buchungsformular direkt nach dem Start geöffnet: Das Speichern konnte mit einer unverständlichen Meldung scheitern, weil das Depot noch nicht geladen war (5.8, gebucht wurde dabei nichts)
 
 Nach jeder Korrektur liefen die betroffenen Tests erneut, am Ende alle.
 
@@ -60,15 +62,15 @@ Dabei gefunden: Supabase lehnt Änderungen ohne WHERE-Bedingung ab, der Lauf der
 
 ## Nicht getestet
 
-- **WebKit für 5.4 bis 5.7**: Der Browser stürzt in der Testumgebung ab, die unveränderte Version 5.3 dort ebenso. Zuletzt vollständig mit 5.2 geprüft
-- **Neuerungen aus 5.7 im echten Supabase-Projekt**, von 5.4 und 5.5 die automatische Sicherung, der QR-Code mit einer echten Authenticator-App
+- **Push auf einem echten iPhone**, Offline-Ansicht und Hinweis auf eine neue Version auf echten Geräten
+- **Neuerungen aus 5.7 und 5.8 im echten Supabase-Projekt**, von 5.4 und 5.5 die automatische Sicherung, der QR-Code mit einer echten Authenticator-App
 - **Vorschläge für das Land**: gegen einen nachgebildeten Finnhub-Dienst geprüft, nicht mit echtem Schlüssel. Branche und Wertpapierart wurden für einzelne Aktien und einen ETF an der echten Quelle angesehen.
 - **Termine für Quartalszahlen**: Aufbau laut Dokumentation von Finnhub, nicht mit echtem Schlüssel geprüft. **Druck** nur als PDF aus Chromium, nicht am iPhone oder auf Papier.
 - **Alarm mit echtem Kurs** von der Auslösung bis zur E-Mail und der Zeitplan an einem Werktag
 - **Exportdateien echter Broker**: Die Profile beruhen auf veröffentlichten Kopfzeilen und selbst geschriebenen Beispielzeilen
 - **Marktvergleich, Dividendenrendite und Tageskurse in der App mit echten Kursen**: Das Antwortformat der Quelle wurde angesehen und stimmt, die Anzeige nicht geprüft
 - **Zwei echte Geräte** gegen das echte Projekt, Passwort zurücksetzen
-- **Firefox**: in der Testumgebung nicht verfügbar. **Echte Smartphones und Safari unter iOS**: nur über WebKit angenähert. Screenreader.
+- **Echte Smartphones und Safari unter iOS**: nur über WebKit angenähert. Screenreader.
 
 ## Geräte und Auflösungen (4.4, in 5.0 mit 11 Seiten wiederholt)
 
@@ -102,3 +104,17 @@ Geprüft: Suche nach Name und ISIN, acht Zeiträume bei nicht gekaufter Aktie oh
 | CSV-Import | ja | fünf Formate, Korrektur, Abwahl, Wiederholung, ungedeckter Verkauf | echte Exportdateien |
 | Kursalarme | ja | einmalige Auslösung, erneutes Aktivieren, Mailausfall, veraltete Kurse | Alarm am Werktag |
 | Mini-Kurven | ja | Zeitraum, fehlende Historie | nein |
+
+## Geschwindigkeit (E2, 28. Dezember 2026)
+
+Gemessen in Chromium, Mitte aus sieben Läufen, langsames Mobilnetz (1,6 MBit/s, 150 ms) und vierfach gebremster Prozessor, bis zur Anmeldeseite.
+
+| | 5.7 | 5.8 |
+|---|---|---|
+| Programmdatei beim Start | 806 kB | 726 kB |
+| Übertragen beim ersten Start | 290 kB | 268 kB |
+| Erste Anzeige, erster Start | 1,8 s | 1,7 s |
+| Bedienbar, erster Start | 2,2 s | 2,2 s |
+| Bedienbar, jeder weitere Start | 0,5 s | 0,3 s |
+
+Depot mit 5.000 Buchungen und 200 Aktien, ungebremst, Teststack: Dashboard nach 2,8 s, Portfolio 1,4 s, Trades 0,5 s, Jahresbericht 0,4 s, Buchungen 0,2 s.

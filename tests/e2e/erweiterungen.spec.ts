@@ -21,7 +21,7 @@ async function seed(page: Page, email: string, rows: [string, string, string, st
 }
 const iso = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
 const csv = (page: Page, name: string, text: string) => page.locator('label', { hasText: 'CSV-Datei auswählen' }).locator('input').setInputFiles({ name, mimeType: 'text/csv', buffer: Buffer.from(text) })
-const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), page.url()).toBeLessThanOrEqual(0)
+const noOverflow = async (page: Page) => expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - innerWidth), { message: page.url() }).toBeLessThanOrEqual(0)
 
 test.beforeEach(async ({ page }) => {
   await mock(page, { down: false, fxDown: false, mailDown: false, price: {}, clearCache: true }); await sql(page, 'truncate public.alerts'); await sql(page, 'update public.alert_config set last_run = null')

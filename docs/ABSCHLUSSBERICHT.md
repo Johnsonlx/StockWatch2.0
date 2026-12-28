@@ -35,9 +35,9 @@ Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Hinweis auf neue Version | Getestet: erscheint, Neuladen wechselt, alte Dateien verschwinden |
 | Fehlerprotokoll | Getestet: ohne Beträge und Namen, begrenzt, nach 30 Tagen leer |
 | Sicherheit | Getestet: fremde Daten unsichtbar, Serverfunktionen gesperrt, keine Schlüssel in der Auslieferung, `npm audit` ohne Fund |
-| Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit. Firefox und echte Geräte offen. |
+| Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit, alle Bedienungstests in Chromium, Firefox und WebKit. Echte Geräte offen. |
 | Design | Getestet: Hell, Alternativ und Dunkel auf 12 Ansichten, je 1.107 Texte gegen ihren Hintergrund gemessen, Umschalten, Speichern, reduzierte Bewegung. Beschreibung in [DESIGN](DESIGN.md) |
-| Tests | 350 von 350 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
+| Tests | 377 von 377 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
 | Bekannte Einschränkungen | siehe unten |
 
 ## Einstufung der vorhandenen Funktionen vor Version 4.3
