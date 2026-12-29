@@ -51,7 +51,7 @@ test('Hilfe: aufklappen mit Maus und Tastatur, suchen, direkter Link zu einer Fr
   const s = page.getByRole('searchbox'); await s.fill('gestohlen'); await expect(page.getByRole('status').first()).toHaveText('1 passende Antwort'); await expect(page.locator('.faq details')).toHaveCount(1); await expect(q('Mein Handy ist weg. Was tun?').locator('.answer')).toBeVisible()
   await s.fill('qwertz'); await expect(page.locator('main')).toContainText('Keine passende Antwort'); await expect(page.getByRole('heading', { name: 'Deine Frage ist nicht dabei?' })).toBeVisible(); await s.fill(''); await expect(page.locator('.faq details')).toHaveCount(28)
   await page.goto('/#/hilfe/fifo'); await expect(q('Welche Stücke gelten bei einem Teilverkauf als verkauft?').locator('.answer')).toBeInViewport(); await expect(page).toHaveTitle('Hilfe – StockWatch')
-  await q('Welche Stücke gelten bei einem Teilverkauf als verkauft?').locator('summary').focus(); expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe('none')
+  await q('Welche Stücke gelten bei einem Teilverkauf als verkauft?').locator('summary').evaluate(e => e.focus({ focusVisible: true } as FocusOptions)); /* wie mit der Tastatur; Firefox unterscheidet das */ expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe('none')
 })
 test('Breite Tabellen am Smartphone zeigen, dass rechts noch Spalten folgen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await demo(page); await goto(page, 'auswertung/bericht'); const t = page.getByRole('region', { name: 'Verkäufe, seitlich verschiebbar' })
