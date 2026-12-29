@@ -55,6 +55,14 @@ test('Überall abmelden: auch das andere Gerät verliert den Zugang und den gesp
   await other.close(); await login(page, email); await expect(page.locator('main')).toContainText(/2\.000,00\s€/) // Neu anmelden geht, Daten sind da
 })
 
+test('Ohne gespeicherte Anmeldung bleibt beim Start kein Depotstand auf dem Gerät', async ({ page }) => {
+  const email = await login(page); await seed(page, email); await page.reload(); await expect(page.locator('main')).toContainText(/2\.000,00\s€/)
+  const rows = () => page.evaluate(() => new Promise<number>(ok => { const r = indexedDB.open('stockwatch-offline', 1); r.onupgradeneeded = () => r.result.createObjectStore('stand', { keyPath: 'key' }); r.onsuccess = () => { const c = r.result.transaction('stand').objectStore('stand').count(); c.onsuccess = () => { r.result.close(); ok(c.result) } } }))
+  await expect.poll(rows).toBeGreaterThan(0)
+  // So sieht es aus, wenn der Anmeldedienst die abgelaufene Anmeldung schon verworfen hat, bevor die App zuhört.
+  await page.addInitScript(() => { for (const k of Object.keys(localStorage)) if (k.endsWith('-auth-token')) localStorage.removeItem(k) }); await page.reload()
+  await expect(page.getByRole('button', { name: 'Anmelden', exact: true })).toBeVisible(); await expect.poll(rows).toBe(0)
+})
 test('Überall abmelden ohne Verbindung: klare Meldung, nichts wird vorgetäuscht', async ({ page }) => {
   await login(page); await goto(page, 'einstellungen'); await page.getByRole('button', { name: 'Überall abmelden' }).click()
   await page.request.post('/__mock', { data: { cut: true } }); await page.getByRole('dialog').getByRole('button', { name: 'Überall abmelden' }).click()

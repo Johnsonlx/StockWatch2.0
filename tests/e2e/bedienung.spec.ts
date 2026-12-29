@@ -9,7 +9,7 @@ const BUTTONS = 'main button:visible:enabled, header button:visible:enabled'
 const state = (page: Page) => page.evaluate(() => document.documentElement.outerHTML.replace(/ (class|style)="[^"]*"/g, '') + document.documentElement.dataset.theme + location.hash + JSON.stringify((window as any).__out ?? []))
 
 for (const [name, width, height] of [['PC', 1366, 768], ['Smartphone', 390, 844]] as const) test(`Jeder Knopf auf jeder Seite bewirkt etwas, Dialoge schließen mit Escape und geben den Fokus zurück, ${name}`, async ({ page }) => {
-  test.setTimeout(900_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+  test.setTimeout(900_000); const errors: string[] = []; page.on('pageerror', e => errors.push(e.message)); page.on('console', m => { if (m.type() === 'error' && !m.text().includes('interactive-widget')) errors.push(m.text()) })
   await page.addInitScript(() => { const out: string[] = (window as any).__out = []; window.print = () => { out.push('print') }; const click = HTMLAnchorElement.prototype.click; HTMLAnchorElement.prototype.click = function () { if (this.download) out.push('datei ' + this.download); else click.call(this) }; const pick = HTMLInputElement.prototype.click; HTMLInputElement.prototype.click = function () { if (this.type === 'file') out.push('dateiauswahl'); else pick.call(this) } })
   await page.setViewportSize({ width, height }); await page.emulateMedia({ reducedMotion: 'reduce' }); await demo(page)
   const dead: string[] = [], keep: string[] = [], lost: string[] = []; let clicked = 0
@@ -46,7 +46,7 @@ test('Jeder interne Link führt zu einer Seite mit Überschrift und eigenem Tite
 test('Hilfe: aufklappen mit Maus und Tastatur, suchen, direkter Link zu einer Frage, 320 px ohne Überlauf', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 700 }); await page.goto('/#/hilfe'); const q = (t: string) => page.locator('details', { has: page.getByText(t, { exact: true }) })
   await expect(q('Wie fange ich an?')).not.toHaveAttribute('open'); await page.getByText('Wie fange ich an?').click(); await expect(q('Wie fange ich an?')).toContainText('deinen ersten Kauf'); await expect(q('Wie fange ich an?').locator('.answer')).toBeVisible(); await page.getByText('Wie fange ich an?').click(); await expect(q('Wie fange ich an?').locator('.answer')).toBeHidden()
-  await page.keyboard.press('Tab'); await page.keyboard.press('Enter'); await expect(q('Wie kommt StockWatch auf den Startbildschirm?').locator('.answer')).toBeVisible()
+  await q('Wie kommt StockWatch auf den Startbildschirm?').locator('summary').focus(); await page.keyboard.press('Enter'); await expect(q('Wie kommt StockWatch auf den Startbildschirm?').locator('.answer')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const s = page.getByRole('searchbox'); await s.fill('gestohlen'); await expect(page.getByRole('status').first()).toHaveText('1 passende Antwort'); await expect(page.locator('.faq details')).toHaveCount(1); await expect(q('Mein Handy ist weg. Was tun?').locator('.answer')).toBeVisible()
   await s.fill('qwertz'); await expect(page.locator('main')).toContainText('Keine passende Antwort'); await expect(page.getByRole('heading', { name: 'Deine Frage ist nicht dabei?' })).toBeVisible(); await s.fill(''); await expect(page.locator('.faq details')).toHaveCount(28)

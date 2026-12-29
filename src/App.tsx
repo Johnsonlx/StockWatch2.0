@@ -45,7 +45,10 @@ export function App() {
     const { data } = client.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true)
       if (event === 'SIGNED_OUT') void clearOffline()
-      setSession(s ?? (event === 'INITIAL_SESSION' ? storedSession(SESSION_KEY) : null))
+      const kept = s ?? (event === 'INITIAL_SESSION' ? storedSession(SESSION_KEY) : null)
+      // Hat der Anmeldedienst eine beendete Anmeldung schon vor diesem Zuhörer verworfen, kommt kein SIGNED_OUT. Der Stand muss trotzdem weg.
+      if (event === 'INITIAL_SESSION' && !kept) void clearOffline()
+      setSession(kept)
     })
     return () => { clearTimeout(wait); data.subscription.unsubscribe() }
   }, [])

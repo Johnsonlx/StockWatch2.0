@@ -40,7 +40,7 @@ Stand 29. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Barrierefreiheit | Automatisch geprüft (axe-core, WCAG 2.2 AA) ohne Fund. Mit einem echten Vorleseprogramm nicht geprüft. |
 | Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit, alle Bedienungstests in Chromium, Firefox und WebKit. Echte Geräte offen. |
 | Design | Getestet: Hell, Alternativ und Dunkel auf 12 Ansichten, je 1.107 Texte gegen ihren Hintergrund gemessen, Umschalten, Speichern, reduzierte Bewegung. Beschreibung in [DESIGN](DESIGN.md) |
-| Tests | 442 von 442 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
+| Tests | 443 von 443 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
 | Bekannte Einschränkungen | siehe unten |
 
 ## Einstufung der vorhandenen Funktionen vor Version 4.3

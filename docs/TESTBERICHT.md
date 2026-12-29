@@ -8,10 +8,10 @@ Stand 29. Dezember 2026, Version 5.15, Umgebung: Linux, Node 22, PostgreSQL 16, 
 |---|---|---|
 | Rechenkern, Import, Anbieterformate | 235 | 0 |
 | Datenbank auf echtem PostgreSQL | 94 | 0 |
-| Browser (Chromium) | 113 | 0 |
-| **Summe** | **442** | **0** |
+| Browser (Chromium) | 114 | 0 |
+| **Summe** | **443** | **0** |
 
-Der Browserlauf umfasst 108 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 108 Tests am Desktop, in WebKit alle 113. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 109 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 109 Tests am Desktop, in WebKit alle 114. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 
@@ -58,6 +58,7 @@ Der Browserlauf umfasst 108 verschiedene Tests. Fünf davon laufen zweimal, mit 
 6. Ein Fondsanteil für 12,69 € ohne Kursverlauf ließ im Diagramm vier Jahre ausfallen (5.10)
 7. Nach dem Schließen eines Dialogs ging der Fokus verloren, mit der Tastatur begann man wieder ganz oben (5.15)
 8. Breite Tabellen waren am Smartphone abgeschnitten, ohne Hinweis auf weitere Spalten (5.15)
+9. Beendete der Server eine Anmeldung, konnte der gespeicherte Depotstand auf dem Gerät liegen bleiben, obwohl die Anmeldeseite schon erschien (5.15, in WebKit aufgefallen, sichtbar war er nicht)
 
 Nach jeder Korrektur liefen die betroffenen Tests erneut, am Ende alle.
 
