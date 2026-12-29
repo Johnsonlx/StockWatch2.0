@@ -1,6 +1,6 @@
 # Design und Bedienung
 
-Stand 27. Dezember 2026, Version 5.2.
+Stand 29. Dezember 2026, Version 5.15.
 
 ## Idee
 
@@ -41,7 +41,19 @@ Gewinne und Verluste tragen immer ein Vorzeichen, die Farbe ist nur Zusatz.
 
 ## Navigation
 
-Ab 1025 Pixel Breite steht links eine Leiste mit allen elf Bereichen. Darunter gibt es oben vier Reiter und „Mehr“. Die frühere Startseite ist geteilt: Das Dashboard zeigt das Wichtigste, das Portfolio alle Positionen und die Aufteilung.
+Ab 1025 Pixel Breite steht links eine Leiste mit allen vierzehn Bereichen, für Admins fünfzehn. Darunter gibt es oben vier Reiter und „Mehr“. Die frühere Startseite ist geteilt: Das Dashboard zeigt das Wichtigste, das Portfolio alle Positionen und die Aufteilung.
+
+## Texte (ab 5.15)
+
+- Durchgehend „du“, kurze Sätze, aktive Verben. Knöpfe sagen, was passiert: „Angaben speichern“, „Split buchen“.
+- Ein Name je Bereich: Menüpunkt, Unterreiter, Überschrift und Browser-Titel heißen gleich. Den Titel setzt `usePageTitle()`.
+- Fehlermeldungen sagen, was nicht ging und was jetzt hilft. Der Betreiber heißt „der Betreiber“. Technische Namen stehen nur in Klammern oder dort, wo er sie braucht.
+- Hilfe: Fragen und Antworten stehen in `src/core/faq.ts`. Jede Frage hat eine feste Adresse, zum Beispiel `#/hilfe/fifo`.
+- Orientierung: Fehlermeldungen und Aufklappbereiche nach Nielsen Norman Group und GOV.UK Design System, Bedienflächen und Fokus nach WCAG 2.2.
+
+## Breite Tabellen
+
+Tabellen stehen in `<Scroll>` (`src/ui/Scroll.tsx`). Passt nicht alles auf den Bildschirm, läuft der rechte Rand weich aus, darunter steht ein Satz, und die Tabelle lässt sich mit der Tastatur verschieben.
 
 ## Umschalten
 

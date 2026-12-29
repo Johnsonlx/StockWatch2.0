@@ -29,5 +29,5 @@ export function ClassForm({ s, d }: { s: Security; d: Pick<DepotState, 'classifi
 }
 export function SuggestionNote({ c }: { c: ReturnType<typeof useClasses> }) {
   if (c.loading || c.ready) return null
-  return <p className="hint">{c.failed ? 'Die Quelle für Vorschläge ist gerade nicht erreichbar.' : 'Vorschläge erscheinen, sobald der Kursdienst „market“ in Supabase aktualisiert ist.'} Eigene Angaben gelten trotzdem.</p>
+  return <p className="hint">{c.failed ? 'Die Quelle für Vorschläge ist gerade nicht erreichbar.' : 'Vorschläge erscheinen, sobald der Betreiber den Kursdienst „market“ aktualisiert hat.'} Eigene Angaben gelten trotzdem.</p>
 }

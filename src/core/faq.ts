@@ -1,0 +1,51 @@
+/** Fragen und Antworten der Hilfe. Fett: **Text**, Link innerhalb der App: [Text](pfad). Die Kennung steht in der Adresse: #/hilfe/handy-weg */
+export interface Question { id: string; q: string; a: string[]; /** weitere Suchwörter, die im Text nicht vorkommen */ also?: string }
+export interface Topic { title: string; items: Question[] }
+
+export const FAQ: Topic[] = [
+  { title: 'Erste Schritte', items: [
+    { id: 'anfangen', q: 'Wie fange ich an?', a: ['Tippe auf „Buchung erfassen“ und trage deinen ersten Kauf ein: Aktie, Datum, Stückzahl und Kurs. Danach erscheinen Wert und Ergebnis im Dashboard.', 'Hast du schon viele Käufe, nimm den [CSV-Import](import) mit der Datei deiner Bank oder deines Brokers.'], also: 'start neu kauf eintragen hinzufügen' },
+    { id: 'startbildschirm', q: 'Wie kommt StockWatch auf den Startbildschirm?', a: ['**iPhone und iPad:** in Safari öffnen, auf Teilen tippen, dann „Zum Home-Bildschirm“.', '**Android:** im Menü des Browsers „App installieren“ oder „Zum Startbildschirm hinzufügen“ wählen.'], also: 'app installieren handy smartphone symbol' },
+    { id: 'demo', q: 'Kann ich StockWatch erst einmal ausprobieren?', a: ['Ja, mit „Demo ansehen“ auf der Anmeldeseite. Du brauchst dafür kein Konto. Firmen und Kurse sind erfunden, gespeichert wird nichts.'], also: 'test testen ohne konto' },
+    { id: 'einladung', q: 'Woher bekomme ich einen Einladungscode?', a: ['Vom Betreiber. Er schickt dir einen Link, der Code ist darin schon eingetragen. Du legst nur noch E-Mail-Adresse und Passwort fest.'], also: 'registrieren konto anlegen link' },
+  ] },
+  { title: 'Buchungen und Import', items: [
+    { id: 'korrigieren', q: 'Wie korrigiere ich eine Buchung?', a: ['Unter [Buchungen](buchungen) auf „Ändern“ oder „Löschen“ tippen. Vor dem Löschen siehst du, was sich dadurch ändert. Der alte Stand bleibt am Ende der Seite unter „Geänderte und gelöschte Buchungen“ sichtbar.'], also: 'fehler falsch bearbeiten entfernen vertippt' },
+    { id: 'csv', q: 'Welche Dateien kann ich importieren?', a: ['Automatisch erkannt werden die CSV-Dateien von Trade Republic, Scalable Capital, DEGIRO, Trading 212 und Portfolio Performance. Bei allen anderen ordnest du die Spalten einmal selbst zu.', 'Vor dem Übernehmen siehst du jede Zeile zur Kontrolle. Vorhandene Buchungen bleiben unverändert.'], also: 'export broker bank excel hochladen' },
+    { id: 'split', q: 'Was mache ich bei einem Aktiensplit?', a: ['StockWatch weist dich darauf hin, wenn bei einer deiner Aktien ein Split fehlt. Mit „Split buchen“ trägst du ihn ein, Stückzahl und Kaufkurs passen danach wieder.', '„Ist schon eingerechnet“ wählst du nur, wenn du Stückzahl und Kurs bereits nach dem Split eingetragen hast.'], also: 'aktiensplit verlust plötzlich teilung' },
+    { id: 'sparplan', q: 'Bucht StockWatch meinen Sparplan von selbst?', a: ['Nein. StockWatch schlägt den Kauf am Ausführungstag vor. Gebucht wird er erst, wenn du ihn unter [Sparpläne](sparplaene) bestätigst. Ein Auftrag bei deinem Broker entsteht dadurch nicht.'], also: 'automatisch monatlich etf rate' },
+    { id: 'depots', q: 'Kann ich mehrere Depots führen?', a: ['Ja, unter [Depots](depots). Oben auf den Seiten wählst du dann ein Depot oder „Alle Depots“. Übertrage Aktien mit „Aktien übertragen“: Kaufdatum und Kaufwert bleiben erhalten, und es zählt nicht als Verkauf.'], also: 'zweites depot umzug übertrag wechseln verrechnungskonto' },
+  ] },
+  { title: 'Zahlen verstehen', items: [
+    { id: 'gewinn', q: 'Was ist der Unterschied zwischen Gewinn und Depotwert?', a: ['Der **Depotwert** zeigt, was deine Aktien heute wert sind. Er steigt auch, wenn du nachkaufst.', 'Der **Gewinn** zeigt, was du verdient hast: Kursgewinne, Verkäufe und Dividenden, abzüglich Gebühren und vor Steuern.'], also: 'ergebnis verlauf kurve' },
+    { id: 'realisiert', q: 'Was heißt „realisiert“ und „nicht realisiert“?', a: ['**Realisiert** ist ein Gewinn oder Verlust, wenn du verkauft hast. **Nicht realisiert** ist er, solange du die Aktie noch hältst. Er ändert sich dann mit jedem Kurs.'], also: 'buchgewinn verkauf' },
+    { id: 'rendite', q: 'Was ist die zeitgewichtete Rendite?', a: ['Sie zeigt, wie gut sich deine Anlagen entwickelt haben, unabhängig davon, wann und wie viel du eingezahlt hast. Deshalb kannst du sie mit einem Index wie dem DAX vergleichen.'], also: 'prozent vergleich index benchmark' },
+    { id: 'fifo', q: 'Welche Stücke gelten bei einem Teilverkauf als verkauft?', a: ['Die ältesten Stücke im selben Depot zuerst. Das nennt sich FIFO, „first in, first out“.'], also: 'reihenfolge verkauf' },
+    { id: 'waehrung', q: 'Wie werden fremde Währungen umgerechnet?', a: ['Mit dem Referenzkurs der Europäischen Zentralbank am Buchungstag. Hat deine Bank anders gerechnet, trägst du ihren Kurs bei der Buchung ein.'], also: 'dollar usd euro wechselkurs ezb' },
+    { id: 'bank', q: 'Warum zeigt meine Bank etwas anderes?', a: ['Häufige Gründe sind andere Börsenplätze und Uhrzeiten, eine fehlende Buchung, ein nicht gebuchter Aktiensplit oder ein anderer Umrechnungskurs. Im Zweifel gelten die Unterlagen deiner Bank.'], also: 'abweichung falsch unterschied broker' },
+    { id: 'steuer', q: 'Kann ich den Freibetrag für meine Steuererklärung verwenden?', a: ['Nein. [Freibetrag](auswertung/freibetrag) und [Jahresbericht](auswertung/bericht) sind nur zur Orientierung. Für die Steuer gilt die Steuerbescheinigung deiner Bank.'], also: 'sparer-pauschbetrag finanzamt pdf steuern' },
+  ] },
+  { title: 'Kurse und Kursalarme', items: [
+    { id: 'aktuell', q: 'Wie aktuell sind die Kurse?', a: ['Je nach Börse etwa 15 Minuten verzögert. Datum und Uhrzeit stehen beim Kurs. Ist ein Kurs veraltet oder fehlt er, kennzeichnet StockWatch das. Den Zustand der Kursquellen zeigen die [Einstellungen](einstellungen).'], also: 'verzögerung echtzeit veraltet yahoo' },
+    { id: 'fehlt', q: 'Warum finde ich meine Aktie nicht?', a: ['Suche nach dem Namen, der ISIN oder dem Börsensymbol. Die WKN kennt die Kursquelle nicht. Das Symbol nennt auch die Börse: SAP.DE steht für Xetra, AAPL für die USA.'], also: 'suche wkn isin symbol' },
+    { id: 'alarm', q: 'Wie bekomme ich Bescheid, wenn ein Kurs erreicht ist?', a: ['Lege unter [Kursalarme](watchlist/alarme) einen Alarm an und wähle E-Mail, Push oder beides. Geprüft wird werktags alle 15 Minuten.', 'Ein Alarm kann zu spät kommen oder ausbleiben. Verlasse dich bei einem Kauf oder Verkauf nie allein darauf.'], also: 'benachrichtigung limit nachricht mail' },
+    { id: 'push', q: 'Warum kommt keine Push-Nachricht auf dem iPhone an?', a: ['Push geht auf iPhone und iPad nur in der App vom Startbildschirm, nicht in Safari. Öffne sie, gehe zu [Kursalarme](watchlist/alarme) und tippe auf „Hier einschalten“. Prüfe außerdem in den iPhone-Einstellungen die Mitteilungen für StockWatch und ob ein Fokus aktiv ist.'], also: 'mitteilung benachrichtigung ipad' },
+  ] },
+  { title: 'Konto und Sicherheit', items: [
+    { id: 'passwort', q: 'Ich habe mein Passwort vergessen. Was tun?', a: ['Wähle auf der Anmeldeseite „Passwort vergessen“. Du bekommst eine E-Mail mit einem Link und legst ein neues Passwort fest. Kommt nichts an, sieh im Spam-Ordner nach oder wende dich an den Betreiber.'], also: 'zurücksetzen anmelden login' },
+    { id: 'code', q: 'Wie schütze ich mein Konto besser?', a: ['Schalte in den [Einstellungen](einstellungen) die Anmeldung in zwei Schritten ein. Dann braucht man neben dem Passwort einen Code aus einer Authenticator-App. Bewahre den angezeigten Schlüssel auf oder richte ein zweites Gerät ein.'], also: 'zwei schritte 2fa authenticator sicherheit' },
+    { id: 'handy-weg', q: 'Mein Handy ist weg. Was tun?', a: ['Melde dich auf einem anderen Gerät an und wähle in den [Einstellungen](einstellungen) „Überall abmelden“. Kennt jemand dein Passwort, ändere es zusätzlich.', 'Fehlt dir jetzt der Code, nimm das zweite eingerichtete Gerät oder den aufbewahrten Schlüssel. Hast du beides nicht, hilft dir der Betreiber. Seine Adresse steht im [Impressum](impressum).'], also: 'verloren gestohlen diebstahl' },
+    { id: 'sehen', q: 'Wer kann meine Daten sehen?', a: ['Andere Nutzer nicht. Der Betreiber sieht im Adminbereich deine E-Mail-Adresse, Anmeldezeiten und die Zahl deiner Buchungen. Er kann die Datenbank technisch einsehen. Zum Testen genügen erfundene Buchungen. Mehr steht unter [Datenschutz](datenschutz).'], also: 'privat datenschutz admin' },
+    { id: 'ausblenden', q: 'Kann ich Beträge verbergen, wenn jemand mitliest?', a: ['Ja, mit dem Auge neben den Farbdesigns. Beträge und Stückzahlen verschwinden, Prozentwerte bleiben sichtbar. Ein zweites Tippen zeigt alles wieder.'], also: 'privatmodus verstecken auge' },
+    { id: 'offline', q: 'Funktioniert StockWatch ohne Internet?', a: ['Du siehst den zuletzt geladenen Stand mit Datum. Buchen und Ändern geht erst wieder mit Verbindung.'], also: 'flugmodus verbindung netz' },
+    { id: 'sicherung', q: 'Wie sichere ich meine Daten?', a: ['In den [Einstellungen](einstellungen) auf „Sicherung herunterladen“ tippen und die Datei gut aufbewahren. Mit „Sicherung wiederherstellen“ liest du sie wieder ein. Zusätzlich legt StockWatch jeden Sonntag selbst eine Sicherung an.'], also: 'backup export speichern wiederherstellen' },
+    { id: 'loeschen', q: 'Wie lösche ich meine Daten und mein Konto?', a: ['Deine Daten löschst du in den [Einstellungen](einstellungen) unter „Alle Daten löschen“. Vorher wird eine Sicherung heruntergeladen.', 'Soll auch das Konto weg, schreibe dem Betreiber eine E-Mail. Die Adresse steht im [Impressum](impressum).'], also: 'kündigen entfernen abmelden' },
+  ] },
+]
+export const plain = (t: string) => t.replace(/\*\*/g, '').replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+const norm = (t: string) => t.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss')
+/** Alle eingegebenen Wörter müssen vorkommen, egal wo. */
+export function searchFaq(text: string, topics = FAQ): Topic[] {
+  const words = norm(text).split(/[^a-z0-9]+/).filter(Boolean)
+  return topics.map(t => ({ ...t, items: t.items.filter(i => { const all = norm([t.title, i.q, ...i.a.map(plain), i.also ?? ''].join(' ')); return words.every(w => all.includes(w)) }) })).filter(t => t.items.length)
+}

@@ -64,13 +64,13 @@ export function App() {
   }, [queries, away])
   useEffect(() => { reportTo(ctx && !demo && !code ? r => ctx.store.logError(r) : null) }, [ctx, demo, code])
 
-  const [route = ''] = useRoute(), info = INFO_PAGES.includes(route)
+  const [route = '', sub] = useRoute(), info = INFO_PAGES.includes(route)
   let view, outside = true
   if (ctx && (demo || !(recovery || code))) { outside = false; view = (
     <StoreContext value={ctx.store}><QueryClientProvider client={ctx.queries}>
       <Pages email={demo ? null : session?.user.email ?? ''} leaveDemo={demo && import.meta.env.VITE_DEMO !== '1' ? () => setDemo(false) : undefined} />
     </QueryClientProvider></StoreContext>) }
-  else if (info) view = <Frame wide><a className="back" href="#/">Zurück zur Anmeldung</a><Suspense fallback={<p className="quiet">Wird geladen …</p>}><Info page={route} /></Suspense></Frame>
+  else if (info) view = <Frame wide><a className="back" href="#/">Zurück zur Anmeldung</a><Suspense fallback={<p className="quiet">Wird geladen …</p>}><Info page={route} id={sub} /></Suspense></Frame>
   else if (demo) view = <p className="center quiet">Demo wird geladen …</p>
   else if (!client) view = <Setup onDemo={() => setDemo(true)} />
   else if (session === undefined) view = <p className="center quiet">Wird geladen …</p>
@@ -88,6 +88,6 @@ function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => v
   return (
     <Shell page={page} id={id} leaveDemo={leaveDemo} access={access ?? null}><Catch at={`${page}/${id ?? ''}`}><Suspense fallback={<p className="center quiet">Wird geladen …</p>}>
       {page === 'portfolio' ? <Portfolio /> : page === 'charts' ? <Charts id={id} /> : page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'depots' ? <Depots /> : page === 'sparplaene' ? <Plans /> : page === 'import' ? <Import /> :
-        page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'admin' ? <Admin tab={id} /> : page === 'einstellungen' ? <Settings email={email} /> : INFO_PAGES.includes(page) ? <Info page={page} /> : <Overview />}
+        page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'admin' ? <Admin tab={id} /> : page === 'einstellungen' ? <Settings email={email} /> : INFO_PAGES.includes(page) ? <Info page={page} id={id} /> : <Overview />}
     </Suspense></Catch></Shell>)
 }

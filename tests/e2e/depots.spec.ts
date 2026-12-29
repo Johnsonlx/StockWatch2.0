@@ -122,6 +122,6 @@ test('CSV-Import in ein gewähltes Depot, Sicherung mit Depots, Konto und Sparpl
 test('Datenbank noch nicht erweitert: alles läuft wie in 5.4, neue Bereiche sagen, was fehlt', async ({ page }) => {
   const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 100]]); await sql(page, 'alter table public.depots rename to depots_weg')
   try {
-    await page.reload(); await expect(page.locator('.big')).toHaveText('2.000,00 €'); await goto(page, 'depots'); await expect(page.locator('main')).toContainText('Datenbank einmal erweitert'); await goto(page, 'sparplaene'); await expect(page.locator('main')).toContainText('Datenbank einmal erweitert')
+    await page.reload(); await expect(page.locator('.big')).toHaveText('2.000,00 €'); await goto(page, 'depots'); await expect(page.locator('main')).toContainText('einmal die Datenbank erweitern'); await goto(page, 'sparplaene'); await expect(page.locator('main')).toContainText('einmal die Datenbank erweitern')
   } finally { await sql(page, 'alter table public.depots_weg rename to depots') }
 })

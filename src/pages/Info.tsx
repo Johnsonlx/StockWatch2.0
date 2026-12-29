@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 import { usePublicInfo } from '../data/publicInfo'
+import { usePageTitle } from '../ui/title'
+import { Help } from './Help'
 
 /** Angaben zum Betreiber stehen nicht im Quelltext: Sie kommen aus dem Adminbereich, ersatzweise aus der GitHub-Variablen VITE_IMPRESSUM. */
 function Operator() {
@@ -34,19 +36,8 @@ const Notes = () => <><h1>Nutzungshinweise</h1>
   <section><h2>Testbetrieb</h2><p>StockWatch ist kostenlos und im Testbetrieb. Es kann zeitweise ausfallen, sich ändern oder eingestellt werden. Lade deshalb regelmäßig eine Sicherung herunter.</p></section>
   <section><h2>Dein Konto</h2><p>Gib dein Passwort nicht weiter und schalte am besten die Anmeldung in zwei Schritten ein. Einen Einladungscode gibst du nur nach Absprache weiter. Wer den Dienst überlastet oder missbraucht, kann gesperrt werden.</p></section></>
 
-const Help = () => <><h1>Hilfe und häufige Fragen</h1>
-  <section className="faq"><h2>Erste Schritte</h2>
-    <details open><summary>Wie fange ich an?</summary><p>Mit „Buchung erfassen“ trägst du einen Kauf ein. Hast du viele Buchungen, nimm den CSV-Import mit der Datei deiner Bank oder deines Brokers. Vor dem Übernehmen siehst du jede Zeile zur Kontrolle.</p></details>
-    <details><summary>Wie kommt StockWatch auf den Startbildschirm?</summary><p>iPhone: in Safari öffnen, auf Teilen tippen, dann „Zum Home-Bildschirm“. Android: im Menü des Browsers „App installieren“ oder „Zum Startbildschirm hinzufügen“.</p></details>
-    <details><summary>Kann ich StockWatch ohne Konto ansehen?</summary><p>Ja, mit „Demo ansehen“ auf der Anmeldeseite. Firmen und Kurse sind dort erfunden, gespeichert wird nichts.</p></details></section>
-  <section className="faq"><h2>Zahlen verstehen</h2>
-    <details><summary>Was ist der Unterschied zwischen Gewinn und Depotwert?</summary><p>Der Depotwert zeigt, was deine Aktien wert sind. Er steigt auch, wenn du nachkaufst. Der Gewinn zeigt, was du verdient hast: Kursgewinne, Verkäufe und Dividenden, abzüglich Gebühren und vor Steuern.</p></details>
-    <details><summary>Welche Stücke gelten bei einem Teilverkauf als verkauft?</summary><p>Die ältesten Stücke im selben Depot zuerst. Das heißt FIFO, „first in, first out“.</p></details>
-    <details><summary>Wie werden fremde Währungen umgerechnet?</summary><p>Mit dem Referenzkurs der Europäischen Zentralbank am Buchungstag. Hat deine Bank anders gerechnet, trägst du ihren Kurs bei der Buchung ein.</p></details>
-    <details><summary>Warum zeigt meine Bank etwas anderes?</summary><p>Häufige Gründe sind andere Börsenplätze und Uhrzeiten, fehlende Buchungen, ein nicht gebuchter Aktiensplit oder ein anderer Umrechnungskurs.</p></details></section>
-  <section className="faq"><h2>Kurse und Konto</h2>
-    <details><summary>Wie aktuell sind die Kurse?</summary><p>Je nach Börse etwa 15 Minuten verzögert. Das Datum steht beim Kurs. Den Zustand der Kursquellen zeigen die Einstellungen.</p></details>
-    <details><summary>Mein Handy ist weg. Was tun?</summary><p>Auf einem anderen Gerät anmelden und in den Einstellungen „Überall abmelden“ wählen. Kennt jemand dein Passwort, ändere es zusätzlich.</p></details>
-    <details><summary>Wie lösche ich meine Daten?</summary><p>In den Einstellungen unter „Alle Daten löschen“. Vorher wird eine Sicherung heruntergeladen. Für das Konto selbst genügt eine E-Mail, die Adresse steht im <a href="#/impressum">Impressum</a>.</p></details></section></>
-
-export const Info = ({ page }: { page: string }) => <div className="info">{page === 'impressum' ? <Imprint /> : page === 'datenschutz' ? <Privacy /> : page === 'hinweise' ? <Notes /> : <Help />}</div>
+const TITLES: Record<string, string> = { impressum: 'Impressum', datenschutz: 'Datenschutz', hinweise: 'Nutzungshinweise', hilfe: 'Hilfe' }
+export function Info({ page, id }: { page: string; id?: string | undefined }) {
+  usePageTitle(TITLES[page] ?? '')
+  return <div className={page === 'hilfe' ? 'info help' : 'info'}>{page === 'impressum' ? <Imprint /> : page === 'datenschutz' ? <Privacy /> : page === 'hinweise' ? <Notes /> : <Help key={id} id={id} />}</div>
+}

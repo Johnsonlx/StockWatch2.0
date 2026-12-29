@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { imprintGaps, imprintText, inviteLink, inviteState, parseImprint, type AdminCalls, type AdminSettings, type AdminUser, type Imprint, type Invite, type Status } from '../core/access'
+import { imprintGaps, imprintText, inviteLink, inviteState, NOTICES, noticeGaps, parseImprint, type AdminCalls, type AdminSettings, type AdminUser, type Imprint, type Invite, type Status } from '../core/access'
 import { day, moment, todayIso } from '../core/format'
 import { useAccess, useStore } from '../data/hooks'
 import { explain, noConnection } from '../data/store'
@@ -133,15 +133,18 @@ function EditUser({ u, onClose }: { u: AdminUser; onClose: () => void }) {
 
 function AdminOptions() { const q = useAdmin('admin_settings'); return <Loaded q={q}>{s => <OptionsForm s={s} />}</Loaded> }
 function OptionsForm({ s }: { s: AdminSettings }) {
-  const [open, setOpen] = useState(s.signup_open), [notice, setNotice] = useState(s.notice), [i, setI] = useState<Imprint>(() => parseImprint(s.imprint)), gaps = imprintGaps(i), empty = !imprintText(i), qc = useQueryClient()
+  const [open, setOpen] = useState(s.signup_open), [notice, setNotice] = useState(s.notice), [i, setI] = useState<Imprint>(() => parseImprint(s.imprint)), gaps = imprintGaps(i), empty = !imprintText(i), holes = noticeGaps(notice), qc = useQueryClient()
   const save = useAct<void>(async x => { await x.admin('admin_save_settings', { p_signup: open, p_notice: notice, p_imprint: imprintText(i) }); await qc.invalidateQueries({ queryKey: ['access'] }) }, 'Einstellungen gespeichert')
   const line = (k: keyof Imprint, label: string, auto: string, type = 'text') => <div className="field"><label htmlFor={'im' + k}>{label}</label><input id={'im' + k} type={type} maxLength={90} autoComplete={auto} value={i[k]} onChange={e => setI({ ...i, [k]: e.target.value })} /></div>
-  return <form className="stack" onSubmit={e => { e.preventDefault(); if (!save.isPending && (empty || !gaps.length)) save.mutate() }}>
+  return <form className="stack" onSubmit={e => { e.preventDefault(); if (!save.isPending && (empty || !gaps.length) && !holes.length) save.mutate() }}>
     <section><h2>Registrierung</h2><label className="check"><input type="checkbox" checked={open} onChange={e => setOpen(e.target.checked)} /> Neue Konten mit Einladung erlauben</label><p className="hint">Ausgeschaltet kann niemand ein Konto anlegen, auch nicht mit gültigem Link.</p></section>
-    <section><h2>Mitteilung an alle</h2><div className="field"><label htmlFor="mit">Text</label><textarea id="mit" rows={3} maxLength={400} value={notice} onChange={e => setNotice(e.target.value)} /></div><p className="hint">Steht bei allen angemeldeten Nutzern oben auf der Seite, zum Beispiel vor Wartungsarbeiten. Leer lassen, um sie zu entfernen.</p></section>
+    <section><h2>Mitteilung an alle <span className="quiet">(freiwillig)</span></h2><p>Steht als Balken oben auf jeder Seite, bei allen angemeldeten Nutzern und auch bei dir. Es wird keine E-Mail und keine Push-Nachricht verschickt.</p>
+      <div className="templates" role="group" aria-label="Vorlagen"><span className="quiet">Vorlage einsetzen:</span>{NOTICES.map(([n, t]) => <button key={n} type="button" onClick={() => setNotice(t)}>{n}</button>)}</div><div className="field"><label htmlFor="mit">Text</label><textarea id="mit" rows={3} maxLength={400} value={notice} onChange={e => setNotice(e.target.value)} /><p className="hint">{notice.length} von 400 Zeichen. {notice.trim() ? 'Zum Entfernen das Feld leeren und speichern.' : 'Leer heißt: Niemand sieht eine Mitteilung.'}</p></div>
+      {holes.length > 0 && <p className="hint error" role="alert">Bitte noch ausfüllen: {holes.join(', ')}</p>}
+      {notice.trim() !== '' && <><p className="quiet">So sehen es die Nutzer:</p><p className="demo-bar as-seen">{notice.trim()}</p>{notice.trim() !== s.notice && !holes.length && <p className="hint">Noch nicht gespeichert. Unten auf „Einstellungen speichern“ tippen.</p>}{notice.trim() !== '' && <p className="actions"><button type="button" onClick={() => setNotice('')}>Feld leeren</button></p>}</>}</section>
     <section><h2>Impressum</h2><div className="admin-form">{line('name', 'Vor- und Nachname', 'name')}{line('street', 'Straße und Hausnummer', 'street-address')}{line('city', 'PLZ und Ort', 'off')}{line('mail', 'E-Mail-Adresse', 'email', 'email')}{line('phone', 'Telefon (freiwillig)', 'tel', 'tel')}</div>
       {!empty && gaps.length > 0 && <p className="hint error" role="alert">Es fehlt noch: {gaps.join(', ')}.</p>}<p className="hint">Diese Angaben sind öffentlich, auch ohne Anmeldung. Sie erscheinen sofort im <a href="#/impressum">Impressum</a> und in der Datenschutzerklärung und haben Vorrang vor der Variablen in GitHub.</p></section>
-    <p className="actions"><button className="primary" disabled={save.isPending || (!empty && gaps.length > 0)}>Einstellungen speichern</button></p></form>
+    <p className="actions"><button className="primary" disabled={save.isPending || holes.length > 0 || (!empty && gaps.length > 0)}>Einstellungen speichern</button></p></form>
 }
 
 function System() {

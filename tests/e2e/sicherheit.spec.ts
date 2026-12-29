@@ -30,7 +30,7 @@ test.afterEach(async ({ page }) => { expect((page as Page & { errors: string[] }
 
 const META: [string, string, string, string, number | null, number][] = [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 100], ['SAP.DE', 'EUR', 'buy', '2025-02-03', 10, 150], ['SAP.DE', 'EUR', 'sell', '2025-03-03', 6, 180], ['SAP.DE', 'EUR', 'sell', '2025-04-07', 8, 200]]
 const codeFor = async (page: Page, secret: string) => (await (await page.request.get(`/__code?secret=${secret}`)).json()).code as string
-const enter = async (page: Page, secret: string) => { await page.getByLabel('Code', { exact: true }).fill(await codeFor(page, secret)); await page.getByRole('button', { name: 'Weiter' }).click(); await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible() }
+const enter = async (page: Page, secret: string) => { await page.getByLabel('Code', { exact: true }).fill(await codeFor(page, secret)); await page.getByRole('button', { name: 'Anmelden' }).click(); await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible() }
 const signIn = async (page: Page, email: string) => { await page.getByLabel('E-Mail').fill(email); await page.getByLabel('Passwort', { exact: true }).fill('ein-langes-passwort'); await page.getByRole('button', { name: 'Anmelden' }).click() }
 
 // Verkauf 1: 6*(180-100)=480 (80 %). Verkauf 2: 8*200 - (4*100+4*150) = 600 (60 %). Ohne Verkauf 1: 8*(200-100)=800.
@@ -66,7 +66,7 @@ test('Anmeldung in zwei Schritten: einrichten, anmelden, zweites Gerät, entfern
   const direct = await page.evaluate(async () => { const t = JSON.parse(Object.entries(localStorage).find(([k]) => k.includes('auth-token'))![1]).access_token, h = { apikey: 'sb_publishable_test', authorization: `Bearer ${t}`, 'content-type': 'application/json' }
     return [await (await fetch('/rest/v1/transactions?select=id', { headers: h })).json(), (await fetch('/functions/v1/market', { method: 'POST', headers: h, body: '{"action":"quotes","symbols":["SAP.DE"]}' })).status] })
   expect(direct).toEqual([[], 403])
-  await page.getByLabel('Code', { exact: true }).fill('000000'); await page.getByRole('button', { name: 'Weiter' }).click(); await expect(page.getByRole('alert')).toContainText('Der Code stimmt nicht')
+  await page.getByLabel('Code', { exact: true }).fill('000000'); await page.getByRole('button', { name: 'Anmelden' }).click(); await expect(page.getByRole('alert')).toContainText('Der Code stimmt nicht')
   await enter(page, secret); await goto(page, ''); await expect(page.locator('.big')).toContainText('€')
 
   // zweite App, dann beide entfernen

@@ -18,7 +18,7 @@ export function Push({ channel }: { channel: AlertChannel }) {
   const s = q.data?.server, here = s?.devices.find(d => d.endpoint === q.data!.here)
   return <section aria-labelledby="push"><h2 id="push">Push-Nachrichten</h2>
     {q.isPending ? <p className="quiet">Wird geladen …</p> : q.error ? <p className="error">{explain(q.error)}</p> : !s ? <p className="notice">{NOT_EXTENDED}</p> : <>
-      {s.key === null && <p className="notice">Push funktioniert, sobald der Kursdienst „market“ in Supabase aktualisiert ist. Bis dahin kommen Kursalarme per E-Mail.</p>}
+      {s.key === null && <p className="notice">Push funktioniert, sobald der Betreiber den Kursdienst „market“ aktualisiert hat. Bis dahin kommen Kursalarme per E-Mail.</p>}
       <h3>Wie sollen Kursalarme ankommen?</h3>
       <div className="segments small" role="group" aria-label="Benachrichtigung per">{WAYS.map(([k, l]) => <button key={k} aria-pressed={channel === k} disabled={offline || way.isPending || (k !== 'mail' && s.devices.length === 0 && channel !== k)} onClick={() => way.mutate(k)}>{l}</button>)}</div>
       <p className="hint">{s.devices.length === 0 ? 'Schalte zuerst auf mindestens einem Gerät Push ein.' : channel === 'push' ? 'Erreicht die Nachricht kein Gerät, kommt ersatzweise eine E-Mail, sofern eine Adresse hinterlegt ist.' : channel === 'both' ? 'Du bekommst beides.' : 'Push ist auf mindestens einem Gerät eingeschaltet, wird aber nicht genutzt. Wähle „Push“ oder „Beides“.'}</p>

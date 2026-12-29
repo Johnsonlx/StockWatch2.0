@@ -6,6 +6,7 @@ import { explain } from '../data/store'
 import { toast } from '../ui/basics'
 import { Logo } from '../ui/Shell'
 import { useRoute } from '../ui/route'
+import { usePageTitle } from '../ui/title'
 import { CodeInput } from '../ui/TwoStep'
 
 export const MIN = 10, MAX = 72 // mehr als 72 Zeichen verarbeitet Supabase nicht
@@ -35,6 +36,7 @@ export function Auth({ onDemo }: { onDemo: () => void }) {
   const [page, code = ''] = useRoute(), invited = SIGNUP && page === 'einladung' && /^[A-Za-z0-9-]{8,20}$/.test(code), closed = usePublicInfo()?.signup_open === false
   const [mode, setMode] = useState<'in' | 'up' | 'reset'>(invited ? 'up' : 'in'), [email, setEmail] = useState(''), [pass, setPass] = useState(''), [invite, setInvite] = useState(invited ? code.toUpperCase() : ''), [busy, setBusy] = useState(false), [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const title = { in: 'Anmelden', up: 'Konto anlegen', reset: 'Passwort zurücksetzen' }[mode]
+  usePageTitle(title)
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setMsg(null)
     const back = location.origin + location.pathname
@@ -49,7 +51,7 @@ export function Auth({ onDemo }: { onDemo: () => void }) {
     } catch (x) { setMsg({ ok: false, text: explain(x) }) } finally { setBusy(false) }
   }
   const sw = (m: typeof mode) => { setMode(m); setMsg(null) }
-  return <Frame><h1>{title}</h1>{mode === 'up' && closed && <p className="notice">Die Registrierung ist zurzeit geschlossen.</p>}<form onSubmit={submit}>
+  return <Frame><h1>{title}</h1><p className="intro">{{ in: 'Dein Depot im Blick: Wert, Gewinn, Dividenden und Kursalarme an einem Ort.', up: 'Du brauchst eine E-Mail-Adresse, ein Passwort und deinen Einladungscode.', reset: 'Gib deine E-Mail-Adresse ein. Du bekommst einen Link, mit dem du ein neues Passwort festlegst.' }[mode]}</p>{mode === 'up' && closed && <p className="notice">Die Registrierung ist zurzeit geschlossen.</p>}<form onSubmit={submit}>
     <div className="field"><label htmlFor="em">E-Mail</label><input id="em" type="email" required autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} /></div>
     {mode === 'up' && <NewPasswordField id="pw" value={pass} onChange={v => { setPass(v); setMsg(null) }} />}
     {mode === 'up' && <><div className="field"><label htmlFor="inv">Einladungscode</label><input id="inv" autoComplete="off" autoCapitalize="characters" spellCheck={false} placeholder="ABCD-1234-EF56" value={invite} onChange={e => { setInvite(e.target.value); setMsg(null) }} /><p className="hint">Den Code bekommst du vom Betreiber. Ohne Code kannst du die Demo ansehen.</p></div>
@@ -57,16 +59,19 @@ export function Auth({ onDemo }: { onDemo: () => void }) {
     {mode === 'in' && <div className="field"><label htmlFor="pw">Passwort</label><input id="pw" type="password" required autoComplete="current-password" value={pass} onChange={e => setPass(e.target.value)} /></div>}
     {msg && <p role="alert" className={msg.ok ? 'notice' : 'hint error'}>{msg.text}</p>}
     <button className="primary" disabled={busy}>{busy ? 'Einen Moment …' : { in: 'Anmelden', up: 'Konto anlegen', reset: 'Link anfordern' }[mode]}</button></form>
-    <p className="actions">{mode !== 'in' && <button className="link" onClick={() => sw('in')}>Zur Anmeldung</button>}{SIGNUP && !closed && mode !== 'up' && <button className="link" onClick={() => sw('up')}>Konto anlegen</button>}{mode === 'in' && <button className="link" onClick={() => sw('reset')}>Passwort vergessen</button>}<button className="link" onClick={onDemo}>Demo ansehen</button></p></Frame>
+    <p className="actions">{mode !== 'in' && <button className="link" onClick={() => sw('in')}>Zur Anmeldung</button>}{SIGNUP && !closed && mode !== 'up' && <button className="link" onClick={() => sw('up')}>Konto anlegen</button>}{mode === 'in' && <button className="link" onClick={() => sw('reset')}>Passwort vergessen</button>}</p>
+    <div className="try"><p><b>Erst einmal umsehen?</b> Die Demo zeigt alles mit erfundenen Firmen und Kursen, ohne Konto.</p><button onClick={onDemo}>Demo ansehen</button></div></Frame>
 }
 export function NewPassword({ done }: { done: () => void }) {
   const [pass, setPass] = useState(''), [err, setErr] = useState('')
+  usePageTitle('Neues Passwort')
   return <Frame><h1>Neues Passwort</h1><form onSubmit={async e => { e.preventDefault(); if (!passwordOk(pass)) return setErr(`Das Passwort muss ${MIN} bis ${MAX} Zeichen lang sein.`); const { error } = await client!.auth.updateUser({ password: pass }); if (error) setErr(explain(error)); else { toast('Passwort geändert'); done() } }}>
     <NewPasswordField id="np" value={pass} onChange={v => { setPass(v); setErr('') }} />{err && <p role="alert" className="hint error">{err}</p>}<button className="primary">Passwort speichern</button></form></Frame>
 }
 /** Zweiter Schritt der Anmeldung. Ohne gültigen Code gibt die Datenbank keine Zeile heraus. */
 export function CodeStep({ email }: { email: string }) {
   const [code, setCode] = useState(''), [busy, setBusy] = useState(false), [err, setErr] = useState('')
+  usePageTitle('Code eingeben')
   async function submit(e: FormEvent) {
     e.preventDefault(); setBusy(true); setErr('')
     try {
@@ -81,7 +86,7 @@ export function CodeStep({ email }: { email: string }) {
   return <Frame><h1>Code eingeben</h1><p>Öffne deine Authenticator-App und gib den sechsstelligen Code für StockWatch ein.</p><form onSubmit={submit}>
     <div className="field"><label htmlFor="code">Code</label><CodeInput id="code" value={code} onChange={v => { setCode(v); setErr('') }} /></div>
     {err && <p role="alert" className="hint error">{err}</p>}
-    <button className="primary" disabled={busy || code.length !== 6}>{busy ? 'Einen Moment …' : 'Weiter'}</button></form>
-    <details><summary>Handy verloren?</summary><p className="hint">Nimm den Code vom zweiten eingerichteten Gerät. Oder trage den Schlüssel, den du beim Einrichten aufbewahrt hast, in eine neue Authenticator-App ein. Hast du beides nicht, entfernst du den Code in deinem Supabase-Projekt. Die Schritte stehen in <code>docs/EINRICHTUNG.md</code>, Abschnitt 7.</p></details>
+    <button className="primary" disabled={busy || code.length !== 6}>{busy ? 'Einen Moment …' : 'Anmelden'}</button></form>
+    <details><summary>Handy verloren?</summary><p className="hint">Nimm den Code vom zweiten eingerichteten Gerät. Oder trage den Schlüssel, den du beim Einrichten aufbewahrt hast, in eine neue Authenticator-App ein. Hast du beides nicht, wende dich an den Betreiber. Seine Adresse steht im <a href="#/impressum">Impressum</a>. (Als Betreiber: <code>docs/EINRICHTUNG.md</code>, Abschnitt 7.)</p></details>
     <p className="actions"><span className="quiet">{email}</span><button className="link" onClick={() => void signOut()}>Abmelden</button></p></Frame>
 }

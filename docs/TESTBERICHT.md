@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 29. Dezember 2026, Version 5.14, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
+Stand 29. Dezember 2026, Version 5.15, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 231 | 0 |
+| Rechenkern, Import, Anbieterformate | 235 | 0 |
 | Datenbank auf echtem PostgreSQL | 94 | 0 |
-| Browser (Chromium) | 107 | 0 |
-| **Summe** | **432** | **0** |
+| Browser (Chromium) | 113 | 0 |
+| **Summe** | **442** | **0** |
 
-Der Browserlauf umfasst 102 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 102 Tests am Desktop, in WebKit alle 107. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 108 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. In Firefox laufen dieselben 108 Tests am Desktop, in WebKit alle 113. Ausgelassen ist dort jeweils einer: Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 
@@ -43,6 +43,7 @@ Der Browserlauf umfasst 102 verschiedene Tests. Fünf davon laufen zweimal, mit 
 | Automatische Sicherung | erfolgreich getestet | echter Zeitplaner, gleicher Inhalt wie die Datei, höchstens acht, leeres Depot, Vorschau, Erinnerung |
 | Mobile Ansicht | in Chromium getestet | 18 Bildschirmgrößen auf 11 Seiten, dazu 11 Größen in WebKit |
 | Design | erfolgreich getestet | Kontrast aller Texte nach WCAG AA in allen drei Designs, Helligkeitsstufen, eigene Dashboard-Farbe je Design, Umschalten und Speichern, Folgen der Geräteeinstellung, Einblenden nur einmal, keine Animation bei „Bewegung reduzieren“, Chartwechsel im Mittel rund 50 ms |
+| Bedienung und Verständlichkeit (5.15) | erfolgreich getestet | jeder Knopf auf 16 Seiten am PC (143) und am Smartphone (154) bewirkt etwas, jeder Dialog schließt mit Escape und gibt den Fokus zurück, alle internen Links führen zu einer Seite mit eigenem Titel, Hilfe mit Suche und Tastatur auf 320 px, Hinweis bei breiten Tabellen, Vorlagen für die Mitteilung an alle. Automatische Prüfung mit axe-core (WCAG 2.2 AA) auf 19 Seiten in zwei Größen ohne Fund, von Hand gestartet |
 | Adminbereich (5.14) | erfolgreich getestet, Anmeldedienst nachgebildet | jede der elf Funktionen ohne Adminrolle, ohne Code, mit altem Code und ohne Anmeldung abgelehnt; keine Selbstvergabe von Rechten; nur lesen, gesperrt, abgelaufen; Passwort setzen, Konto löschen samt aller Daten; Einladungslink; Impressum; drei Designs bis 320 px |
 | Tester und Informationen (5.13) | erfolgreich getestet, Anmeldedienst nachgebildet | Einladungscode gültig, falsch, fehlend, abgelaufen, verbraucht und gleichzeitig benutzt, Codes für Nutzer unlesbar, vier Seiten ohne Anmeldung auf 320 px, Märkte in Punkten |
 | Schutz der Seite (5.12) | erfolgreich getestet | eingeschleustes Skript, fremdes Skript und Senden an fremde Server werden gesperrt, 13 Bereiche ohne eigenen Verstoß, kein Start im fremden Rahmen, überall abmelden mit zwei Geräten, Mengengrenzen, Grenze im Kursdienst, ältere Datenbank |
@@ -55,6 +56,8 @@ Der Browserlauf umfasst 102 verschiedene Tests. Fünf davon laufen zweimal, mit 
 4. Fehlermeldungen lagen verdeckt hinter offenen Dialogen
 5. Buchungsformular direkt nach dem Start geöffnet: Das Speichern konnte mit einer unverständlichen Meldung scheitern, weil das Depot noch nicht geladen war (5.8, gebucht wurde dabei nichts)
 6. Ein Fondsanteil für 12,69 € ohne Kursverlauf ließ im Diagramm vier Jahre ausfallen (5.10)
+7. Nach dem Schließen eines Dialogs ging der Fokus verloren, mit der Tastatur begann man wieder ganz oben (5.15)
+8. Breite Tabellen waren am Smartphone abgeschnitten, ohne Hinweis auf weitere Spalten (5.15)
 
 Nach jeder Korrektur liefen die betroffenen Tests erneut, am Ende alle.
 

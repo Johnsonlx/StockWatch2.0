@@ -1,3 +1,5 @@
+import { Scroll } from '../ui/Scroll'
+import { usePageTitle } from '../ui/title'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
@@ -22,6 +24,7 @@ export function Security({ id }: { id: string }) {
   const [gone, setGone] = useState<Transaction | 'all' | null>(null)
   const delAll = useSave<string>((s, x) => s.deleteSecurity(x), 'Aktie mit allen Buchungen gelöscht')
   const symbol = p?.security.symbol ?? ''
+  usePageTitle(p ? p.security.name : 'Aktie')
   // Für die Split-Prüfung; der Kursverlauf darunter lädt seine Daten selbst.
   const first = p?.transactions.length ? sortTx(p.transactions)[0]!.trade_date : d.today
   const h = useQuery({ queryKey: ['splits', symbol, first], queryFn: () => store.history([symbol], first), enabled: !!symbol, staleTime: 3_600_000 })
@@ -51,13 +54,13 @@ export function Security({ id }: { id: string }) {
       <SplitNotice missing={splits} single />
       <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2>
         <StockChart security={s} position={p} quote={p.quote} today={d.today} /></section>
-      {held.length > 0 && <section aria-labelledby="jedepot"><h2 id="jedepot">Bestand je Depot</h2><div className="scroll"><table><thead><tr><th>Depot</th><th className="r">Stück</th><th className="r">Kaufwert</th><th className="r">Wert</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{held.map(({ x, l: own }) => { const v = p.value ? p.value.mul(own.quantity).div(l.quantity) : null; return <tr key={x.id}><td>{x.name}</td><td className="r">{qty(own.quantity)}</td><td className="r">{eur(own.cost)}</td><td className="r"><Value v={v} pricing={d.pricing} /></td><td className="r"><Gain v={v ? v.sub(own.cost) : null} /></td></tr> })}</tbody></table></div>
+      {held.length > 0 && <section aria-labelledby="jedepot"><h2 id="jedepot">Bestand je Depot</h2><Scroll label="Bestand je Depot"><table><thead><tr><th>Depot</th><th className="r">Stück</th><th className="r">Kaufwert</th><th className="r">Wert</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{held.map(({ x, l: own }) => { const v = p.value ? p.value.mul(own.quantity).div(l.quantity) : null; return <tr key={x.id}><td>{x.name}</td><td className="r">{qty(own.quantity)}</td><td className="r">{eur(own.cost)}</td><td className="r"><Value v={v} pricing={d.pricing} /></td><td className="r"><Gain v={v ? v.sub(own.cost) : null} /></td></tr> })}</tbody></table></Scroll>
         {d.active.length > 1 && <p className="actions"><button onClick={() => setForm({ kind: 'transfer' })}>In ein anderes Depot übertragen</button></p>}</section>}
       {l.lots.length > 0 && <section aria-labelledby="lots"><h2 id="lots">Offene Käufe</h2><p className="hint">In dieser Reihenfolge werden Stücke beim nächsten Verkauf verbraucht{split && ', jeweils innerhalb eines Depots'}.</p>
-        <div className="scroll"><table><thead><tr><th>Gekauft am</th><th className="r">Noch offen</th><th className="r">Kaufkurs</th><th className="r">Kaufwert</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{l.lots.map(x => {
+        <Scroll label="Offene Käufe"><table><thead><tr><th>Gekauft am</th><th className="r">Noch offen</th><th className="r">Kaufkurs</th><th className="r">Kaufwert</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{l.lots.map(x => {
           const v = p.value ? p.value.mul(x.quantity).div(l.quantity).sub(x.cost) : null
           return <tr key={x.txId + x.depotId}><td>{day(x.date)}{split && <small className="quiet"> {place(x.depotId)}</small>}</td><td className="r">{qty(x.quantity)}{!x.quantity.eq(x.boughtQuantity) && <small> von {qty(x.boughtQuantity)}</small>}</td><td className="r">{money(x.price, x.currency)}</td><td className="r">{eur(x.cost)}</td><td className="r"><Gain v={v} p={v && x.cost.gt(0) ? v.div(x.cost).mul(100) : null} /></td></tr>
-        })}</tbody></table></div></section>}
+        })}</tbody></table></Scroll></section>}
       <section aria-labelledby="buch"><h2 id="buch">Buchungen</h2>
         {p.transactions.length === 0 ? <p className="placeholder">Noch keine Buchungen zu dieser Aktie.</p> :
           <ul className="entries">{sortTx(p.transactions).reverse().map(t => { const tr = l.trades.find(x => x.txId === t.id); return <li key={t.id}>

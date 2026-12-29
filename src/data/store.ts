@@ -77,7 +77,7 @@ export interface Store {
 }
 
 export class AppError extends Error {}
-export const NOT_EXTENDED = 'Dafür muss die Datenbank einmal erweitert werden (neueste Dateien aus „supabase/migrations“ im SQL-Editor ausführen).'
+export const NOT_EXTENDED = 'Diese Funktion ist noch nicht eingerichtet. Der Betreiber muss dafür einmal die Datenbank erweitern (neueste Dateien aus „supabase/migrations“).'
 
 /** Keine Verbindung? Jeder Browser meldet das anders; Safari zum Beispiel mit „Load failed“ oder „The network connection was lost“. */
 export function noConnection(e: unknown): boolean {
@@ -113,11 +113,11 @@ export function explain(e: unknown): string {
   if (/password/i.test(m) && /short|least|weak/i.test(m)) return 'Das Passwort ist zu kurz oder zu einfach.'
   if (x?.code === '23505' && m.includes('depots_name')) return 'Ein Depot mit diesem Namen gibt es schon.'
   if (/rate limit/i.test(m)) return 'Zu viele Versuche. Bitte einige Minuten warten.'
-  if (/signups? not allowed|signup.*disabled/i.test(m)) return 'Neue Konten sind in diesem Projekt abgeschaltet.'
+  if (/signups? not allowed|signup.*disabled/i.test(m)) return 'Die Registrierung ist zurzeit geschlossen.'
   if (/jwt|not authenticated/i.test(m) || x?.code === '42501') return 'Die Anmeldung ist abgelaufen. Bitte neu anmelden.'
   if (m.startsWith('Höchstens ')) return `Nicht gespeichert: ${m}` // Mengengrenzen der Datenbank
-  if (x?.code === '23514' || x?.code === '22P02') return 'Nicht gespeichert: Mindestens ein Wert ist unzulässig.'
+  if (x?.code === '23514' || x?.code === '22P02') return 'Nicht gespeichert: Ein Wert ist zu groß, zu lang oder hat das falsche Format. Bitte die Eingaben prüfen.'
   if (x?.code === 'PGRST202' || x?.code === 'PGRST204' || (/user_settings|tax_years|alerts|depots|cash_entries|savings_plans|plan_runs/.test(m) && (x?.code === '42P01' || x?.code === 'PGRST205'))) return NOT_EXTENDED
-  if (x?.code === '42P01' || x?.code === 'PGRST205') return 'Die Datenbank ist noch nicht eingerichtet. Bitte die Migration ausführen (siehe docs/EINRICHTUNG.md).'
-  return `Fehler: ${m}`
+  if (x?.code === '42P01' || x?.code === 'PGRST205') return 'Die Datenbank ist noch nicht eingerichtet. Die Schritte für den Betreiber stehen in docs/EINRICHTUNG.md.'
+  return `Das hat nicht geklappt. Bitte noch einmal versuchen. Technische Meldung: ${m}`
 }

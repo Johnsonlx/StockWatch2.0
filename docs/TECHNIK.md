@@ -128,7 +128,7 @@ Zeilen, die nur zusammen einen Sinn ergeben, deutet `settle()`: Umzug zwischen V
 
 - **Registrierung:** Supabase ruft vor jedem neuen Konto `check_invite` auf. Codes liegen nur als Prüfwert in `invite_codes`. Im Dashboard angelegte Konten laufen nicht über diese Prüfung.
 - **Suchmaschinen:** `noindex` steht in `index.html`. Eine `robots.txt` wirkt in einem Unterordner nicht.
-- **Öffentliche Seiten:** Impressum, Datenschutz, Nutzungshinweise und Hilfe in `src/pages/Info.tsx`, auch ohne Anmeldung. Ändert sich, was gespeichert oder an wen übermittelt wird, muss die Datenschutzseite mitgeändert werden.
+- **Öffentliche Seiten:** Impressum, Datenschutz, Nutzungshinweise in `src/pages/Info.tsx`, die Hilfe in `src/pages/Help.tsx` mit den Texten aus `src/core/faq.ts`, auch ohne Anmeldung. Ändert sich, was gespeichert oder an wen übermittelt wird, muss die Datenschutzseite mitgeändert werden.
 - **Märkte im Fußbereich:** `src/core/markets.ts`. Indizes in Punkten, ohne Kauf, Beobachten und Alarm.
 
 **Adminbereich (ab 5.14):**

@@ -9,7 +9,7 @@ import { chartPath } from './Charts'
 import { TransactionForm } from '../ui/TransactionForm'
 
 export function Watchlist({ tab = '' }: { tab?: string }) {
-  return <><nav className="subnav" aria-label="Watchlist und Alarme">{[['', 'Beobachtete Aktien'], ['alarme', 'Kursalarme']].map(([k, l]) => <a key={k} href={`#/watchlist${k && '/' + k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>{tab === 'alarme' ? <Alerts /> : <Watched />}</>
+  return <><nav className="subnav" aria-label="Watchlist und Alarme">{[['', 'Watchlist'], ['alarme', 'Kursalarme']].map(([k, l]) => <a key={k} href={`#/watchlist${k && '/' + k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>{tab === 'alarme' ? <Alerts /> : <Watched />}</>
 }
 function Watched() {
   const d = useDepot(), [adding, setAdding] = useState(false), [buying, setBuying] = useState<Security | null>(null), [pending, setPending] = useState<SecurityDraft | null>(null)

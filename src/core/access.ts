@@ -35,3 +35,13 @@ export function imprintGaps(i: Imprint): string[] {
   const sample = /^(vor- und nachname|name|straße( und hausnummer)?|plz( und ort)?|ort|plz ort|e-mail(-adresse)?)$/i, ok = (v: string) => v.trim() !== '' && !sample.test(v.trim())
   return [...(ok(i.name) ? [] : ['Name']), ...(ok(i.street) && /\d/.test(i.street) ? [] : ['Straße und Hausnummer']), ...(/\d{4,5}\s+\S/.test(i.city) ? [] : ['Postleitzahl und Ort']), ...(/^\S+@\S+\.\S+$/.test(i.mail.trim()) ? [] : ['E-Mail-Adresse'])]
 }
+
+/** Vorlagen für die Mitteilung an alle. Eckige Klammern sind Lücken, die vor dem Speichern gefüllt werden müssen. */
+export const NOTICES: [string, string][] = [
+  ['Testphase', 'Willkommen in der Testphase von StockWatch. Kurse können verzögert sein oder fehlen. Bitte sichere deine Buchungen regelmäßig in den Einstellungen. Fehler und Wünsche gern direkt an mich.'],
+  ['Wartung', 'Am [Datum] von [Uhrzeit] bis [Uhrzeit] Uhr wird StockWatch gewartet und ist zeitweise nicht erreichbar. Deine Buchungen bleiben erhalten.'],
+  ['Störung', 'Zurzeit werden Kurse verspätet oder gar nicht geladen. Ich arbeite daran. Deine Buchungen sind nicht betroffen.'],
+  ['Neue Version', 'StockWatch hat neue Funktionen: [Was ist neu?]. Lade die Seite neu, falls du sie noch nicht siehst.'],
+]
+/** Noch nicht gefüllte Lücken einer Vorlage */
+export const noticeGaps = (t: string) => t.match(/\[[^\]]+\]/g) ?? []

@@ -1,3 +1,4 @@
+import { Scroll } from '../ui/Scroll'
 import { useMemo, useState } from 'react'
 import { csvNum, toCsv } from '../core/csv'
 import { day, eur, eurSigned, money, num, pct, pctSigned, qty } from '../core/format'
@@ -11,7 +12,7 @@ import { Allowance } from './Allowance'
 import { Dividends } from './Dividends'
 import { Report } from './Report'
 
-const TABS = [['', 'Trades'], ['dividenden', 'Dividenden'], ['freibetrag', 'Freibetrag'], ['bericht', 'Bericht']] as const
+const TABS = [['', 'Trades'], ['dividenden', 'Dividenden'], ['freibetrag', 'Freibetrag'], ['bericht', 'Jahresbericht']] as const
 export function Analysis({ tab = '' }: { tab?: string }) {
   const d = useDepot()
   if (!d.depot.data) return <Loading d={d} />
@@ -50,8 +51,8 @@ function Sales() {
           <Fact label="Rendite pro Jahr" hint={shifted ? 'nur für alle Depots zusammen, weil hier Stücke übertragen wurden' : 'interner Zinsfuß, gesamtes Depot seit Beginn'}>{total == null ? <span className="quiet">{shifted ? '–' : 'ab 1 Jahr Laufzeit'}</span> : <Percent v={total} />}</Fact>
         </dl></section>
       <section aria-labelledby="zeit"><h2 id="zeit">Realisiertes Ergebnis je {unit === 'year' ? 'Jahr' : 'Monat'}</h2><BarChart sensitive bars={bars} head={[unit === 'year' ? 'Jahr' : 'Monat', 'Realisiert', 'Dividenden']} label={`Realisiertes Ergebnis je ${unit === 'year' ? 'Jahr' : 'Monat'}, Summe ${eurSigned(s.profit)}`} /></section>
-      <section aria-labelledby="aktien"><h2 id="aktien">Nach Aktie</h2><div className="scroll"><table><thead><tr><th>Aktie</th><th className="r">Realisiert</th><th className="r">Rendite</th><th className="r">Verkäufe</th><th className="r">Gewinnquote</th><th className="r">Kaufwert</th><th className="r">Dividenden</th></tr></thead>
-        <tbody>{bySec.map(x => <tr key={x.sec.id}><td><a href={`#/aktie/${x.sec.id}`}>{x.sec.name}</a></td><td className="r"><Gain v={x.s.profit} /></td><td className="r"><Percent v={x.s.roi} /></td><td className="r">{x.s.count}</td><td className="r">{pct(x.s.winRate, 0)}</td><td className="r">{eur(x.s.cost)}</td><td className="r">{eur(x.div)}</td></tr>)}</tbody></table></div></section>
+      <section aria-labelledby="aktien"><h2 id="aktien">Nach Aktie</h2><Scroll label="Nach Aktie"><table><thead><tr><th>Aktie</th><th className="r">Realisiert</th><th className="r">Rendite</th><th className="r">Verkäufe</th><th className="r">Gewinnquote</th><th className="r">Kaufwert</th><th className="r">Dividenden</th></tr></thead>
+        <tbody>{bySec.map(x => <tr key={x.sec.id}><td><a href={`#/aktie/${x.sec.id}`}>{x.sec.name}</a></td><td className="r"><Gain v={x.s.profit} /></td><td className="r"><Percent v={x.s.roi} /></td><td className="r">{x.s.count}</td><td className="r">{pct(x.s.winRate, 0)}</td><td className="r">{eur(x.s.cost)}</td><td className="r">{eur(x.div)}</td></tr>)}</tbody></table></Scroll></section>
       <section aria-labelledby="trades"><div className="bar-head"><h2 id="trades">Einzelne Verkäufe</h2><div className="filters">
         <select aria-label="Aktie" value={who} onChange={e => setWho(e.target.value)}><option value="all">Alle Aktien</option>{bySec.filter(x => x.s.count).map(x => <option key={x.sec.id} value={x.sec.id}>{x.sec.name}</option>)}</select>
         <select aria-label="Ergebnis" value={result} onChange={e => setResult(e.target.value)}><option value="all">Alle Ergebnisse</option><option value="win">Nur Gewinne</option><option value="loss">Nur Verluste</option></select>

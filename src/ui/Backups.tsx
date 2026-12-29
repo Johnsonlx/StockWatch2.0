@@ -21,7 +21,7 @@ export function BackupReminder() {
   const d = useDepot(), extras = useExtras(), store = useStore(), save = useBackupFile()
   if (store.demo || !extras.data || !backupDue(extras.data.prefs, d.transactions, d.today)) return null
   const last = extras.data.prefs.backupFile
-  return <p className="notice">{last ? `Deine letzte heruntergeladene Sicherung ist vom ${day(last)}.` : 'Du hast noch keine Sicherung heruntergeladen.'} Die Datei schützt deine Buchungen auch dann, wenn dein Supabase-Projekt ausfällt oder gelöscht wird. <button className="link" onClick={() => save()}>Jetzt herunterladen</button> <button className="link" onClick={() => void store.savePrefs({ backupLater: d.today }).then(() => extras.refetch(), e => toast(explain(e), 'error'))}>In einem Monat erinnern</button></p>
+  return <p className="notice">{last ? `Deine letzte heruntergeladene Sicherung ist vom ${day(last)}.` : 'Du hast noch keine Sicherung heruntergeladen.'} Die Datei schützt deine Buchungen auch dann, wenn die Datenbank ausfällt oder gelöscht wird. <button className="link" onClick={() => save()}>Jetzt herunterladen</button> <button className="link" onClick={() => void store.savePrefs({ backupLater: d.today }).then(() => extras.refetch(), e => toast(explain(e), 'error'))}>In einem Monat erinnern</button></p>
 }
 
 export function Backups() {
@@ -39,7 +39,7 @@ export function Backups() {
     {q.error ? <p className="error">{explain(q.error)}</p> : q.isPending ? <p className="quiet">Wird geladen …</p> : !q.data ? <p className="notice">{NOT_EXTENDED}</p> : <>
       {q.data.backups.length ? <ul className="entries">{q.data.backups.map(b => <li key={b.id}><div><b>{moment(b.created_at)}</b><p className="quiet">{count(b.transactions, 'Buchung', 'Buchungen')}, {count(b.securities, 'Aktie', 'Aktien')}, {num(Math.max(1, b.bytes / 1024), 0, 0)} KB</p></div>
         <div className="row-actions"><button className="link" disabled={busy} onClick={() => void open(() => store.backup(b.id), x => download(`stockwatch-sicherung-${b.created_at.slice(0, 10)}.json`, JSON.stringify(x, null, 1), 'application/json'))}>Herunterladen</button><button className="link" disabled={busy} onClick={() => void open(() => store.backup(b.id), setPlan)}>Wiederherstellen</button></div></li>)}</ul> : <p className="hint">Noch keine. Die erste entsteht am nächsten Sonntag, sobald Aktien im Depot sind.</p>}
-      <p className="hint">Jeden Sonntag entsteht eine Sicherung, die letzten acht bleiben erhalten. Sie liegen im selben Supabase-Projekt wie deine Daten. Geht das Projekt verloren, sind auch sie weg. Lade deshalb zusätzlich regelmäßig eine Datei herunter.</p></>}
+      <p className="hint">Jeden Sonntag entsteht eine Sicherung, die letzten acht bleiben erhalten. Sie liegen in derselben Datenbank wie deine Daten. Geht sie verloren, sind auch die Sicherungen weg. Lade deshalb zusätzlich regelmäßig eine Datei herunter.</p></>}
     {plan && <Restore b={plan} onClose={() => setPlan(null)} />}
   </section>
 }

@@ -53,9 +53,9 @@ export function Alerts() {
     </>)
 }
 function Monitor({ lastRun, result }: { lastRun: string | null; result: string | null }) {
-  if (!lastRun) return <p className="notice">Die automatische Prüfung ist noch nicht eingerichtet. Alarme lösen erst aus, wenn der Zeitplan in Supabase läuft (Datei „alarme-einschalten.sql“).</p>
+  if (!lastRun) return <p className="notice">Die automatische Prüfung ist noch nicht eingerichtet. Alarme lösen erst aus, wenn der Betreiber den Zeitplan eingeschaltet hat (Datei „alarme-einschalten.sql“).</p>
   // Über Wochenende und Feiertage ruht der Zeitplan höchstens gut drei Tage
-  if (Date.now() - Date.parse(lastRun) > 80 * 3_600_000) return <p className="notice">Die letzte automatische Prüfung war am {moment(lastRun)}. Der Zeitplan scheint nicht mehr zu laufen. Bitte in Supabase prüfen.</p>
+  if (Date.now() - Date.parse(lastRun) > 80 * 3_600_000) return <p className="notice">Die letzte automatische Prüfung war am {moment(lastRun)}. Der Zeitplan scheint nicht mehr zu laufen. Bitte dem Betreiber Bescheid geben.</p>
   return <p className="hint">Zuletzt automatisch geprüft: {moment(lastRun)}{result && ` (${result})`}</p>
 }
 function Address({ email }: { email: string | null }) {

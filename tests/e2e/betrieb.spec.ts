@@ -107,9 +107,9 @@ test('Push: einschalten, Test, Alarm nur per Push, Ersatz per E-Mail, ausschalte
 test('Kursdienst oder Datenbank noch vor 5.8: Hinweis statt Fehler, E-Mail-Alarme bleiben', async ({ page }) => {
   await device(page); await login(page)
   await page.route('**/functions/v1/market', async r => (r.request().postDataJSON()?.action === 'push-key' ? r.fulfill({ status: 400, json: { error: 'Unbekannte Aktion' } }) : r.continue()))
-  await goto(page, 'watchlist/alarme'); const box = page.locator('section[aria-labelledby=push]'); await expect(box).toContainText('sobald der Kursdienst'); await expect(box.getByRole('button', { name: 'Hier einschalten' })).toHaveCount(0)
+  await goto(page, 'watchlist/alarme'); const box = page.locator('section[aria-labelledby=push]'); await expect(box).toContainText('sobald der Betreiber den Kursdienst'); await expect(box.getByRole('button', { name: 'Hier einschalten' })).toHaveCount(0)
   await page.route('**/rest/v1/{push_subscriptions,client_errors}*', r => r.fulfill({ status: 404, json: { code: 'PGRST205', message: 'not found' } }))
-  await page.reload(); await expect(box).toContainText('Datenbank einmal erweitert'); await goto(page, 'einstellungen'); await page.getByText('Einträge anzeigen').click(); await expect(page.locator('section[aria-labelledby=fehler]')).toContainText('Datenbank einmal erweitert')
+  await page.reload(); await expect(box).toContainText('einmal die Datenbank erweitern'); await goto(page, 'einstellungen'); await page.getByText('Einträge anzeigen').click(); await expect(page.locator('section[aria-labelledby=fehler]')).toContainText('einmal die Datenbank erweitern')
 })
 test('iPhone im Browser: Anleitung für den Startbildschirm ist aufgeklappt', async ({ browser, browserName }) => {
   const c = await browser.newContext({ serviceWorkers: 'block', userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1', viewport: { width: 390, height: 844 }, ...(browserName === 'firefox' ? {} : { isMobile: true, hasTouch: true }) }), page = await c.newPage()

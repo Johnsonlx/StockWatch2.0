@@ -1,3 +1,4 @@
+import { Scroll } from './Scroll'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { day, isPrivate, num } from '../core/format'
 
@@ -117,7 +118,7 @@ const monthEnds = (p: LinePoint[]) => p.filter((x, i) => p[i + 1]?.date.slice(0,
 
 function AsTable({ head, rows, note }: { head: string[]; rows: () => string[][]; note?: string }) {
   const [open, setOpen] = useState(false)
-  return <details className="as-table" onToggle={e => setOpen(e.currentTarget.open)}><summary>Als Tabelle</summary>{open && <div className="scroll"><table><caption>{note}</caption><thead><tr>{head.map((h, i) => <th key={h} className={i ? 'r' : ''}>{h}</th>)}</tr></thead><tbody>{rows().map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j ? 'r' : ''}>{c}</td>)}</tr>)}</tbody></table></div>}</details>
+  return <details className="as-table" onToggle={e => setOpen(e.currentTarget.open)}><summary>Als Tabelle</summary>{open && <Scroll label="Werte als Tabelle"><table><caption>{note}</caption><thead><tr>{head.map((h, i) => <th key={h} className={i ? 'r' : ''}>{h}</th>)}</tr></thead><tbody>{rows().map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} className={j ? 'r' : ''}>{c}</td>)}</tr>)}</tbody></table></Scroll>}</details>
 }
 
 export interface Bar { key: string; label: string; value: number; detail: ReactNode; row: string[] }
@@ -137,7 +138,7 @@ export function BarChart({ bars, label, head, height = 220, sensitive }: { bars:
           {bars.map((d, i) => {
             const x = i * slot + (slot - bw) / 2, h = Math.abs(y(d.value) - y(0)), k = Math.min(4, h, bw / 2), up = d.value >= 0
             return <g key={d.key}>{h > 0 && <path className={`bar ${up ? 'pos' : 'neg'}${hover === i ? ' on' : ''}`} d={up ? `M${x} ${y(0)}v${-h + k}q0 ${-k} ${k} ${-k}h${bw - 2 * k}q${k} 0 ${k} ${k}v${h - k}z` : `M${x} ${y(0)}v${h - k}q0 ${k} ${k} ${k}h${bw - 2 * k}q${k} 0 ${k} ${-k}v${-h + k}z`} />}
-              {(bars.length - 1 - i) % every === 0 && <text className="tick" x={i * slot + slot / 2} y={height - 5} textAnchor="middle">{d.label}</text>}</g>
+              {(bars.length - 1 - i) % every === 0 && <text className="tick" x={Math.max(i * slot + slot / 2, 18)} y={height - 5} textAnchor="middle">{d.label}</text>}</g>
           })}</svg>}
         {hover != null && bars[hover] && <div className="tip" style={hover * slot > w / 2 ? { right: w - hover * slot + 6 } : { left: (hover + 1) * slot + 6 }}>{bars[hover]!.detail}</div>}
       </div>

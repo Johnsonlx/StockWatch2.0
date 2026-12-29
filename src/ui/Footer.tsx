@@ -6,7 +6,7 @@ const Col = ({ title, items }: { title: string; items: [string, string][] }) => 
 /** Fußbereich in der App. Die Demo hat keine echten Kurse und zeigt deshalb keine Märkte. */
 export function Footer({ demo }: { demo: boolean }) {
   return <footer className="foot"><div>
-    <div className="foot-cols">
+    <div className={`foot-cols${demo ? ' one' : ''}`}>
       {!demo && MARKETS.map(g => <Col key={g.title} title={g.title} items={g.items.map(([s, l]) => [`charts/${encodeURIComponent(s)}`, l])} />)}
       <Col title="Informationen" items={INFO} />
     </div>

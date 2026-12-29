@@ -50,7 +50,7 @@ test('Reiter führen im Hochformat zur richtigen Seite, auch nach Eingabe und Dr
   await page.setViewportSize({ width: 390, height: 844 }); await depot(page)
   const nav = page.getByRole('navigation', { name: 'Hauptnavigation' }), h1 = (h: string) => expect(page.getByRole('heading', { level: 1, name: h, exact: true })).toBeVisible()
   for (const [t, h] of [['Portfolio', 'Portfolio'], ['Charts', 'Charts'], ['Watchlist', 'Watchlist'], ['Dashboard', 'Depotwert']] as const) { await nav.getByRole('link', { name: t, exact: true }).click(); await h1(h) }
-  for (const [t, h] of [['Kursalarme', 'Kursalarme'], ['Trades', 'Trades'], ['Dividenden', 'Dividenden'], ['Freibetrag', 'Sparer-Pauschbetrag'], ['Depots', 'Depots'], ['Sparpläne', 'Sparpläne'], ['Buchungen', 'Buchungen'], ['CSV-Import', 'CSV-Import'], ['Einstellungen', 'Einstellungen']] as const) {
+  for (const [t, h] of [['Kursalarme', 'Kursalarme'], ['Trades', 'Trades'], ['Dividenden', 'Dividenden'], ['Freibetrag', 'Freibetrag'], ['Depots', 'Depots'], ['Sparpläne', 'Sparpläne'], ['Buchungen', 'Buchungen'], ['CSV-Import', 'CSV-Import'], ['Einstellungen', 'Einstellungen']] as const) {
     await nav.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: t, exact: true }).click(); await expect(page.getByRole('dialog')).toHaveCount(0); await h1(h); await expect(nav.getByRole('button', { name: 'Mehr' })).toHaveAttribute('aria-current', 'true')
   }
   await goto(page, 'charts'); await page.getByRole('main').getByRole('combobox').fill('Apple'); await tabsUsable(page, 'nach Eingabe')

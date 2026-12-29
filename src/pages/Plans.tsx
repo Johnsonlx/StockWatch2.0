@@ -18,7 +18,7 @@ export const openPlanDates = (d: DepotState) => d.plans.filter(p => live(d, p)).
 /** Hinweis auf dem Dashboard */
 export function PlanNotice() {
   const d = useDepot(), n = openPlanDates(d).length
-  return n ? <p className="notice">{count(n, 'Sparplan-Ausführung wartet', 'Sparplan-Ausführungen warten')} auf deine Bestätigung. <a href="#/sparplaene">Ansehen</a></p> : null
+  return n ? <p className="notice">{count(n, 'Sparplan-Ausführung wartet', 'Sparplan-Ausführungen warten')} auf deine Bestätigung. <a href="#/sparplaene">Sparplan prüfen</a></p> : null
 }
 
 export function Plans() {

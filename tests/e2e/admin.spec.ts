@@ -82,7 +82,7 @@ test('Kein Umweg über den Kursdienst: Passwort und Löschen verlangen Admin mit
 test('Mitteilung und Impressum: Beispieltext wird abgelehnt, echte Angaben erscheinen ohne Anmeldung', async ({ page, browser }) => {
   await admin(page); await goto(page, 'admin/einstellungen'); await page.getByLabel('Text', { exact: true }).fill('Heute Abend Wartung ab 20 Uhr.'); const save = page.getByRole('button', { name: 'Einstellungen speichern' })
   await page.getByLabel('Vor- und Nachname').fill('Max Probe'); await page.getByLabel('Straße und Hausnummer').fill('Straße und Hausnummer'); await expect(page.getByRole('alert')).toContainText('Straße und Hausnummer, Postleitzahl und Ort, E-Mail-Adresse'); await expect(save).toBeDisabled()
-  await page.getByLabel('Straße und Hausnummer').fill('Teststraße 5'); await page.getByLabel('PLZ und Ort').fill('70435 Stuttgart'); await page.getByLabel('E-Mail-Adresse').fill('max@example.org'); await save.click(); await expect(page.locator('.demo-bar')).toContainText('Heute Abend Wartung')
+  await page.getByLabel('Straße und Hausnummer').fill('Teststraße 5'); await page.getByLabel('PLZ und Ort').fill('70435 Stuttgart'); await page.getByLabel('E-Mail-Adresse').fill('max@example.org'); await save.click(); await expect(page.locator('.bars')).toContainText('Heute Abend Wartung')
   const { c, p } = await other(browser); await p.goto('/#/impressum'); await expect(p.locator('main')).toContainText('Teststraße 5'); await expect(p.locator('main')).not.toContainText('Erika'); await c.close()
 })
 
@@ -93,4 +93,13 @@ for (const [look, w] of [['light', 1280], ['alt', 390], ['dark', 320]] as const)
   for (const l of await page.getByRole('navigation', { name: 'Adminbereich' }).getByRole('link').all()) await expect(l).toBeInViewport({ ratio: 1 })
   if (w > 1024) for (const h of [900, 768]) { await page.setViewportSize({ width: w, height: h }); expect(await page.evaluate(() => { const a = document.querySelector('.top nav a[href="#/admin"]')!.getBoundingClientRect(), t = document.querySelector('.tools')!.getBoundingClientRect(); return t.top - a.bottom }), `${h} px hoch`).toBeGreaterThanOrEqual(0) }
   await goto(page, 'admin/benutzer'); await page.getByRole('button', { name: /bearbeiten/ }).first().click(); await expect(page.getByRole('dialog')).toBeVisible(); for (const r of await page.getByRole('dialog').getByRole('radio').all()) expect((await r.boundingBox())!.width).toBeLessThan(26); await page.waitForTimeout(500); await page.screenshot({ path: `/tmp/admin-${look}-dialog.png` })
+})
+
+test('Mitteilung an alle: Vorlage einsetzen, Lücken füllen, speichern, bei anderen sichtbar, wieder entfernen', async ({ page, browser }) => {
+  await admin(page); await goto(page, 'admin/einstellungen'); const text = page.getByLabel('Text', { exact: true }), save = page.getByRole('button', { name: 'Einstellungen speichern' })
+  await expect(page.locator('main')).toContainText('Leer heißt: Niemand sieht eine Mitteilung.'); await page.getByRole('button', { name: 'Wartung' }).click(); await expect(page.locator('main')).toContainText('Bitte noch ausfüllen: [Datum]'); await expect(save).toBeDisabled()
+  await page.getByRole('button', { name: 'Testphase' }).click(); await expect(text).toHaveValue(/Willkommen in der Testphase/); await expect(page.locator('.as-seen')).toContainText('Testphase'); if (process.env.BILD) await page.screenshot({ path: '/tmp/audit/admin-mitteilung.png', fullPage: true })
+  const { c, p } = await other(browser); await login(p); await expect(p.getByText('Willkommen in der Testphase')).toHaveCount(0)
+  await save.click(); await expect(page.locator('.toasts')).toContainText('Einstellungen gespeichert'); await p.reload(); await expect(p.locator('.bars')).toContainText('Willkommen in der Testphase')
+  await page.getByRole('button', { name: 'Feld leeren' }).click(); await save.click(); await expect(page.locator('.bars')).not.toContainText('Testphase'); await p.reload(); await expect(nav(p)).toBeVisible(); await expect(p.getByText('Willkommen in der Testphase')).toHaveCount(0); await c.close()
 })

@@ -7,6 +7,7 @@ import { DepotPicker } from './depotView'
 import { Footer } from './Footer'
 import { OfflineBar } from './Frame'
 import { togglePrivate, usePrivate } from './privacy'
+import { usePageTitle } from './title'
 import { LOOKS, setTheme, useLook } from './theme'
 import { TransactionForm } from './TransactionForm'
 
@@ -31,6 +32,8 @@ export const Logo = () => <svg viewBox="0 0 64 64" aria-hidden="true"><rect widt
 
 export function Shell({ page, id, children, leaveDemo, access = null }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined; access?: Access | null }) {
   const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), look = useLook(), offline = useOffline() !== false, seen = (i: Item) => !i.admin || !!access?.admin, readonly = access?.status === 'readonly'
+  // Aktienseite und öffentliche Seiten setzen ihren Titel selbst.
+  usePageTitle(page === 'aktie' || INFO_PAGES.includes(page) ? '' : ITEMS.find(i => i.path === currentPath(page, id))!.label)
   const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo, here = currentPath(page, id)
   // Auf kleinen Geräten steht „Kursalarme“ als Unterreiter unter „Watchlist“; der Reiter bleibt dort markiert.
   const inMore = ITEMS.find(i => i.path === here)?.extra
@@ -45,18 +48,21 @@ export function Shell({ page, id, children, leaveDemo, access = null }: { page: 
           <button className="more-tab" aria-haspopup="dialog" aria-current={inMore ? 'true' : undefined} onClick={() => setMenu(true)}>Mehr</button></nav>
         <div className="tools">
           <div className="themes" role="radiogroup" aria-label="Design">{LOOKS.map(([k, l]) => <button key={k} className="icon" role="radio" aria-checked={look === k} aria-label={l} title={`Design: ${l}`} onClick={() => setTheme(k)}><Icon name={k} /></button>)}</div>
+          <a className="icon help" href="#/hilfe" aria-label="Hilfe" title="Hilfe und häufige Fragen" aria-current={page === 'hilfe' ? 'page' : undefined}><Icon name="help" /></a>
           <button className="icon" aria-pressed={hidden} aria-label="Beträge ausblenden" title={hidden ? 'Beträge wieder anzeigen' : 'Beträge ausblenden'} onClick={togglePrivate}><Icon name={hidden ? 'hide' : 'eye'} /></button>
         </div>
       </header>
       <div className="page">
+        <div className="bars" role="region" aria-label="Mitteilungen">
         <OfflineBar />
         {access?.notice && <p className="demo-bar" role="status">{access.notice}</p>}
         {readonly && <p className="demo-bar">Dein Konto darf Daten ansehen, aber nicht ändern.</p>}
         {demo && <p className="demo-bar">Demobetrieb: Firmen, Kurse und Buchungen sind erfunden, nichts wird gespeichert.{leaveDemo && <> <button className="link" onClick={leaveDemo}>Demo beenden</button></>}</p>}
+        </div>
         <main id="inhalt" tabIndex={-1}>{BY_DEPOT.includes(here) && page !== 'aktie' && <DepotPicker />}{children}</main>
         <Footer demo={demo} />
       </div>
-      {menu && <Dialog title="Mehr" onClose={() => setMenu(false)}><div className="dialog-body"><nav className="menu" aria-label="Weitere Bereiche">{ITEMS.filter(i => i.extra && seen(i)).map(i => link(i, () => setMenu(false)))}</nav></div></Dialog>}
+      {menu && <Dialog title="Weitere Bereiche" onClose={() => setMenu(false)}><div className="dialog-body"><nav className="menu" aria-label="Weitere Bereiche">{ITEMS.filter(i => i.extra && seen(i)).map(i => link(i, () => setMenu(false)))}<a href="#/hilfe" aria-current={page === 'hilfe' ? 'page' : undefined} onClick={() => setMenu(false)}><Icon name="help" /><span>Hilfe</span></a></nav></div></Dialog>}
       {form && <TransactionForm onClose={() => setForm(false)} />}
     </div>)
 }

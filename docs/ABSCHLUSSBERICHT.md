@@ -1,6 +1,6 @@
-# Abschlussbericht StockWatch 5.14
+# Abschlussbericht StockWatch 5.15
 
-Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
+Stand 29. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 
 ## Ergebnis nach Bereich
 
@@ -35,9 +35,12 @@ Stand 28. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Hinweis auf neue Version | Getestet: erscheint, Neuladen wechselt, alte Dateien verschwinden |
 | Fehlerprotokoll | Getestet: ohne Beträge und Namen, begrenzt, nach 30 Tagen leer |
 | Sicherheit | Getestet: fremde Daten unsichtbar, Serverfunktionen gesperrt, keine Schlüssel in der Auslieferung, `npm audit` ohne Fund |
+| Hilfe | Getestet: 28 Fragen in fünf Themen, Suche, Tastatur, direkter Link zu einer Frage |
+| Bedienelemente | Getestet: jeder Knopf auf 16 Seiten am PC und am Smartphone, jeder interne Link |
+| Barrierefreiheit | Automatisch geprüft (axe-core, WCAG 2.2 AA) ohne Fund. Mit einem echten Vorleseprogramm nicht geprüft. |
 | Responsive Design | Getestet auf 18 Bildschirmgrößen in Chromium und 11 in WebKit, alle Bedienungstests in Chromium, Firefox und WebKit. Echte Geräte offen. |
 | Design | Getestet: Hell, Alternativ und Dunkel auf 12 Ansichten, je 1.107 Texte gegen ihren Hintergrund gemessen, Umschalten, Speichern, reduzierte Bewegung. Beschreibung in [DESIGN](DESIGN.md) |
-| Tests | 432 von 432 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
+| Tests | 442 von 442 bestanden, siehe [TESTBERICHT](TESTBERICHT.md) |
 | Bekannte Einschränkungen | siehe unten |
 
 ## Einstufung der vorhandenen Funktionen vor Version 4.3

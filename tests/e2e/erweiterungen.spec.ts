@@ -79,8 +79,8 @@ test('Dividenden: Übersicht, Renditen, Schutz vor doppelter Buchung, Freibetrag
   await page.getByLabel('Zeitraum').selectOption(String(y)); await expect(page.getByRole('heading', { name: `Monate ${y}` })).toBeVisible()
   await page.getByRole('link', { name: 'Freibetrag' }).click()
   await expect(fact(page, 'Erfasste Erträge')).toHaveText('180,00 €'); await expect(page.locator('.big')).toHaveText('820,00 €') // Verkauf 5 × 20 + 80
-  await page.getByLabel('Freibetrag in EUR').fill('2000'); await page.getByLabel('Weitere Kapitalerträge in EUR').fill('120,50'); await page.getByLabel('Laut Bank ausgeschöpft in EUR').fill('250')
-  await page.getByRole('button', { name: 'Speichern' }).click(); await expect(page.locator('.big')).toHaveText('1.750,00 €')
+  await page.getByLabel('Freibetrag', { exact: true }).fill('2000'); await page.getByLabel('Weitere Kapitalerträge').fill('120,50'); await page.getByLabel('Laut Bank ausgeschöpft').fill('250')
+  await page.getByRole('button', { name: 'Angaben speichern' }).click(); await expect(page.locator('.big')).toHaveText('1.750,00 €')
   await page.reload(); await expect(page.locator('.big')).toHaveText('1.750,00 €'); await expect(page.locator('.lead')).toContainText('nach StockWatch noch frei: 1.699,50 €')
 })
 
@@ -176,8 +176,8 @@ test('Datenbank noch nicht erweitert: alles Bisherige läuft, neue Bereiche erkl
   await page.route('**/rpc/depot_version', r => r.fulfill({ status: 404, json: { code: 'PGRST202', message: 'Could not find the function' } }))
   const email = await login(page); await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 2, 100]])
   await expect(page.locator('.big')).toHaveText('400,00 €'); await page.getByRole('button', { name: 'Marktvergleich' }).click(); await expect(page.locator('.versus')).toBeVisible()
-  await goto(page, 'watchlist/alarme'); await expect(page.locator('main')).toContainText('Datenbank einmal erweitert')
-  await goto(page, 'auswertung/freibetrag'); await expect(page.locator('.big')).toHaveText('1.000,00 €'); await expect(page.locator('main')).toContainText('Datenbank einmal erweitert')
+  await goto(page, 'watchlist/alarme'); await expect(page.locator('main')).toContainText('einmal die Datenbank erweitern')
+  await goto(page, 'auswertung/freibetrag'); await expect(page.locator('.big')).toHaveText('1.000,00 €'); await expect(page.locator('main')).toContainText('einmal die Datenbank erweitern')
   await goto(page, 'import'); await csv(page, 'a.csv', 'Datum;Art;Symbol;Stück;Kurs\n03.02.2026;Kauf;SAP.DE;5;100,50\n'); await page.getByRole('button', { name: '1 Buchung importieren' }).click(); await page.getByRole('button', { name: 'Jetzt importieren' }).click(); await expect(page.locator('.result')).toBeVisible()
 })
 
