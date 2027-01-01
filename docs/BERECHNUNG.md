@@ -116,6 +116,15 @@ Beispiel: A 6.000 €, B 3.000 €, C 1.000 €, Ziele 50, 30 und 20 %, neuer Be
 
 Vergleich mit dem Schlusskurs davor. Berücksichtigt werden nur offene Positionen mit frischem Kurs desselben Handelstags; ausgelassene werden mit Grund genannt.
 
+## Kursalarme
+
+- **Grenze:** Kaufalarm und Verkaufsalarm nutzen Kauflimit und Verkaufsziel der Aktie, die beiden anderen Arten haben einen eigenen Wert. Grenzen gelten einschließlich: „fällt auf oder unter“ löst auch beim genauen Treffer aus.
+- **Status**, in dieser Reihenfolge: ausgeschaltet, ausgelöst, pausiert, sonst aktiv. Nur aktive Alarme werden geprüft.
+- **Klick im Chart:** Der Kurs folgt aus der Achse, gerundet auf die gröbste Stufe von 1 oder 5 mal einer Zehnerpotenz, die höchstens einen Bildpunkt ausmacht. Bei Kursen ab 1 nie feiner als ein Cent.
+- **Abstand** = Grenze ÷ aktueller Kurs − 1.
+- **Aktiensplit:** Grenzen werden nicht umgerechnet. Gab es nach dem Anlegen einen Split, steht 90 Tage lang ein Hinweis am Alarm.
+- **Ausschnitt beim Zoomen:** Die Veränderung vergleicht den ersten und den letzten sichtbaren Kurs, mindestens 10 Kurse bleiben im Bild.
+
 ## Marktvergleich
 
 Depot: zeitgewichtete Rendite wie oben. Vergleichswert: Schlusskurse in EUR, Ausschüttungen am Ex-Tag wieder angelegt. Beide starten am Schlusskurs desselben Tages bei 0 %, der Unterschied steht in Prozentpunkten. Bei „Gesamt“ ist das der Schlusskurs des ersten Kauftags, deshalb kann die Zahl leicht von der Rendite oben auf der Startseite abweichen. Liegt der nächste Kurs des Vergleichswerts mehr als zehn Tage vor dem Start- oder Endtag, gibt es keine Zahl.

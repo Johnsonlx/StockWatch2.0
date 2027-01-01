@@ -1,9 +1,9 @@
 /** Zeiträume im Kursverlauf und ihre Kursveränderung. Reine Funktionen. */
 import type { History, Quote, Series } from './types'
 
-export const RANGES = ['1T', '1W', '1M', '6M', '1J', '3J', '5J', 'Max'] as const
+export const RANGES = ['1T', '1W', '1M', '3M', '6M', '1J', '3J', '5J', 'Max'] as const
 export type Range = (typeof RANGES)[number]
-const MONTHS: Partial<Record<Range, number>> = { '1M': 1, '6M': 6, '1J': 12, '3J': 36, '5J': 60 }
+const MONTHS: Partial<Record<Range, number>> = { '1M': 1, '3M': 3, '6M': 6, '1J': 12, '3J': 36, '5J': 60 }
 
 export interface Window {
   points: Series

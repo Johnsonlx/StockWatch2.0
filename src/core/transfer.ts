@@ -1,8 +1,8 @@
 /** Sicherung/Wiederherstellung und das gemeinsame Importformat. */
 import { dec, sortTx } from './ledger'
-import type { AlertKind, CashEntry, DepotInfo, Extras, PlanRun, Prefs, SavingsPlan, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from './types'
+import type { AlertChannel, AlertKind, CashEntry, DepotInfo, Extras, PlanRun, Prefs, SavingsPlan, Security, SecurityDraft, TaxYear, Transaction, TransactionDraft } from './types'
 
-export interface ExtrasBackup { prefs: Prefs; alert_email: string | null; tax_years: TaxYear[]; alerts: { symbol: string; kind: AlertKind; price: string | null; enabled: boolean }[] }
+export interface ExtrasBackup { prefs: Prefs; alert_email: string | null; tax_years: TaxYear[]; alerts: { symbol: string; kind: AlertKind; price: string | null; enabled: boolean; /** ab 5.16 */ paused?: boolean; channel?: AlertChannel | null }[] }
 
 /** Importe sind wiederholbar: `import_ref` ist je Konto eindeutig, bekannte Buchungen werden übersprungen. */
 export type ImportTransaction = Omit<TransactionDraft, 'id' | 'import_ref' | 'depot_id' | 'to_depot_id'> & {
@@ -32,7 +32,7 @@ export function makeBackup({ securities, transactions, depots, cash, plans, runs
     format: 'stockwatch-backup', version: 4, exported: now,
     depots: [...depots].sort(byAge).map(d => ({ ref: depot.get(d.id)!, name: d.name, main: d.is_main, archived: d.archived, cash_since: d.cash_since })),
     securities: securities.map(({ symbol, name, currency, exchange, watched, sell_target, buy_target, note, sector, country, asset_class, target_weight, tax_class }) => ({ symbol, name, currency, exchange, watched, sell_target, buy_target, note, sector, country, asset_class, target_weight, tax_class })),
-    ...(extras ? { extras: { prefs: extras.prefs, alert_email: extras.alertEmail, tax_years: extras.taxYears, alerts: extras.alerts.filter(a => symbol.has(a.security_id)).map(a => ({ symbol: symbol.get(a.security_id)!, kind: a.kind, price: a.price, enabled: a.enabled })) } } : {}),
+    ...(extras ? { extras: { prefs: extras.prefs, alert_email: extras.alertEmail, tax_years: extras.taxYears, alerts: extras.alerts.filter(a => symbol.has(a.security_id)).map(a => ({ symbol: symbol.get(a.security_id)!, kind: a.kind, price: a.price, enabled: a.enabled, paused: a.paused ?? false, channel: a.channel ?? null })) } } : {}),
     transactions: sortTx(transactions).map(t => ({
       symbol: symbol.get(t.security_id)!, import_ref: tx.get(t.id)!, depot: depot.get(t.depot_id)!, to_depot: t.to_depot_id ? depot.get(t.to_depot_id)! : null, kind: t.kind, trade_date: t.trade_date, trade_time: t.trade_time,
       quantity: t.quantity, price: t.price, amount: t.amount, ratio: t.ratio, currency: t.currency, fx_rate: t.fx_rate, fee: t.fee, tax: t.tax, note: t.note,

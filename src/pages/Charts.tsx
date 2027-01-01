@@ -1,12 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
-import { money } from '../core/format'
+import { money, tone } from '../core/format'
 import { marketName, unitOf, viewOnly } from '../core/markets'
 import type { SecurityDraft } from '../core/types'
 import { useDepot, useSave, useStore } from '../data/hooks'
 import { explain } from '../data/store'
 import { Loading, Percent, QuoteAge } from '../ui/basics'
-import { go } from '../ui/route'
+import { go, useRoute } from '../ui/route'
 import { Scroller } from '../ui/Scroller'
 import { SecuritySearch } from '../ui/SecuritySearch'
 import { StockChart } from '../ui/StockChart'
@@ -19,7 +19,7 @@ export const chartPath = (symbol: string) => `charts/${encodeURIComponent(symbol
 
 /** Chart jeder Aktie der Kursquelle. Nichts wird gespeichert, bis der Nutzer beobachtet, kauft oder einen Alarm anlegt. */
 export function Charts({ id }: { id?: string | undefined }) {
-  const d = useDepot(), store = useStore(), [seen, setSeen] = useState(readSeen), [buying, setBuying] = useState(false)
+  const route = useRoute(), d = useDepot(), store = useStore(), [seen, setSeen] = useState(readSeen), [buying, setBuying] = useState(false)
   const owned = d.positions.filter(p => p.ledger.quantity.gt(0)).sort((a, b) => Number(b.value ?? 0) - Number(a.value ?? 0)), watched = d.positions.filter(p => p.security.watched && !p.ledger.quantity.gt(0))
   const wanted = (id ?? '').toUpperCase(), symbol = VALID.test(wanted) ? wanted : id ? '' : seen[0]?.symbol ?? owned[0]?.security.symbol ?? watched[0]?.security.symbol ?? ''
   const position = d.positions.find(p => p.security.symbol === symbol)
@@ -45,11 +45,11 @@ export function Charts({ id }: { id?: string | undefined }) {
       <div className="switches">{group('Depot', owned.map(draftOf))}{group('Watchlist', watched.map(draftOf))}{group('Zuletzt angesehen', recent)}</div>
       {!symbol ? <p className="placeholder">{id ? `„${id}“ ist kein gültiges Börsensymbol.` : 'Suche eine Aktie oder einen ETF. Du musst nichts gekauft oder vorgemerkt haben.'}</p> : <>
         <section className="chart-title" aria-label={name}><div><h2>{name}</h2><p className="quiet">{[symbol, security.exchange].filter(Boolean).join(', ')}</p>
-          {quote ? <><p className="big">{money(quote.price, unitOf(symbol, quote.currency))}</p><p><Percent v={dayPct} /> <span className="quiet">zum Vortag</span></p><p><QuoteAge q={quote} /></p></> : pricing ? <p className="quiet">Kurs wird geladen …</p>
+          {quote ? <><p className="big">{money(quote.price, unitOf(symbol, quote.currency))}</p><p>{quote.previousClose != null && <b className={tone(quote.price - quote.previousClose)}>{quote.price > quote.previousClose ? '+' : ''}{money(quote.price - quote.previousClose, unitOf(symbol, quote.currency))} </b>}<Percent v={dayPct} /> <span className="quiet">zum Vortag</span></p><p><QuoteAge q={quote} /></p></> : pricing ? <p className="quiet">Kurs wird geladen …</p>
             : <p className="notice">{q.error ? explain(q.error) : `Für ${symbol} liefert die Kursquelle gerade keinen Kurs.`} <button className="link" onClick={() => { void (position ? d.quotes.refetch() : q.refetch()) }}>Erneut laden</button></p>}</div>
           {(known || pricing) && !viewOnly(symbol) && <p className="actions"><button disabled={!security.currency || watch.isPending} onClick={() => watch.mutate(!position?.security.watched)}>{position?.security.watched ? 'Von der Watchlist entfernen' : 'Zur Watchlist'}</button>
             <button disabled={!security.currency} onClick={() => setBuying(true)}>Kauf erfassen</button>{position && <a className="button" href={`#/aktie/${position.security.id}`}>{position.transactions.length > 0 ? 'Bestand und Buchungen' : 'Ziele und Notiz'}</a>}</p>}</section>
-        <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2><StockChart security={security} position={position} quote={quote} today={d.today} /></section></>}
+        <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2><StockChart security={security} position={position} quote={quote} today={d.today} open={(([, , third, alarm]) => (third === 'alarm' ? alarm ?? 'neu' : undefined))(route)} /></section></>}
       {buying && <TransactionForm preset={{ security, kind: 'buy' }} onClose={() => setBuying(false)} />}
     </>)
 }

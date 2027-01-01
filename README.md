@@ -11,7 +11,7 @@ Private Anwendung zur Verwaltung, Beobachtung und Auswertung des eigenen Aktienp
 - **Zielgewichte** je Aktie mit Abweichung und Rechner für neue Einzahlungen, ohne Verkäufe
 - **CSV-Import** von Banken und Brokern mit Vorschau und Doppelschutz
 - **Kursalarme** per E-Mail, **Privatmodus**, Änderungsverlauf der Buchungen
-- **Charts** für jede Aktie, auch ohne Kauf: Kursniveau markieren und direkt einen Alarm anlegen
+- **Charts** für jede Aktie, auch ohne Kauf: im Chart auf einen Kurs klicken, Alarm wählen, später als Linie wiederfinden
 - **Watchlist** mit Kauflimit und Notiz, Übernahme ins Depot
 - **Sicherung**, Wiederherstellung, CSV-Export und Übernahme der Daten aus StockWatch 1 bis 3
 

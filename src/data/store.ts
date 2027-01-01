@@ -40,8 +40,8 @@ export interface Store {
   savePrefs(patch: Prefs): Promise<void>
   saveAlertEmail(email: string): Promise<void>
   saveTaxYear(y: TaxYear): Promise<void>
-  addAlert(a: { security_id: string; kind: AlertKind; price: string | null }): Promise<void>
-  updateAlert(id: string, patch: Partial<Pick<Alert, 'kind' | 'enabled' | 'price' | 'waiting' | 'triggered_at' | 'mail_state' | 'mail_error'>> & { mail_tries?: number }): Promise<void>
+  addAlert(a: { security_id: string; kind: AlertKind; price: string | null; enabled?: boolean; /** nur mit `alertExtras` */ paused?: boolean; channel?: AlertChannel | null }): Promise<void>
+  updateAlert(id: string, patch: Partial<Pick<Alert, 'kind' | 'enabled' | 'paused' | 'channel' | 'price' | 'waiting' | 'triggered_at' | 'mail_state' | 'mail_error'>> & { mail_tries?: number }): Promise<void>
   deleteAlert(id: string): Promise<void>
   /** null, solange die Datenbank dafür noch nicht erweitert ist */
   alertLog(): Promise<AlertLogData | null>

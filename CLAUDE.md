@@ -17,7 +17,7 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Keine erfundenen Kurse. Fehlende oder veraltete Daten sichtbar kennzeichnen.
 - Kein Datenverlust, bestehende Buchungen nie unbemerkt ändern.
 - Keine Geheimnisse im Frontend oder im Repository.
-- Bestehende Funktionen erweitern statt parallele zu bauen. `src/ui/StockChart.tsx` ist der einzige Aktienchart.
+- Bestehende Funktionen erweitern statt parallele zu bauen. `src/ui/StockChart.tsx` ist der einzige Aktienchart und enthält auch Formular und Liste der Kursalarme. Status, Richtung und Rundung nur über `src/core/alerts.ts`.
 - FIFO gilt je Depot. Seiten mit Depotauswahl nutzen `useDepotView()`, alle anderen `useDepot()`.
 - Daten nur über `useDepot()` und `useExtras()` lesen, nie direkt aus Supabase.
 - Rechenregeln: erst der Test in `tests/unit`, dann `src/core`. Betrifft es die Reihenfolge von Buchungen, auch `check_holdings` und `build_backup` in der Datenbank anpassen.
@@ -59,11 +59,12 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 29. Dezember 2026, Version 5.15)
+## Noch offen (Stand 2. Januar 2027, Version 5.16)
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
 - Alarm mit einem echten Kurs an einem Handelstag
+- Alarme im Chart setzen, pausieren und den Nachrichtenweg je Alarm wählen: im echten Supabase-Projekt und auf dem iPhone
 - Branche, Land und Zielgewichte im echten Supabase-Projekt; Land über einen echten Finnhub-Schlüssel
 - Verlusttöpfe und Teilfreistellung gegen eine echte Steuerbescheinigung, Jahresbericht am iPhone drucken, Quartalstermine mit echtem Finnhub-Schlüssel
 - Charts, Marktvergleich und Dividendenvorschau mit echten Kursen

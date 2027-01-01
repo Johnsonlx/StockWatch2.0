@@ -5,13 +5,12 @@ import { useState } from 'react'
 import { day, eur, money, num, parseNumber, pctSigned, qty, toInput } from '../core/format'
 import { buildLedger, dec, eurValue, hasMoney, sortTx } from '../core/ledger'
 import type { Kind, Security as Sec, Transaction } from '../core/types'
-import { useDepot, useExtras, useSave, useStore } from '../data/hooks'
+import { useDepot, useSave, useStore } from '../data/hooks'
 import type { SecurityPatch } from '../data/store'
 import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '../ui/basics'
 import { ClassForm } from '../ui/Classes'
 import { StockChart } from '../ui/StockChart'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
-import { ALERT_KINDS, AlertForm } from '../ui/AlertForm'
 import { DeleteBooking } from '../ui/DeleteBooking'
 import { depotText, describe } from '../ui/describe'
 import { go } from '../ui/route'
@@ -67,7 +66,6 @@ export function Security({ id }: { id: string }) {
             <div><b>{KINDS[t.kind]}</b> <span className="quiet">{day(t.trade_date)}{t.trade_time && `, ${t.trade_time.slice(0, 5)} Uhr`}{several && `, ${depotText(t, d.depots)}`}</span><p>{describe(t)}{t.currency !== 'EUR' && hasMoney(t) && <span className="quiet"> zu {num(t.fx_rate, 4)}</span>}</p>{t.note && <p className="hint">{t.note}</p>}</div>
             <div className="r">{hasMoney(t) && <b>{eur(eurValue(t))}</b>}{tr && <p><Gain v={tr.profit} p={tr.roi} /></p>}{(dec(t.fee).gt(0) || dec(t.tax).gt(0)) && <p className="hint">{[dec(t.fee).gt(0) && `Gebühr ${eur(t.fee)}`, dec(t.tax).gt(0) && `Steuer ${eur(t.tax)}`].filter(Boolean).join(', ')}</p>}</div>
             <div className="row-actions"><button className="link" onClick={() => setForm({ edit: t })}>Ändern</button><button className="link" onClick={() => setGone(t)}>Löschen</button></div></li> })}</ul>}</section>
-      <SecurityAlerts s={s} />
       <ClassForm key={[s.id, s.sector, s.country, s.asset_class, s.tax_class].join('|')} s={s} d={d} />
       <Notes key={[s.id, s.sell_target, s.buy_target, s.note, s.watched].join('|')} s={s} price={p.quote?.price ?? null} />
       <section><button className="link danger-text" onClick={() => setGone('all')}>Aktie mit allen Buchungen löschen</button></section>
@@ -77,13 +75,6 @@ export function Security({ id }: { id: string }) {
     </>)
 }
 
-function SecurityAlerts({ s }: { s: Sec }) {
-  const x = useExtras(), [form, setForm] = useState(false)
-  if (!x.data) return null
-  const list = x.data.alerts.filter(a => a.security_id === s.id)
-  return <section aria-labelledby="alarme"><h2 id="alarme">Kursalarme</h2>{list.length > 0 && <ul>{list.map(a => <li key={a.id}>{ALERT_KINDS[a.kind]}{a.price && `: ${money(a.price, s.currency)}`}<span className="quiet">, {!a.enabled ? 'ausgeschaltet' : a.triggered_at ? 'ausgelöst' : 'aktiv'}</span></li>)}</ul>}
-    <p className="actions"><button onClick={() => setForm(true)}>Alarm anlegen</button>{list.length > 0 && <a className="button" href="#/watchlist/alarme">Alle Alarme</a>}</p>{form && <AlertForm security={s.id} onClose={() => setForm(false)} />}</section>
-}
 function Notes({ s, price }: { s: Sec; price: number | null }) {
   const [sell, setSell] = useState(toInput(s.sell_target)), [buy, setBuy] = useState(toInput(s.buy_target)), [note, setNote] = useState(s.note), [watched, setWatched] = useState(s.watched)
   const save = useSave<SecurityPatch>((x, v) => x.updateSecurity(s.id, v), 'Ziele und Notiz gespeichert')

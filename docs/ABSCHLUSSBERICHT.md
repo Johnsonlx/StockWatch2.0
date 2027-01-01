@@ -1,4 +1,4 @@
-# Abschlussbericht StockWatch 5.15
+# Abschlussbericht StockWatch 5.16
 
 Stand 29. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 
@@ -13,8 +13,8 @@ Stand 29. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb g
 | Portfolioverwaltung | Getestet: Käufe, Teil- und Komplettverkauf, Gebühren, Währungen, Splits, Überverkauf unmöglich |
 | Performanceberechnung | Getestet mit nachgerechneten Beispielen und Zufallsläufen |
 | Kursdaten und APIs | Antwortformat von Yahoo Finance und EZB-Quelle an der echten Quelle angesehen. Ausfall und veraltete Kurse getestet. |
-| Chartansicht | Getestet: gekaufte und nicht gekaufte Aktien, Suche nach Name und ISIN, acht Zeiträume, Wechsel, fehlende Kurse. Mit echten Kursen noch offen. |
-| Kursalarme | Getestet: auch bei geschlossener Anwendung, einmalige Auslösung, Wiederholung, Protokoll, Bearbeiten. Alarmlauf bestätigt; Auslösung durch einen echten Kurs offen. |
+| Chartansicht | Getestet: gekaufte und nicht gekaufte Aktien, Suche nach Name und ISIN, neun Zeiträume, Zoom, Wechsel, fehlende Kurse. Mit echten Kursen noch offen. |
+| Kursalarme | Getestet: auch bei geschlossener Anwendung, einmalige Auslösung, Wiederholung, Protokoll, Bearbeiten, Pausieren, Setzen und Ändern direkt im Chart. Alarmlauf bestätigt; Auslösung durch einen echten Kurs offen. |
 | E-Mail-Versand | Testmail bestätigt. Alarm-Mail mit nachgebildetem Anbieter getestet. |
 | Dividenden | Getestet: Renditen, Teilverkauf, Split, Währung, Doppelschutz |
 | Benchmark | Getestet: gleicher Start, Einzahlungen ohne Einfluss, Dividenden, Währung, fehlende Daten |

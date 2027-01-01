@@ -58,6 +58,7 @@ Messung mit 40 Aktien und 3.000 Buchungen in der Testumgebung: Depotwert und Ver
 | `20261226200000_erweiterungen.sql` | `user_settings`, `tax_years`, `alerts`, `alert_config` und Funktionen für den Alarmlauf |
 | `20261226210000_verlauf.sql` | `transaction_log`, `depot_version`, Auslöser für den Änderungsverlauf |
 | `20261226220000_alarmprotokoll.sql` | `alert_events`, `alert_runs`, Freistellungsaufträge und Quellensteuer in `tax_years` |
+| `20270102100000_alarmstatus.sql` | Alarme pausieren, Nachrichtenweg je Alarm (ab 5.16) |
 | `alarme-einschalten.sql` | Zeitplan, nur für E-Mail-Alarme |
 
 ## 5. Dienste, Kosten und Grenzen

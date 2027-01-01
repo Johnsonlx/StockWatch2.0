@@ -43,7 +43,7 @@ try:
     for look,l in [('dark','Dunkel'),('alt','Alternativ'),('light','Hell')]: C(next(e for e in d.find_elements(By.CSS_SELECTOR,'.themes button') if e.get_attribute('aria-label')==l)); time.sleep(.6); ok('Design '+l,d.execute_script('return document.documentElement.dataset.theme')==look); shot('design-'+look)
     C(X('Charts','nav[aria-label=Hauptnavigation] a')); W(d,12).until(lambda d: d.find_elements(By.CSS_SELECTOR,'.value-line')); ok('Chart gezeichnet',True)
     for r_ in ['1T','1W','Max']: C(X(r_,'.ranges button')); time.sleep(.4); ok('Zeitraum '+r_,len(d.find_elements(By.CSS_SELECTOR,'.value-line'))==1)
-    d.find_element(By.CSS_SELECTOR,'.plot').click(); ok('Kursniveau markieren',has('Markiert')); C(X('Alarm bei')); time.sleep(.5); C(X('Alarm speichern')); ok('Alarm aus dem Chart',has('Alarm angelegt'))
+    d.find_element(By.CSS_SELECTOR,'.plot').click(); ok('Kursniveau markieren',has('zum aktuellen Kurs')); C(X('Nur melden')); time.sleep(.5); C(X('Alarm speichern')); ok('Alarm aus dem Chart',has('Alarm angelegt'))
     C(X('Beträge ausblenden')); C(X('Dashboard','nav[aria-label=Hauptnavigation] a')); ok('Privatmodus',has('••••••')); C(X('Beträge ausblenden'))
     C(X('Marktvergleich')); ok('Marktvergleich',has('Prozentpunkte'))
     import urllib.request

@@ -120,7 +120,7 @@ describe('Alarm', () => {
 describe('Sicherung und Mini-Kurve', () => {
   it('nimmt Freibetrag und Alarme mit; alte Sicherungen bleiben lesbar', () => {
     const b = makeBackup(data([sec('a')], []), 'x', { prefs: {}, alertEmail: 'a@b.de', taxYears: [emptyYear(2026)], alerts: [{ id: '1', security_id: 'a', kind: 'above', price: '5', enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: '' }], lastRun: null, lastResult: null })
-    expect(readBackup(JSON.parse(JSON.stringify(b))).extras!.alerts).toEqual([{ symbol: 'A', kind: 'above', price: '5', enabled: true }])
+    expect(readBackup(JSON.parse(JSON.stringify(b))).extras!.alerts).toEqual([{ symbol: 'A', kind: 'above', price: '5', enabled: true, paused: false, channel: null }])
     expect(readBackup(makeBackup(data([], []), 'x')).extras).toBeUndefined()
   })
   it('30 Tage: Vergleich mit dem Kurs vor dem Stichtag, sonst keine Zahl', () => {

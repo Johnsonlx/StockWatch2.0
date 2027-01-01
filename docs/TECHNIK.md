@@ -70,6 +70,10 @@ Bei Ausfall wird der letzte bekannte Kurs geliefert und in der Oberfläche als v
 
 `pg_cron` ruft den Kursdienst werktags von 6 bis 21:59 Uhr UTC alle 15 Minuten auf. Jedes Symbol wird je Lauf höchstens einmal abgefragt. Ein Alarm löst nur mit frischem Kurs in der Währung der Aktie aus. `trigger_alert` setzt den Auslösezeitpunkt in einem Schritt, deshalb kann derselbe Alarm nicht zweimal auslösen. Fehlgeschlagene E-Mails werden bis zu fünfmal wiederholt, `Idempotency-Key` verhindert dabei doppelten Versand. Nach „Erneut aktivieren“ wird der Alarm erst scharf, wenn der Kurs die Grenze wieder verlassen hat.
 
+Ab 5.16 hat `alerts` zwei Spalten mehr: `paused` (vorübergehend stumm) und `channel` (`mail`, `push`, `both`, leer = Einstellung des Kontos). `open_alerts` lässt pausierte Alarme aus und gibt den geltenden Weg mit, `trigger_alert` prüft beides im selben Schritt noch einmal. Der Kursdienst `market` brauchte dafür keine Änderung. Kennt die Datenbank die Spalten noch nicht, lädt `extras()` ohne sie und meldet `alertExtras: false`; Pausieren und Nachrichtenweg fehlen dann in der Oberfläche.
+
+**Im Chart:** `StockChart` zeichnet die Alarme bei jedem Öffnen aus der Datenbank, der Chart merkt sich selbst nichts. Entwurf und Auswahl liegen in `StockChart`, deshalb zeigen Linie und Eingabefeld (`AlertForm`) immer denselben Wert. `LineChart` rechnet die Höhe des Zeigers mit derselben Skala um, mit der es Kurve und Achse zeichnet; `roundLevel` in `src/core/alerts.ts` rundet höchstens um einen halben Bildpunkt oder Cent. Gewählt wird der Wert beim Drücken, weil Browser den Klick auf ganze Bildpunkte runden. Adressen: `#/charts/SYMBOL/alarm` öffnet das Formular, `#/charts/SYMBOL/alarm/KENNUNG` einen vorhandenen Alarm. Eine eigene Chartbibliothek war nicht nötig.
+
 Geheimnisse der Funktion: `RESEND_API_KEY`, optional `ALERT_FROM` (Absender mit eigener, bei Resend bestätigter Domain).
 
 ## Einordnung und Zielgewichte
@@ -97,7 +101,7 @@ Ab 5.7 hat `securities` die Spalte `tax_class` und `tax_years` die Spalten `bank
 - **Fehlerprotokoll:** `client_errors` nimmt Zeitpunkt, Version, Bereich, Meldung, Programmstelle und Browser auf. `src/core/errors.ts` entfernt vor dem Senden Zahlen, Texte in Anführungszeichen, Adressen sowie alle Aktien-, Symbol- und Depotnamen des Nutzers, die Datenbank entfernt Ziffern ein zweites Mal. Höchstens 10 Einträge je Sitzung und 50 am Tag. Einträge verschwinden nach 30 Tagen (Zeitplan `stockwatch-fehler`).
 - **Nachladen:** Auswertung, Import, Einstellungen, Depots und die Demo sind eigene Dateien und kommen erst beim Öffnen.
 
-Der gewählte Weg für Kursalarme, die Geräte und das Fehlerprotokoll gehören nicht zur Sicherung.
+Der für das Konto gewählte Weg für Kursalarme, die Geräte und das Fehlerprotokoll gehören nicht zur Sicherung.
 
 ## CSV-Import
 

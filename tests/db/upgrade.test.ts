@@ -79,3 +79,17 @@ it('Aktualisieren von 5.13: Daten gleich, alle Konten behalten vollen Zugang, al
     await buy('2026-01-11'); expect((await as('select count(*) n from public.transactions')).rows[0].n).toBe('2'); expect((await db.pool.query('select public.check_invite($1) r', [JSON.stringify({ user: { user_metadata: { invite: code } } })])).rows[0].r).toEqual({}); expect((await db.pool.query('select count(*) n from public.user_access')).rows[0].n).toBe('0')
   } finally { await db.stop() }
 }, 60_000)
+
+it('Aktualisieren von 5.15: vorhandene Alarme bleiben gleich, keiner ist pausiert, der Weg folgt dem Konto', async () => {
+  const db = await startPostgres(55439, 12)
+  try {
+    const u = (await db.pool.query(`insert into auth.users (email) values ('u') returning id`)).rows[0].id, as = (q: string, p: unknown[] = []) => asRole(db.pool, 'authenticated', u, c => c.query(q, p))
+    await as('select public.record_transaction($1, $2)', [{ symbol: 'S1', name: 'x', currency: 'EUR', exchange: '' }, { id: crypto.randomUUID(), kind: 'buy', trade_date: '2026-01-10', quantity: '3', price: '10', currency: 'EUR', fx_rate: '1' }])
+    await as(`insert into public.alerts (security_id, kind, price, enabled) select id, 'below', 5, true from public.securities union all select id, 'above', 50, false from public.securities`); await as(`select public.save_alert_email('a@b.de')`); await as(`select public.save_alert_channel('both')`)
+    await db.pool.query(`update public.alerts set triggered_at = now(), triggered_price = 4, mail_state = 'failed', mail_tries = 2 where kind = 'below'`)
+    const open = async () => (await asRole(db.pool, 'service_role', null, c => c.query('select public.open_alerts() r'))).rows
+    const snap = async () => { const out: unknown[] = [await open()]; for (const t of ['securities', 'transactions', 'depots', 'user_settings', 'backups']) out.push((await db.pool.query(`select to_jsonb(x)::text x from public.${t} x order by 1`)).rows); out.push((await db.pool.query(`select (to_jsonb(x) - '{paused,channel}'::text[])::text x from public.alerts x order by id`)).rows); return out }
+    const before = await snap(); for (let i = 0; i < 2; i++) await db.pool.query(readFileSync(`${DIR}/${FILES[12]}`, 'utf8')); expect(await snap()).toEqual(before)
+    expect((await db.pool.query('select distinct paused, channel from public.alerts')).rows).toEqual([{ paused: false, channel: null }])
+  } finally { await db.stop() }
+}, 60_000)

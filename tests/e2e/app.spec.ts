@@ -292,13 +292,13 @@ test('Kursverlauf: Zeitraum wählen von 1T bis Max', async ({ page }) => {
   await book(page, { qty: '10', price: '100' }); await done(page)
   await page.getByRole('link', { name: 'Portfolio', exact: true }).click(); await page.locator('.positions').getByRole('link', { name: 'SAP SE' }).click()
   const ranges = page.getByRole('group', { name: 'Zeitraum' })
-  await expect(ranges.getByRole('button')).toHaveCount(8)
+  await expect(ranges.getByRole('button')).toHaveCount(9)
   await expect(ranges.getByRole('button', { name: /1J/ })).toHaveAttribute('aria-pressed', 'true')
   // Testquelle: Vortag 2 % unter bzw. Wochenstart 5 % über dem Ausgangswert
   await expect(ranges.getByRole('button', { name: /1T/ })).toContainText('%')
   await expect(ranges.getByRole('button', { name: /Max/ })).toContainText('%')
   const chart = page.locator('section[aria-labelledby="kurs"]')
-  for (const r of ['1T', '1W', '1M', '6M', '1J', '3J', '5J', 'Max']) {
+  for (const r of ['1T', '1W', '1M', '3M', '6M', '1J', '3J', '5J', 'Max']) {
     await ranges.getByRole('button', { name: new RegExp(`${r}$`) }).click()
     await expect(chart.locator('.value-line')).toHaveCount(1)
     await expect(chart.locator('.summary')).toContainText('Tief')

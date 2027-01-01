@@ -54,7 +54,7 @@ test('Hilfe: aufklappen mit Maus und Tastatur, suchen, direkter Link zu einer Fr
   await q('Welche Stücke gelten bei einem Teilverkauf als verkauft?').locator('summary').evaluate(e => e.focus({ focusVisible: true } as FocusOptions)); /* wie mit der Tastatur; Firefox unterscheidet das */ expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe('none')
 })
 test('Breite Tabellen am Smartphone zeigen, dass rechts noch Spalten folgen', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 }); await demo(page); await goto(page, 'auswertung/bericht'); const t = page.getByRole('region', { name: 'Verkäufe, seitlich verschiebbar' })
+  await page.setViewportSize({ width: 390, height: 844 }); await demo(page); await goto(page, 'auswertung/bericht'); await page.getByLabel('Jahr', { exact: true }).selectOption(new Date(Date.now() - 31 * 86_400_000).toISOString().slice(0, 4)) /* im Januar liegen die Demoverkäufe im Vorjahr */; const t = page.getByRole('region', { name: 'Verkäufe, seitlich verschiebbar' })
   await expect(t).toHaveClass(/more-right/); await expect(page.getByText('Seitlich wischen').first()).toBeVisible(); await t.evaluate(e => { e.scrollLeft = 9999 }); await expect(t).not.toHaveClass(/more-right/)
   await page.setViewportSize({ width: 1366, height: 768 }); await expect(page.getByText('Seitlich wischen')).toHaveCount(0)
 })

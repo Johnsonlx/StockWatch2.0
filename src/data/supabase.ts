@@ -19,7 +19,7 @@ const TX = `${OLD_TX},depot_id,to_depot_id`
 const DEPOT = 'id,name,is_main,archived,cash_since,import_ref,created_at'
 const CASH = 'id,depot_id,kind,entry_date,amount::text,tax::text,note,import_ref,created_at'
 const PLAN = 'id,security_id,depot_id,amount::text,fee::text,rhythm,start_date,end_date,active,import_ref,created_at'
-const ALERT = 'id,security_id,kind,price::text,enabled,waiting,triggered_at,triggered_price::text,quote_at,mail_state,mail_error,created_at'
+const ALERT = 'id,security_id,kind,price::text,enabled,waiting,triggered_at,triggered_price::text,quote_at,mail_state,mail_error,created_at', ALERT_NEW = ALERT + ',paused,channel'
 const PAGE = 1000
 
 // `*` statt fester Spalten: funktioniert auch, bevor die Spalten aus 4.3 angelegt sind. Beträge mit Cent überstehen das ohne Verlust.
@@ -131,10 +131,12 @@ export function supabaseStore(sb: SupabaseClient): Store {
     async deleteAll() { check(await sb.rpc('delete_all_data')) },
     async extras(): Promise<Extras | null> {
       const missing = (e: { code?: string } | null) => e?.code === '42P01' || e?.code === 'PGRST205' || e?.code === 'PGRST202'
-      const [s, y, a, r] = await Promise.all([sb.from('user_settings').select('*').maybeSingle(), sb.from('tax_years').select('*').order('year'), sb.from('alerts').select(ALERT).order('created_at'), sb.rpc('alert_status')])
+      // Datenbank vor 5.16 kennt Pausieren und Nachrichtenweg je Alarm noch nicht
+      const list = async () => { const x = await sb.from('alerts').select(ALERT_NEW).order('created_at'); return x.error?.code === '42703' ? { ...(await sb.from('alerts').select(ALERT).order('created_at')), old: true } : { ...x, old: false } }
+      const [s, y, a, r] = await Promise.all([sb.from('user_settings').select('*').maybeSingle(), sb.from('tax_years').select('*').order('year'), list(), sb.rpc('alert_status')])
       for (const x of [s, y, a, r]) { if (missing(x.error)) return null; if (x.error) throw x.error }
       const run = r.data as { last_run: string | null; last_result: string | null } | null
-      return { prefs: (s.data?.prefs ?? {}) as Prefs, alertEmail: s.data?.alert_email ?? null, alertChannel: (s.data?.alert_channel ?? 'mail') as AlertChannel, taxYears: ((y.data ?? []) as Record<string, unknown>[]).map(toYear), alerts: (a.data ?? []) as unknown as Alert[], lastRun: run?.last_run ?? null, lastResult: run?.last_result ?? null }
+      return { prefs: (s.data?.prefs ?? {}) as Prefs, alertEmail: s.data?.alert_email ?? null, alertChannel: (s.data?.alert_channel ?? 'mail') as AlertChannel, taxYears: ((y.data ?? []) as Record<string, unknown>[]).map(toYear), alerts: (a.data ?? []) as unknown as Alert[], alertExtras: !a.old, lastRun: run?.last_run ?? null, lastResult: run?.last_result ?? null }
     },
     async savePrefs(p) { check(await sb.rpc('save_prefs', { p_prefs: p })) },
     async saveAlertEmail(e) { check(await sb.rpc('save_alert_email', { p_email: e })) },

@@ -34,7 +34,7 @@ export function demoStore(now = new Date()): Store {
   const market = new Map(BENCHMARKS.map((b, i) => [b.symbol, walk(100, 118 + i * 4, 0.008)]))
   const rate = (c: string, d: string) => (c === 'EUR' ? 1 : lookup(usd, d)!)
 
-  const extras: Extras = { prefs: {}, alertEmail: 'demo@example.org', taxYears: [], alerts: [], lastRun: now.toISOString(), lastResult: 'Demobetrieb' }
+  const extras: Extras = { prefs: {}, alertEmail: 'demo@example.org', taxYears: [], alerts: [], alertExtras: true, lastRun: now.toISOString(), lastResult: 'Demobetrieb' }
   let n = 0
   const stamp = () => new Date(now.getTime() + ++n).toISOString()
   let securities: Security[] = FIRMS.map(f => ({ id: f.symbol, symbol: f.symbol, name: f.name, currency: f.currency, exchange: 'Demobörse', watched: false, sell_target: null, buy_target: null, note: '', sector: null, country: null, asset_class: null, target_weight: null, tax_class: null, created_at: stamp(), updated_at: stamp() }))
@@ -107,7 +107,7 @@ export function demoStore(now = new Date()): Store {
     async saveTaxYear(y) { extras.taxYears = [...extras.taxYears.filter(x => x.year !== y.year), y] },
     async addAlert(a) {
       if (a.price === null && extras.alerts.some(x => x.security_id === a.security_id && x.kind === a.kind)) throw new AppError('Für dieses Ziel gibt es schon einen Alarm.')
-      extras.alerts.push({ ...a, id: crypto.randomUUID(), enabled: true, waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: stamp() })
+      extras.alerts.push({ enabled: true, paused: false, channel: null, ...a, id: crypto.randomUUID(), waiting: false, triggered_at: null, triggered_price: null, quote_at: null, mail_state: null, mail_error: null, created_at: stamp() })
     },
     async updateAlert(id, p) { extras.alerts = extras.alerts.map(a => (a.id === id ? { ...a, ...p } : a)) },
     async deleteAlert(id) { extras.alerts = extras.alerts.filter(a => a.id !== id) },

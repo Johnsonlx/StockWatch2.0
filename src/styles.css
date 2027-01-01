@@ -263,14 +263,62 @@ section .sticky-foot{background:var(--surface)}
 .bar.pos{fill:var(--c-pos)}
 .bar.neg{fill:var(--c-neg)}
 .bar.on{opacity:.75}
-.price-line line{stroke:var(--second);stroke-width:1.5;stroke-dasharray:2 3}
-.price-line text{fill:var(--second);font-size:12px;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
-.price-line.buy line{stroke:var(--buy);stroke-dasharray:7 4}
-.price-line.buy text{fill:var(--pos);font-weight:620}
-.price-line.sell line{stroke:var(--sell);stroke-dasharray:7 4}
-.price-line.sell text{fill:var(--sell);font-weight:620}
-.price-line.picked line{stroke:var(--accent);stroke-dasharray:none}
-.price-line.picked text{fill:var(--accent);font-weight:620}
+.price-line{stroke:var(--second);stroke-width:1.5;stroke-dasharray:2 3}
+.price-line.buy{stroke:var(--buy);stroke-dasharray:7 4}
+.price-line.sell{stroke:var(--sell);stroke-dasharray:7 4}
+/* Alarme: Farbe zeigt die Richtung, Linienart den Status. Der Status steht zusätzlich im Schild. */
+.price-line.down{stroke:var(--pos)}
+.price-line.up{stroke:var(--neg)}
+.price-line:is(.down,.up){stroke-dasharray:none}
+.price-line.triggered{stroke-dasharray:12 4 2 4}
+.price-line.paused{stroke-dasharray:5 5}
+.price-line.off{stroke-dasharray:1.5 5}
+.price-line:is(.paused,.off){stroke:var(--base)}
+.price-line.on{stroke-width:3}
+.price-line.picked{stroke:var(--accent);stroke-width:2;stroke-dasharray:none}
+.price-tag{fill:var(--second);font-size:12px;font-weight:620;paint-order:stroke;stroke:var(--surface);stroke-width:3px}
+.price-tag:is(.buy,.down){fill:var(--pos)}
+.price-tag.sell{fill:var(--sell)}
+.price-tag.up{fill:var(--neg)}
+.price-tag:is(.paused,.off){fill:var(--sub)}
+.price-tag.picked{fill:var(--accent)}
+.aim line{stroke:var(--accent);opacity:.55}
+.aim rect{fill:var(--accent)}
+.aim text{fill:var(--on-accent);font-size:12px;font-weight:650}
+.plot-wrap{position:relative}
+@media (max-width:64rem){.pickable{scroll-margin-top:7.5rem}}
+.pickable{cursor:crosshair}
+.pickable.on-line{cursor:pointer}
+.down{color:var(--pos)}
+.up{color:var(--neg)}
+.chart-tools{display:flex;align-items:center;gap:.2rem;margin:.3rem 0}
+.level-menu{position:absolute;z-index:5;display:grid;gap:.6rem;padding:.8rem .9rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:var(--shadow-2)}
+.level-head{display:flex;justify-content:space-between;align-items:flex-start;gap:.5rem}
+.level-head .icon{margin:-.6rem -.7rem 0 0}
+.level-head b{font-size:var(--t-l)}
+.level-head small{display:block;color:var(--sub)}
+.level-group p{margin:0 0 .3rem;font-size:var(--t-s);font-weight:600}
+.level-two{display:grid;grid-template-columns:1fr 1fr;gap:.4rem}
+.level-two button{padding-inline:.4rem}
+.level-menu details .level-group{margin-top:.5rem}
+.stock-alerts{margin-top:1.2rem;padding-top:1rem;border-top:1px solid var(--line)}
+.stock-alerts h3{margin:0}
+.stock-alerts .entries>li{transition:background-color var(--fast)}
+.stock-alerts .entries>li.on{background:var(--accent-soft);box-shadow:-.7rem 0 0 var(--accent-soft),.7rem 0 0 var(--accent-soft)}
+.alert-show{color:var(--ink);text-decoration:none;font-weight:600}
+.alert-show:disabled{opacity:1}
+.alert-form{display:grid;gap:.8rem;margin:.6rem 0 1rem;padding:1rem;background:var(--soft);border-radius:var(--r-m);scroll-margin-bottom:6rem}
+.alert-form .cols{grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));align-items:start}
+.alert-form :is(p,.actions){margin:0}
+.tag.state{margin-left:0}
+.alert-show{margin-right:.5rem}
+.alert-form .bar-head{margin:0}
+.tag.state.active{background:var(--accent-soft);color:var(--accent)}
+.tag.state.triggered{background:var(--warn-bg);color:var(--warn-ink)}
+.tag.state:is(.paused,.off){background:none;color:var(--sub);box-shadow:inset 0 0 0 1px var(--field-line)}
+.choose{display:grid;margin:0;padding:0;list-style:none}
+.choose button{width:100%;justify-content:space-between;border:0;border-bottom:1px solid var(--line);border-radius:0;background:none}
+.choose small{color:var(--sub)}
 .goal{display:inline-flex;align-items:center;gap:.4rem}
 .goal::before{content:'';flex:none;width:10px;height:10px;border-radius:3px;background:var(--buy)}
 .goal.sell::before{background:var(--sell)}
@@ -278,7 +326,7 @@ section .sticky-foot{background:var(--surface)}
 .as-table{margin-top:.4rem;font-size:.92rem}
 .as-table .scroll{max-height:320px;overflow:auto}
 .as-table table{max-width:34rem}
-.ranges{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;margin:.8rem 0 .5rem}
+.ranges{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:.8rem 0 .5rem}
 .ranges button{flex-direction:column;gap:2px;border:1px solid transparent;background:none;padding:6px 2px;min-height:68px;min-width:0;color:var(--ink)}
 .ranges button:hover{background:var(--soft)}
 .ranges [aria-pressed=true]{background:var(--accent-soft);border-color:var(--accent);font-weight:700}
@@ -294,7 +342,6 @@ section .sticky-foot{background:var(--surface)}
 .spark.neg .fill{fill:var(--c-neg)}
 .trend{display:inline-flex;align-items:center;gap:.5rem}
 .trend .spark{width:72px;height:24px;flex:none}
-.pick-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.4rem 1rem;margin:.6rem 0}
 .chart-title{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:0 2rem}
 .chart-title .actions{margin-top:0}
 .chart-title h2{font-size:1.35rem}
@@ -499,7 +546,7 @@ main>*{animation:fade .16s}
   dialog{width:100vw;max-width:100vw;max-height:96dvh;margin:auto 0 0;border-width:1px 0 0;border-radius:var(--r-l) var(--r-l) 0 0}
   .dialog-foot button{flex:1}
 }
-@media (max-width:40rem){.ranges{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:40rem){.ranges{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:25rem){.segments.small button{padding:.2rem .1rem;font-size:.86rem}}
 @media (max-width:23rem){.brand span{display:none}}
 @media (max-width:22rem){.headline{grid-template-columns:minmax(0,1fr);gap:.6rem}.top nav a,.more-tab,.more-tab:hover{font-size:.8rem;padding:0 .1rem;letter-spacing:-.01em}}

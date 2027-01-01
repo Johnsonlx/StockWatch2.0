@@ -150,7 +150,7 @@ describe('Erweiterungen 4.1', () => {
   const open = async () => (await srv('select public.open_alerts() r'))[0].r as { id: string; waiting: boolean; price_limit: number }[]
   it('Migration lässt sich gefahrlos ein zweites Mal ausführen', async () => {
     const id = await add(a), { readFileSync } = await import('node:fs')
-    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app', '20261228600000_grenzen', '20261228700000_einladung', '20261229100000_admin']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
+    for (const f of ['20261226200000_erweiterungen', '20261226210000_verlauf', '20261226220000_alarmprotokoll', '20261228100000_sicherheit', '20261228200000_depots', '20261228300000_einordnung', '20261228400000_steuer', '20261228500000_app', '20261228600000_grenzen', '20261228700000_einladung', '20261229100000_admin', '20270102100000_alarmstatus']) await db.pool.query(readFileSync(`supabase/migrations/${f}.sql`, 'utf8'))
     expect((await as(a, c => c.query('select id from public.alerts'))).rows).toEqual([{ id }]); expect(await count(a)).toBe(1)
   })
   it('kein UPDATE oder DELETE ohne WHERE: Supabase (safeupdate) lehnt das über die API ab', async () => {
@@ -452,6 +452,18 @@ describe('Push und Fehlerprotokoll 5.8', () => {
     await srv('select public.trigger_alert($1, 99, now())', [id]); await srv(`select public.alert_push_result($1, 'sent', '1')`, [id]); expect((await one()).push_state).toBe('sent')
     await srv(`select public.alert_mail_result($1, 'skipped', '')`, [id]); expect((await srv('select public.open_alerts() r'))[0].r).toEqual([])
     expect((await as(a, c => c.query('select event from public.alert_events order by id'))).rows.map(r => r.event)).toEqual(['triggered', 'push_sent'])
+  })
+  it('5.16: pausiert ruht auch mitten im Lauf, Fortsetzen macht scharf, eigener Nachrichtenweg geht vor', async () => {
+    const sid = await record(a, {}), id = await as(a, async c => (await c.query(`insert into public.alerts (security_id, kind, price) values ($1, 'below', 100) returning id`, [sid])).rows[0].id), open = async () => (await srv('select public.open_alerts() r'))[0].r, set = (q: string) => as(a, c => c.query(`update public.alerts set ${q} where id = $1`, [id])), fire = async () => (await srv('select public.trigger_alert($1, 99, now()) r', [id]))[0].r
+    expect(await open()).toHaveLength(1); await set('paused = true'); expect(await open()).toEqual([]); expect(await fire()).toBe(false)
+    await set('paused = false'); await as(a, c => c.query(`select public.save_alert_channel('push')`)); expect((await open())[0].channel).toBe('push'); await set(`channel = 'both'`); expect((await open())[0].channel).toBe('both'); await expect(set(`channel = 'fax'`)).rejects.toThrow('check')
+    expect((await as(b, c => c.query('update public.alerts set paused = true where id = $1', [id]))).rowCount).toBe(0); expect(await fire()).toBe(true)
+  })
+  it('5.16: Sicherung und Wiederherstellung behalten Pause und Weg; alte Sicherungen ohne beides gehen weiter', async () => {
+    const sid = await record(a, {}); await record(b, {}); await as(a, c => c.query(`insert into public.alerts (security_id, kind, price, paused, channel) values ($1, 'below', 100, true, 'push'), ($1, 'above', 200, false, null)`, [sid]))
+    const x = (await db.pool.query('select public.build_backup($1) r', [a])).rows[0].r.extras, rows = async () => (await as(b, c => c.query('select kind, paused, channel from public.alerts order by price'))).rows
+    await as(b, c => c.query('select public.restore_extras($1::jsonb)', [JSON.stringify(x)])); expect(await rows()).toEqual([{ kind: 'below', paused: true, channel: 'push' }, { kind: 'above', paused: false, channel: null }])
+    await as(b, c => c.query('select public.restore_extras($1::jsonb)', [JSON.stringify({ alerts: [{ symbol: 'SAP.DE', kind: 'above', price: '300', enabled: true }] })])); expect((await rows())[2]).toEqual({ kind: 'above', paused: false, channel: null })
   })
   it('Fehlerprotokoll: Zahlen weg, begrenzt, nach 30 Tagen gelöscht, nur eigenes sichtbar', async () => {
     const log = (uid: string, m: string) => as(uid, c => c.query(`insert into public.client_errors (version, page, message) values ('5.8.0', 'charts', $1)`, [m])), rows = async (uid: string) => (await as(uid, c => c.query('select message from public.client_errors order by id'))).rows

@@ -23,7 +23,7 @@ test('Nicht gekaufte Aktie: Suche nach Name und ISIN, alle Zeiträume, nichts wi
   await expect(page.locator('main')).toContainText('Du musst nichts gekauft oder vorgemerkt haben')
   await find(page, 'Apple'); await expect(page.getByRole('heading', { name: 'Apple Inc.' })).toBeVisible(); await expect(page.locator('.big')).toHaveText('220,00 USD'); await expect(page.locator('.chart-title')).toContainText('verzögert')
   const chart = page.locator('section[aria-labelledby=kurs]')
-  for (const r of ['1T', '1W', '1M', '6M', '1J', '3J', '5J', 'Max']) { await chart.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: new RegExp(`${r}$`) }).click(); await expect(chart.locator('.value-line')).toHaveCount(1); await expect(chart.locator('.summary')).toContainText('Tief') }
+  for (const r of ['1T', '1W', '1M', '3M', '6M', '1J', '3J', '5J', 'Max']) { await chart.getByRole('group', { name: 'Zeitraum' }).getByRole('button', { name: new RegExp(`${r}$`) }).click(); await expect(chart.locator('.value-line')).toHaveCount(1); await expect(chart.locator('.summary')).toContainText('Tief') }
   await expect(chart.locator('.mark')).toHaveCount(0)
   await find(page, 'DE0005190003'); await expect(page.getByRole('heading', { name: 'Bayerische Motoren Werke' })).toBeVisible(); await expect(page.locator('.big')).toHaveText('80,00 €')
   await expect(chart.getByRole('button', { name: /Max$/ })).toHaveAttribute('aria-pressed', 'true') // Zeitraum bleibt beim Wechsel
@@ -44,9 +44,10 @@ test('Alarm aus dem Chart für fremde Aktie: Niveau markieren, Mail bei geschlos
   const email = await login(page); await page.goto('/#/watchlist/alarme'); await page.getByLabel('E-Mail-Adresse für Kursalarme').fill(email); await page.getByRole('button', { name: 'Adresse speichern' }).click(); await expect(page.getByRole('button', { name: 'Testmail senden' })).toBeVisible()
   await page.goto('/#/charts/AAPL'); const plot = page.locator('.plot'); await expect(page.locator('.value-line')).toHaveCount(1)
   const box = (await plot.boundingBox())!; await plot.click({ position: { x: box.width / 2, y: box.height - 40 } })
-  await expect(page.locator('.price-line.picked')).toHaveCount(1); await expect(page.locator('.pick-bar')).toContainText('zum aktuellen Kurs'); await page.screenshot({ path: '/tmp/charts.png', fullPage: true })
-  await page.getByRole('button', { name: /^Alarm bei/ }).click(); const d = page.getByRole('dialog'); await expect(d.getByLabel('Auslöser')).toHaveValue('below'); await expect(d.getByLabel(/Kursgrenze in USD/)).not.toHaveValue(''); await expect(d).toContainText('kauft oder verkauft nichts')
-  await d.getByLabel(/Kursgrenze/).fill('200'); await d.getByRole('button', { name: 'Alarm speichern' }).click(); await done(page); await expect(page.locator('.price-line:not(.picked)')).toHaveCount(1)
+  const menu = page.getByRole('dialog', { name: /^Alarm bei/ }); await expect(menu).toContainText('zum aktuellen Kurs'); await expect(menu).toContainText('kein Auftrag an deine Bank'); await menu.getByRole('group', { name: 'Fällt der Kurs darauf' }).getByRole('button', { name: 'Nur melden' }).click()
+  const d = page.getByRole('form', { name: 'Neuer Kursalarm' }), saved = async () => { await d.getByRole('button', { name: 'Alarm speichern' }).click(); await expect(page.locator('.alert-form')).toHaveCount(0) }
+  await expect(d.getByLabel('Auslöser')).toHaveValue('below'); await expect(d.getByLabel(/Kursgrenze in USD/)).not.toHaveValue(''); await expect(page.locator('.price-line.picked')).toHaveCount(1); await expect(d).toContainText('kauft oder verkauft nichts')
+  await d.getByLabel(/Kursgrenze/).fill('200'); await saved(); await expect(page.locator('.price-line.down.active')).toHaveCount(1)
   expect(await mine(page, email)).toEqual([{ symbol: 'AAPL', watched: false, tx: 0 }])
   await nav(page, 'Watchlist'); await expect(page.locator('.entries')).toHaveCount(0); await nav(page, 'Dashboard'); await expect(page.getByRole('heading', { name: 'Noch keine Buchungen' })).toBeVisible()
   // App geschlossen, nur der Zeitplan ruft den Kursdienst
@@ -56,7 +57,7 @@ test('Alarm aus dem Chart für fremde Aktie: Niveau markieren, Mail bei geschlos
   const mails = (await (await page.request.get(base + '/__mails')).json() as { to: string[]; subject: string; text: string }[]).filter(m => m.to[0] === email); expect(mails).toHaveLength(1); expect(mails[0]!.text).toContain('199,00 USD')
   await page.goto('/#/watchlist/alarme'); await page.getByText('Protokoll der Prüfungen').click(); const log = page.locator('.log')
   for (const t of ['Prüfung nicht möglich: Kein Kurs', 'Ausgelöst bei 199,00', 'Versuch 1 von 5', 'E-Mail gesendet', '1 nicht prüfbar']) await expect(log).toContainText(t)
-  await page.getByRole('button', { name: 'Bearbeiten' }).click(); await expect(d.getByLabel(/Kursgrenze/)).toHaveValue('200'); await d.getByLabel('Auslöser').selectOption('above'); await d.getByLabel(/Kursgrenze/).fill('300'); await d.getByRole('button', { name: 'Alarm speichern' }).click(); await done(page)
+  await page.getByRole('link', { name: 'Im Chart bearbeiten' }).click(); const e = page.getByRole('form', { name: 'Kursalarm bearbeiten' }); await expect(e.getByLabel(/Kursgrenze/)).toHaveValue('200'); await e.getByLabel('Auslöser').selectOption('above'); await e.getByLabel(/Kursgrenze/).fill('300'); await e.getByRole('button', { name: 'Alarm speichern' }).click(); await expect(page.locator('.alert-form')).toHaveCount(0); await page.getByRole('link', { name: 'Alle Alarme und Protokoll' }).click()
   await expect(page.getByRole('heading', { name: 'Aktiv' })).toBeVisible(); await expect(page.locator('.entries').first()).toContainText('Kurs steigt auf oder über: 300,00 USD')
   await page.locator('.entries').first().getByRole('button', { name: 'Löschen' }).click(); await page.getByRole('button', { name: 'Alarm löschen' }).click(); await done(page); await expect.poll(() => mine(page, email)).toEqual([])
 })

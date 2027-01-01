@@ -60,7 +60,7 @@ test('Kauflimit und Verkaufsziel haben im Chart und an der Aktie verschiedene Fa
   await depot(page)
   for (const scheme of ['Hell', 'Alternativ', 'Dunkel'] as const) {
     await page.getByRole('radio', { name: scheme }).click(); await goto(page, 'charts/SAP.DE'); await expect(page.locator('.price-line.buy')).toHaveCount(1); await expect(page.locator('.price-line.sell')).toHaveCount(1)
-    const c = (s: string, prop: string) => page.locator(s).first().evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop), buy = await c('.price-line.buy line', 'stroke'), sell = await c('.price-line.sell line', 'stroke'), price = await c('.value-line', 'stroke')
+    const c = (s: string, prop: string) => page.locator(s).first().evaluate((e, p) => getComputedStyle(e).getPropertyValue(p), prop), buy = await c('.price-line.buy', 'stroke'), sell = await c('.price-line.sell', 'stroke'), price = await c('.value-line', 'stroke')
     expect(new Set([buy, sell, price]).size).toBe(3); await page.screenshot({ path: `/tmp/farben-${scheme}.png` })
     await page.getByRole('link', { name: 'Bestand und Buchungen' }).click(); expect(await page.locator('.goal.sell').first().evaluate(e => getComputedStyle(e, '::before').backgroundColor)).toBe(sell); expect(await page.locator('.goal:not(.sell)').first().evaluate(e => getComputedStyle(e, '::before').backgroundColor)).toBe(buy)
   }

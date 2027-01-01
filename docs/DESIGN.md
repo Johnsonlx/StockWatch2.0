@@ -1,6 +1,6 @@
 # Design und Bedienung
 
-Stand 29. Dezember 2026, Version 5.15.
+Stand 2. Januar 2027, Version 5.16.
 
 ## Idee
 
@@ -50,6 +50,10 @@ Ab 1025 Pixel Breite steht links eine Leiste mit allen vierzehn Bereichen, für 
 - Fehlermeldungen sagen, was nicht ging und was jetzt hilft. Der Betreiber heißt „der Betreiber“. Technische Namen stehen nur in Klammern oder dort, wo er sie braucht.
 - Hilfe: Fragen und Antworten stehen in `src/core/faq.ts`. Jede Frage hat eine feste Adresse, zum Beispiel `#/hilfe/fifo`.
 - Orientierung: Fehlermeldungen und Aufklappbereiche nach Nielsen Norman Group und GOV.UK Design System, Bedienflächen und Fokus nach WCAG 2.2.
+
+## Kursalarme im Chart (ab 5.16)
+
+Die Farbe zeigt die Richtung: Grün fällt auf die Grenze, Rot steigt auf die Grenze. Kauflimit und Verkaufsziel ohne Alarm behalten Grün und Violett, gestrichelt. Die Linienart zeigt den Status: durchgezogen aktiv, Strich-Punkt ausgelöst, grau gestrichelt pausiert, grau gepunktet ausgeschaltet. Pfeil und Wort im Schild sagen dasselbe ohne Farbe. Die Linie am Zeiger ist dünn und halb durchsichtig, damit die Kurve lesbar bleibt. Eine Linie in Arbeit trägt die Akzentfarbe.
 
 ## Breite Tabellen
 

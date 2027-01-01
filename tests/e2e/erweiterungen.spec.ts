@@ -64,24 +64,25 @@ test('Marktvergleich: Auswahl bleibt gespeichert, Zeiträume, fehlende Daten', a
 })
 
 test('Dividenden: Übersicht, Renditen, Schutz vor doppelter Buchung, Freibetrag', async ({ page }) => {
-  const email = await login(page), y = new Date().getFullYear()
-  await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 80], ['SAP.DE', 'EUR', 'dividend', iso(95), null, 40], ['SAP.DE', 'EUR', 'sell', iso(60), 5, 100]])
+  // Anfang des Jahres so weit zurück, dass alle Buchungen im selben, letzten Jahr liegen
+  const since = Math.ceil((Date.now() - Date.UTC(new Date().getUTCFullYear(), 0, 1)) / 86_400_000), back = since <= 96 ? since : 0, on = (days: number) => iso(days + back), y = Number(on(60).slice(0, 4)), email = await login(page)
+  await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 10, 80], ['SAP.DE', 'EUR', 'dividend', on(95), null, 40], ['SAP.DE', 'EUR', 'sell', on(60), 5, 100]])
   await goto(page, 'auswertung/dividenden')
   await expect(page.locator('.big')).toHaveText('40,00 €')
   const row = page.locator('section[aria-labelledby=da] tbody tr'); await expect(row).toContainText('5,00 %'); await expect(row).toContainText('2,00 %') // 4 € je Stück auf 80 € bzw. 200 €
   await page.getByRole('button', { name: 'Dividende erfassen' }).click()
   const d = page.getByRole('dialog'); await d.getByRole('combobox').first().fill('SAP'); await d.getByRole('option').first().click()
-  await d.getByLabel('Zahlungsdatum').fill(iso(93)); await d.getByLabel('Bruttobetrag gesamt').fill('40'); await d.getByLabel('Steuern in EUR').fill('10')
+  await d.getByLabel('Zahlungsdatum').fill(on(93)); await d.getByLabel('Bruttobetrag gesamt').fill('40'); await d.getByLabel('Steuern in EUR').fill('10')
   await expect(d).toContainText('ist schon eine Dividende von 40,00 € für diese Aktie gebucht')
   await d.getByRole('button', { name: 'Dividende buchen' }).click(); await expect(d).toContainText('Bitte bestätigen')
   await d.getByLabel('Das ist eine weitere Zahlung').check(); await expect(d).toContainText('4,00 € brutto je Stück'); await d.getByRole('button', { name: 'Dividende buchen' }).click(); await done(page)
   await expect(page.locator('.big')).toHaveText('80,00 €'); await expect(fact(page, 'Netto')).toHaveText('70,00 €')
   await page.getByLabel('Zeitraum').selectOption(String(y)); await expect(page.getByRole('heading', { name: `Monate ${y}` })).toBeVisible()
-  await page.getByRole('link', { name: 'Freibetrag' }).click()
+  await page.getByRole('link', { name: 'Freibetrag' }).click(); await page.getByLabel('Jahr', { exact: true }).selectOption(String(y))
   await expect(fact(page, 'Erfasste Erträge')).toHaveText('180,00 €'); await expect(page.locator('.big')).toHaveText('820,00 €') // Verkauf 5 × 20 + 80
   await page.getByLabel('Freibetrag', { exact: true }).fill('2000'); await page.getByLabel('Weitere Kapitalerträge').fill('120,50'); await page.getByLabel('Laut Bank ausgeschöpft').fill('250')
   await page.getByRole('button', { name: 'Angaben speichern' }).click(); await expect(page.locator('.big')).toHaveText('1.750,00 €')
-  await page.reload(); await expect(page.locator('.big')).toHaveText('1.750,00 €'); await expect(page.locator('.lead')).toContainText('nach StockWatch noch frei: 1.699,50 €')
+  await page.reload(); await page.getByLabel('Jahr', { exact: true }).selectOption(String(y)); await expect(page.locator('.big')).toHaveText('1.750,00 €'); await expect(page.locator('.lead')).toContainText('nach StockWatch noch frei: 1.699,50 €')
 })
 
 const SCALABLE = 'date;time;status;reference;description;assetType;type;isin;shares;price;amount;fee;tax;currency\n2026-02-03;10:11:12;Executed;R1;SAP;Security;Buy;DE0007164600;5;100,50;-502,50;0,99;0,00;EUR\n2026-03-04;10:11:12;Executed;R2;SAP;Security;Sell;DE0007164600;2;120,00;240,00;0,99;5,00;EUR\n2026-05-13;01:00:00;Executed;R3;SAP;Cash;Distribution;DE0007164600;;;11,75;0,00;3,10;EUR\n2026-05-14;01:00:00;Executed;R4;Einzahlung;Cash;Deposit;;;;100,00;0,00;0,00;EUR\n2026-05-15;01:00:00;Executed;R5;SAP;Security;Buy;DE0007164600;;abc;;0,00;0,00;EUR\n'
@@ -123,9 +124,9 @@ test('Kursalarm: ohne geöffnete App ausgelöst, eine Mail, erneutes Aktivieren,
   await page.getByLabel('E-Mail-Adresse für Kursalarme').fill('kein'); await page.getByRole('button', { name: 'Adresse speichern' }).click(); await expect(page.getByRole('status')).toContainText('gültige E-Mail')
   await page.getByLabel('E-Mail-Adresse für Kursalarme').fill(email); await page.getByRole('button', { name: 'Adresse speichern' }).click()
   await page.getByRole('button', { name: 'Testmail senden' }).click(); await expect(page.getByRole('status')).toContainText('Testmail gesendet')
-  await page.getByRole('button', { name: 'Alarm anlegen' }).click(); const d = page.getByRole('dialog')
-  await d.getByLabel('Aktie', { exact: true }).selectOption({ index: 1 }); await d.getByLabel('Auslöser').selectOption('buy'); await d.getByLabel(/Kursgrenze/).fill('150'); await d.getByRole('button', { name: 'Alarm speichern' }).click(); await done(page)
-  await expect(page.locator('.entries li')).toContainText('Kauflimit erreicht: 150,00 €')
+  await page.getByRole('button', { name: 'Alarm anlegen' }).click(); await page.getByRole('dialog').locator('.choose button').first().click(); const d = page.getByRole('form', { name: 'Neuer Kursalarm' })
+  await d.getByLabel('Auslöser').selectOption('buy'); await d.getByLabel(/Kursgrenze/).fill('150'); await d.getByRole('button', { name: 'Alarm speichern' }).click(); await expect(page.locator('.alert-form')).toHaveCount(0); await page.getByRole('link', { name: 'Alle Alarme und Protokoll' }).click()
+  await expect(page.locator('.entries li')).toContainText('auf das Kauflimit: 150,00 €')
   const key = (await sql(page, 'select key from public.alert_config'))[0].key as string
   const run = async (k = key) => page.request.post('/functions/v1/market', { data: { action: 'check-alerts' }, headers: { 'x-alarm-key': k } })
   const mine = async () => (await (await page.request.get('/__mails')).json() as { to: string[]; subject: string }[]).filter(m => m.to[0] === email && !m.subject.includes('Test'))

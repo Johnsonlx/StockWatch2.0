@@ -9,9 +9,14 @@ import { toast } from './basics'
 import { current, disable, enable, isIos, pushState } from './push'
 
 const WAYS: [AlertChannel, string][] = [['mail', 'E-Mail'], ['push', 'Push'], ['both', 'Beides']]
+/** Geräte mit Push und dieses Gerät */
+export function usePush() {
+  const store = useStore()
+  return useQuery({ queryKey: ['push'], queryFn: async () => ({ server: await store.push(), here: (await current())?.endpoint ?? null }) })
+}
 export function Push({ channel }: { channel: AlertChannel }) {
   const store = useStore(), qc = useQueryClient(), state = pushState(), offline = useOffline() !== false, [busy, setBusy] = useState(false)
-  const q = useQuery({ queryKey: ['push'], queryFn: async () => ({ server: await store.push(), here: (await current())?.endpoint ?? null }) })
+  const q = usePush()
   const way = useSave<AlertChannel>((s, c) => s.saveAlertChannel(c), 'Benachrichtigung gespeichert')
   const act = (f: () => Promise<unknown>, done: string) => async () => { setBusy(true); try { await f(); toast(done) } catch (e) { toast(explain(e), 'error') } finally { setBusy(false); void qc.invalidateQueries({ queryKey: ['push'] }) } }
   const test = async () => { setBusy(true); try { const r = await store.testPush(); toast(r.ok ? 'Testnachricht gesendet.' : r.reason ?? 'Nicht gesendet.', r.ok ? 'ok' : 'error') } catch (e) { toast(explain(e), 'error') } finally { setBusy(false) } }

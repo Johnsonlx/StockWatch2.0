@@ -124,6 +124,8 @@ export interface Alert {
   /** eigene Grenze; bei buy/sell gilt Kauflimit bzw. Verkaufsziel der Aktie */
   price: Num | null
   enabled: boolean
+  /** ab 5.16: vorübergehend stumm, bleibt gespeichert */ paused?: boolean
+  /** ab 5.16: eigener Nachrichtenweg; null folgt der Einstellung des Kontos */ channel?: AlertChannel | null
   waiting: boolean
   triggered_at: string | null
   triggered_price: Num | null
@@ -148,7 +150,7 @@ export interface BackupInfo { id: number; created_at: string; securities: number
 export interface SourceStatus { source: string; last_ok: string | null; last_error_at: string | null; last_error: string | null }
 export type AlertChannel = 'mail' | 'push' | 'both'
 export interface PushDevice { endpoint: string; label: string; created_at: string }
-export interface Extras { prefs: Prefs; alertEmail: string | null; alertChannel?: AlertChannel; taxYears: TaxYear[]; alerts: Alert[]; lastRun: string | null; lastResult: string | null }
+export interface Extras { prefs: Prefs; alertEmail: string | null; alertChannel?: AlertChannel; taxYears: TaxYear[]; alerts: Alert[]; /** Datenbank ab 5.16: Pausieren und Nachrichtenweg je Alarm */ alertExtras?: boolean; lastRun: string | null; lastResult: string | null }
 
 /** Eintrag im Änderungsverlauf. Werte als Text, wie sie vor bzw. nach der Änderung gespeichert waren. */
 export interface LogEntry { id: number; transaction_id: string; action: 'update' | 'delete'; security: SecurityDraft; before: Transaction; after: Transaction | null; at: string }

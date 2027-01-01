@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { BadgePercent, BellRing, BriefcaseBusiness, ChartColumn, ChartLine, CircleQuestionMark, Coins, Eye, EyeOff, FileInput, FileText, LayoutDashboard, Moon, Palette, Plus, ReceiptText, Repeat, Settings, ShieldCheck, Star, Sun, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react'
+import { BadgePercent, BellRing, BriefcaseBusiness, ChartColumn, ChartLine, ChevronLeft, ChevronRight, CircleQuestionMark, Coins, Eye, EyeOff, FileInput, FileText, LayoutDashboard, Minus, Moon, Palette, Plus, ReceiptText, Repeat, Settings, ShieldCheck, Star, Sun, TrendingDown, TrendingUp, Wallet, X } from 'lucide-react'
 import { DASH, eur, eurSigned, isPrivate, moment, pctSigned, tone } from '../core/format'
 import type { Dec } from '../core/ledger'
 import type { Quote } from '../core/types'
@@ -46,7 +46,7 @@ export function Confirm({ title, text, detail, action, onYes, onClose, busy }: {
     <footer className="dialog-foot"><button onClick={onClose}>Abbrechen</button><button className="danger" disabled={busy} onClick={onYes}>{action}</button></footer></Dialog>
 }
 /** Ein einziger Icon-Satz für die ganze Anwendung: Lucide, ISC-Lizenz. */
-const ICONS = { x: X, plus: Plus, gear: Settings, home: LayoutDashboard, depot: BriefcaseBusiness, line: ChartLine, chart: ChartColumn, star: Star, bell: BellRing, coins: Coins, percent: BadgePercent, list: ReceiptText, import: FileInput, eye: Eye, hide: EyeOff, light: Sun, alt: Palette, dark: Moon, up: TrendingUp, down: TrendingDown, wallet: Wallet, repeat: Repeat, report: FileText, admin: ShieldCheck, help: CircleQuestionMark }
+const ICONS = { x: X, plus: Plus, minus: Minus, left: ChevronLeft, right: ChevronRight, gear: Settings, home: LayoutDashboard, depot: BriefcaseBusiness, line: ChartLine, chart: ChartColumn, star: Star, bell: BellRing, coins: Coins, percent: BadgePercent, list: ReceiptText, import: FileInput, eye: Eye, hide: EyeOff, light: Sun, alt: Palette, dark: Moon, up: TrendingUp, down: TrendingDown, wallet: Wallet, repeat: Repeat, report: FileText, admin: ShieldCheck, help: CircleQuestionMark }
 export type IconName = keyof typeof ICONS
 export const Icon = ({ name }: { name: IconName }) => { const I = ICONS[name]; return <I className="ico" aria-hidden="true" /> }
 /** Hebt einen Betrag kurz hervor, wenn er sich nach dem ersten Anzeigen ändert, etwa durch neue Kurse. */
