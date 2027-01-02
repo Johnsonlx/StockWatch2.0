@@ -85,7 +85,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .segments.small{display:inline-flex}
 .segments.small button{padding:.2rem .75rem;white-space:nowrap}
 .segments [aria-checked=true],.segments [aria-pressed=true]{background:var(--pick);color:var(--ink);box-shadow:0 0 0 1px var(--line),var(--shadow-1)}
-:root:not([data-theme=alt]) .night .segments [aria-pressed=true]{background:var(--ink);color:var(--on-accent);box-shadow:none}
+.night .segments [aria-pressed=true]{background:var(--ink);color:var(--on-accent);box-shadow:none}
 
 /* ---------- Rahmen: Leiste oben am PC, schwebende Reiter unten auf kleinen Geräten ---------- */
 .app{min-height:100dvh;display:flex;flex-direction:column}

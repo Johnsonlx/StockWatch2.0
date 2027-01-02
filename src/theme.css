@@ -36,18 +36,19 @@
   --fast:.12s; --normal:.2s; --ease:cubic-bezier(.2,.7,.3,1);
 }
 
-/* ---------- Alternativ: Salbei und Ultramarin, Zeitungsschrift, Linien statt runder Karten ---------- */
+/* ---------- Alternativ: Schieferblau und Bernstein, Zeitungsschrift, eckige Flächen, mittlere Helligkeit ---------- */
 :root[data-theme=alt]{
-  --bg:#e6ebe0; --surface:#f1f4ed; --soft:#dbe2d4; --pick:#f8faf5; --line:#c1cab9; --field-line:#6c7a67;
-  --card-line:transparent; --card-top:#141b13;
-  --ink:#141b13; --sub:#465244;
-  --accent:#2a35c9; --accent-hover:#1c2594; --on-accent:#fff; --accent-soft:#d5d9f2;
-  --pos:#08603a; --neg:#a1281e; --c-pos:#12824f; --c-neg:#bf4337;
-  --c-line:#2a35c9; --on-line:#fff; --second:#874800; --base:#63705f; --buy:#0f7d4c; --sell:#a3307c; --grid:#d3dacd;
-  --q1:#2a35c9; --q2:#b86a10; --q3:#1d8577; --q4:#b83a72; --q5:#7a55b8; --q6:#77836f;
-  --warn-bg:#f8e7b4; --warn-ink:#4f3a00; --shade:rgba(20,27,19,.45);
-  --shadow-2:0 2px 6px rgba(20,27,19,.12),0 12px 32px rgba(20,27,19,.2);
-  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%232a35c9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  color-scheme:dark;
+  --bg:#51648a; --surface:#43557a; --soft:#374869; --pick:#5a6e95; --line:#586b91; --field-line:#a9b8d4;
+  --card-line:transparent; --card-top:transparent;
+  --ink:#fbfcff; --sub:#dfe7f5;
+  --accent:#ffd27a; --accent-hover:#ffe3ab; --on-accent:#2a2208; --accent-soft:#5d6377;
+  --pos:#b2f5cc; --neg:#ffd0c8; --c-pos:#62d39b; --c-neg:#ff9a8b;
+  --c-line:#ffd27a; --on-line:#2a2208; --second:#a7e0f2; --base:#c0cbe0; --buy:#62d39b; --sell:#f0cdfb; --grid:#53668c;
+  --q1:#ffd27a; --q2:#7cc7e8; --q3:#f0937c; --q4:#8fd9a8; --q5:#d3a5ea; --q6:#a5b1c8;
+  --warn-bg:#ffe2a6; --warn-ink:#3a2a00; --shade:rgba(20,28,46,.58);
+  --shadow-2:0 2px 6px rgba(20,28,46,.25),0 14px 36px rgba(20,28,46,.42);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23dfe7f5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --font:'Libre Franklin Variable',system-ui,sans-serif; --head:'Newsreader Variable',Georgia,serif; --head-weight:600; --head-space:-.02em;
   --r-s:2px; --r-m:3px; --r-l:0px; --r-pill:3px;
 }
@@ -66,7 +67,7 @@
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b0c0bb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
-/* ---------- Hauptfeld im Dashboard: Petrol in Hell und Dunkel, in Alternativ Papier wie der Rest ---------- */
+/* ---------- Hauptfeld im Dashboard: Petrol in Hell und Dunkel, in Alternativ eigene Farben ---------- */
 :root:not([data-theme=alt]) .night{
   color-scheme:dark;
   --bg:#0c4649; --surface:#0c4649; --soft:#195659; --line:#2d6568; --field-line:#8fb8b4; --grid:#1d595c;
@@ -78,6 +79,13 @@
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23bcd8d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 [data-theme=dark] .night.night{--bg:#17494a;--surface:#17494a;--soft:#245a5a;--line:#386a69;--grid:#295b5b;--accent-soft:#2a6463}
+:root[data-theme=alt] .night{
+  color-scheme:dark;
+  --ink:#fbfcff; --sub:#dfe7f5; --pick:#fbfcff; --accent:#ffd27a; --accent-hover:#ffe3ab; --on-accent:#2a2208;
+  --pos:#b2f5cc; --neg:#ffd0c8; --c-pos:#62d39b; --c-neg:#ff9a8b; --c-line:#ffd27a; --on-line:#2a2208; --second:#a7e0f2; --base:#c0cbe0; --buy:#62d39b; --sell:#f0cdfb; --field-line:#a9b8d4; --warn-bg:#ffe2a6; --warn-ink:#3a2a00;
+  --bg:#2b3a59; --surface:#2b3a59; --soft:#3a4a6c; --line:#4b5c80; --grid:#3b4b6c; --accent-soft:#4c5468;
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23dfe7f5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
 @media (prefers-reduced-motion:reduce){:root{--fast:0s;--normal:0s}}
 /* ---------- Druck: immer dunkle Schrift auf weißem Papier, unabhängig vom gewählten Design ---------- */
 @media print{
