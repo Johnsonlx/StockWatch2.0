@@ -42,10 +42,10 @@
   --bg:#51648a; --surface:#43557a; --soft:#374869; --pick:#5a6e95; --line:#586b91; --field-line:#a9b8d4;
   --card-line:transparent; --card-top:transparent;
   --ink:#fbfcff; --sub:#dfe7f5;
-  --accent:#ffd27a; --accent-hover:#ffe3ab; --on-accent:#2a2208; --accent-soft:#5d6377;
-  --pos:#b2f5cc; --neg:#ffd0c8; --c-pos:#62d39b; --c-neg:#ff9a8b;
-  --c-line:#ffd27a; --on-line:#2a2208; --second:#a7e0f2; --base:#c0cbe0; --buy:#62d39b; --sell:#f0cdfb; --grid:#53668c;
-  --q1:#ffd27a; --q2:#7cc7e8; --q3:#f0937c; --q4:#8fd9a8; --q5:#d3a5ea; --q6:#a5b1c8;
+  --accent:#ffdf9c; --accent-hover:#ffeec9; --on-accent:#2a2208; --accent-soft:#33446a;
+  --pos:#b2f5cc; --neg:#ffd0c8; --c-pos:#4dbb86; --c-neg:#ff9a8b;
+  --c-line:#ffdf9c; --on-line:#2a2208; --second:#a7e0f2; --base:#c0cbe0; --buy:#62d39b; --sell:#f0cdfb; --grid:#53668c;
+  --q1:#ffdf9c; --q2:#7cc7e8; --q3:#f0937c; --q4:#8fd9a8; --q5:#d3a5ea; --q6:#a5b1c8;
   --warn-bg:#ffe2a6; --warn-ink:#3a2a00; --shade:rgba(20,28,46,.58);
   --shadow-2:0 2px 6px rgba(20,28,46,.25),0 14px 36px rgba(20,28,46,.42);
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23dfe7f5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
@@ -81,8 +81,8 @@
 [data-theme=dark] .night.night{--bg:#17494a;--surface:#17494a;--soft:#245a5a;--line:#386a69;--grid:#295b5b;--accent-soft:#2a6463}
 :root[data-theme=alt] .night{
   color-scheme:dark;
-  --ink:#fbfcff; --sub:#dfe7f5; --pick:#fbfcff; --accent:#ffd27a; --accent-hover:#ffe3ab; --on-accent:#2a2208;
-  --pos:#b2f5cc; --neg:#ffd0c8; --c-pos:#62d39b; --c-neg:#ff9a8b; --c-line:#ffd27a; --on-line:#2a2208; --second:#a7e0f2; --base:#c0cbe0; --buy:#62d39b; --sell:#f0cdfb; --field-line:#a9b8d4; --warn-bg:#ffe2a6; --warn-ink:#3a2a00;
+  --ink:#fbfcff; --sub:#dfe7f5; --pick:#fbfcff; --accent:#ffdf9c; --accent-hover:#ffeec9; --on-accent:#2a2208;
+  --pos:#b2f5cc; --neg:#ffd0c8; --c-pos:#4dbb86; --c-neg:#ff9a8b; --c-line:#ffdf9c; --on-line:#2a2208; --second:#a7e0f2; --base:#c0cbe0; --buy:#62d39b; --sell:#f0cdfb; --field-line:#a9b8d4; --warn-bg:#ffe2a6; --warn-ink:#3a2a00;
   --bg:#2b3a59; --surface:#2b3a59; --soft:#3a4a6c; --line:#4b5c80; --grid:#3b4b6c; --accent-soft:#4c5468;
   --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23dfe7f5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
