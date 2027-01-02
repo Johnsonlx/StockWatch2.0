@@ -35,6 +35,8 @@ export function Scroller({ children, active }: { children: ReactNode; /** änder
         onDragStart={e => e.preventDefault()}
         onPointerDown={e => { if (e.pointerType === 'mouse' && e.button === 0) drag.current = { x: e.clientX, from: ref.current!.scrollLeft, moved: false } }}
         onPointerMove={e => { const d = drag.current; if (!d) return; if (!e.buttons) { drag.current = null; return } if (Math.abs(e.clientX - d.x) > 5) d.moved = true; if (d.moved) ref.current!.scrollLeft = d.from - (e.clientX - d.x) }}
+        /* Der Klick nach dem Ziehen kommt gleich nach dem Loslassen, aber nicht in jedem Browser. Bliebe die Merke stehen, ginge die nächste Auswahl verloren. */
+        onPointerUp={() => { setTimeout(() => { drag.current = null }) }}
         onPointerLeave={() => { drag.current = null }}
         onClickCapture={e => { if (drag.current?.moved) { e.preventDefault(); e.stopPropagation() } drag.current = null }}>{children}</div>
       {/* Mit der Tastatur erreicht man alle Einträge direkt, die Leiste ist nur für Maus und Finger */}
