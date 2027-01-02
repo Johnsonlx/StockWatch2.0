@@ -1,6 +1,6 @@
 # Design und Bedienung
 
-Stand 2. Januar 2027, Version 6.1.
+Stand 2. Januar 2027, Version 6.2.
 
 ## Idee
 
@@ -89,6 +89,11 @@ Bewusst weggelassen:
 - **Ausblenden beim Schließen eines Dialogs**: Er verschwindet sofort, weil danach meist direkt weitergearbeitet wird.
 
 Aufgeklappte Auswahllisten zeichnet das Betriebssystem, dort ist keine eigene Bewegung möglich. Ist im Gerät „Bewegung reduzieren“ eingeschaltet, entfallen alle Animationen.
+
+## Hilfe und Nachrichten (ab 6.2)
+
+- **Hilfe:** Jede Frage steht fett in einem eigenen Rahmen. Geöffnet liegt sie auf der Akzentfläche, die Antwort darunter in normaler Schrift, eingerückt an einer Linie.
+- **Nachrichten:** Zeichen in der Kopfleiste mit Zahl der ungelesenen, die neuesten drei auf dem Dashboard, alle auf einer eigenen Seite. Neues hat eine Linie, fette Schrift und das Wort „Neu“, also nie nur eine Farbe.
 
 ## Schrift, Icons, Illustrationen
 

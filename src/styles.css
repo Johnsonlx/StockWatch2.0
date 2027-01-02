@@ -105,7 +105,7 @@ nav a:hover,nav button:hover{color:var(--ink);background:var(--soft)}
 .tools .icon,.themes .icon{width:40px;height:40px;border-radius:var(--r-pill)}
 .icon.help{display:inline-flex;align-items:center;justify-content:center}
 .icon.help[aria-current]{background:var(--accent-soft);color:var(--accent)}
-.add{order:3;border-radius:var(--r-pill);white-space:nowrap}
+.add{order:3;flex:none;border-radius:var(--r-pill);white-space:nowrap}
 .add .ico{width:18px;height:18px}
 .page{min-width:0;flex:1;display:flex;flex-direction:column}
 .page>main{flex:1 0 auto;width:100%}
@@ -631,7 +631,7 @@ main>*{animation:fade .16s}
 }
 @media (max-width:40rem){.ranges{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:25rem){.segments.small button{padding:.2rem .1rem;font-size:.86rem}}
-@media (max-width:23rem){.brand span{display:none}}
+@media (max-width:27rem){.brand span{display:none}}
 .fact dt,.fact .hint{overflow-wrap:anywhere}
 @media (max-width:20rem){.headline .facts,.strip{grid-template-columns:minmax(0,1fr)!important}}
 @media (max-width:23.5rem){.tools .icon,.themes .icon{width:34px}.pcs{grid-template-columns:minmax(0,1fr)}}
@@ -686,13 +686,33 @@ main>*{animation:fade .16s}
 .faq-search label{font-weight:570}
 .faq-search .hint:empty{display:none}
 :is(.info,.info>.half)>.faq{padding-bottom:.5rem}
-.faq details{border-top:1px solid var(--line)}
-.faq summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:52px;padding:.55rem 0;color:var(--ink);font-weight:560;cursor:pointer;list-style:none}
+.faq>h2{margin-bottom:.8rem}
+.faq details{border:1px solid var(--line);border-radius:var(--r-m);overflow:hidden}
+.faq details+details{margin-top:.5rem}
+.faq summary{display:flex;align-items:center;justify-content:space-between;gap:1rem;min-height:52px;padding:.7rem 1rem;color:var(--ink);font-size:1.04rem;line-height:1.4;font-weight:650;cursor:pointer;list-style:none}
 .faq summary::-webkit-details-marker{display:none}
-.faq summary::after{content:'';flex:none;width:.55rem;height:.55rem;margin:-.2rem .35rem 0 0;border:solid var(--accent);border-width:0 2px 2px 0;rotate:45deg;transition:rotate var(--normal) var(--ease)}
+.faq summary::after{content:'';flex:none;width:.55rem;height:.55rem;margin-top:-.25rem;border:solid var(--accent);border-width:0 2px 2px 0;rotate:45deg;transition:rotate var(--normal) var(--ease)}
 .faq details[open]>summary::after{rotate:225deg;margin-top:.25rem}
 .faq summary:hover{color:var(--accent)}
-.faq .answer{max-width:68ch;padding:0 1.6rem 1rem 0}
+.faq summary:focus-visible{outline-offset:-3px;border-radius:var(--r-m)}
+/* Offen: Die Frage steht auf einer farbigen Fläche, die Antwort eingerückt an einer Linie darunter. */
+.faq details[open]{border-color:var(--accent)}
+.faq details[open]>summary{background:var(--accent-soft);color:var(--accent)}
+.faq .answer{max-width:68ch;margin:1rem 1rem 1.1rem;padding-left:.9rem;border-left:3px solid var(--accent-soft);line-height:1.65}
+.faq .answer p{margin:0}
+.faq .answer p+p{margin-top:.75rem}
+/* Nachrichten */
+.inbox-link{position:relative;display:inline-flex;align-items:center;justify-content:center}
+.inbox-link[aria-current]{background:var(--accent-soft);color:var(--accent)}
+.inbox-link i{position:absolute;top:1px;right:0;min-width:1.15rem;padding:0 .25rem;border-radius:var(--r-pill);background:var(--accent);color:var(--on-accent);font:600 .72rem/1.15rem var(--font);font-style:normal;text-align:center}
+.inbox li{padding:.75rem 0 .75rem .9rem;border-left:3px solid transparent}
+.inbox li+li{border-top:1px solid var(--line)}
+.inbox li.new{border-left-color:var(--accent)}
+.inbox small{display:block;color:var(--sub)}
+.inbox small b{color:var(--accent)}
+.inbox a{display:inline-block;padding:.15rem 0;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.inbox li.new a{font-weight:600}
+.inbox a:hover{text-decoration:underline}
 .foot-cols.one ul{display:flex;flex-wrap:wrap;gap:0 1.6rem}
 .foot-cols.one{grid-template-columns:minmax(0,1fr)!important}
 .templates{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.9rem 0}

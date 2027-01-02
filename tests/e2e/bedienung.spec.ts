@@ -49,7 +49,7 @@ test('Hilfe: aufklappen mit Maus und Tastatur, suchen, direkter Link zu einer Fr
   await q('Wie kommt StockWatch auf den Startbildschirm?').locator('summary').focus(); await page.keyboard.press('Enter'); await expect(q('Wie kommt StockWatch auf den Startbildschirm?').locator('.answer')).toBeVisible()
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const s = page.getByRole('searchbox'); await s.fill('gestohlen'); await expect(page.getByRole('status').first()).toHaveText('1 passende Antwort'); await expect(page.locator('.faq details')).toHaveCount(1); await expect(q('Mein Handy ist weg. Was tun?').locator('.answer')).toBeVisible()
-  await s.fill('qwertz'); await expect(page.locator('main')).toContainText('Keine passende Antwort'); await expect(page.getByRole('heading', { name: 'Deine Frage ist nicht dabei?' })).toBeVisible(); await s.fill(''); await expect(page.locator('.faq details')).toHaveCount(28)
+  await s.fill('qwertz'); await expect(page.locator('main')).toContainText('Keine passende Antwort'); await expect(page.getByRole('heading', { name: 'Deine Frage ist nicht dabei?' })).toBeVisible(); await s.fill(''); await expect(page.locator('.faq details')).toHaveCount(29)
   await page.goto('/#/hilfe/fifo'); await expect(q('Welche Stücke gelten bei einem Teilverkauf als verkauft?').locator('.answer')).toBeInViewport(); await expect(page).toHaveTitle('Hilfe – StockWatch')
   await q('Welche Stücke gelten bei einem Teilverkauf als verkauft?').locator('summary').evaluate(e => e.focus({ focusVisible: true } as FocusOptions)); /* wie mit der Tastatur; Firefox unterscheidet das */ expect(await page.evaluate(() => getComputedStyle(document.activeElement!).outlineStyle)).not.toBe('none')
 })

@@ -1,17 +1,17 @@
 # Testbericht
 
-Stand 2. Januar 2027, Version 6.1, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
+Stand 2. Januar 2027, Version 6.2, Umgebung: Linux, Node 22, PostgreSQL 16, Deno 2.9, Chromium. Dazu GitHub Actions mit Chromium, Firefox und WebKit.
 
 ## Ergebnis
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 259 | 0 |
+| Rechenkern, Import, Anbieterformate | 266 | 0 |
 | Datenbank auf echtem PostgreSQL | 97 | 0 |
-| Browser (Chromium) | 129 | 0 |
-| **Summe** | **485** | **0** |
+| Browser (Chromium) | 132 | 0 |
+| **Summe** | **495** | **0** |
 
-Der Browserlauf umfasst 124 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. Das Tippen im Chart gibt es nur im Smartphone-Profil, in Firefox deshalb nicht. Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 127 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. Das Tippen im Chart gibt es nur im Smartphone-Profil, in Firefox deshalb nicht. Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 

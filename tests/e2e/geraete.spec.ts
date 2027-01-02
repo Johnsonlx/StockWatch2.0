@@ -6,7 +6,7 @@ const SCREENS: [string, number, number][] = [
   ['iPhone SE 1 quer', 568, 320], ['iPhone SE 3 quer', 667, 375], ['iPhone 14 quer', 844, 390], ['Pixel quer', 915, 412],
   ['Fold offen', 673, 841], ['iPad mini', 744, 1133], ['iPad', 820, 1180], ['iPad quer', 1180, 820], ['Notebook', 1366, 768], ['Full HD', 1920, 1080], ['4K', 2560, 1440],
 ]
-const PAGES = ['', 'portfolio', 'charts/SAP.DE', 'auswertung/performance', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'watchlist', 'watchlist/alarme', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'impressum', 'datenschutz', 'hinweise', 'hilfe']
+const PAGES = ['', 'portfolio', 'charts/SAP.DE', 'auswertung/performance', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'watchlist', 'watchlist/alarme', 'nachrichten', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'impressum', 'datenschutz', 'hinweise', 'hilfe']
 const TABS = ['Dashboard', 'Portfolio', 'Charts', 'Watchlist', 'Mehr'], RAIL = 1025
 const goto = (page: Page, h: string) => page.evaluate(x => { location.hash = '#/' + x }, h)
 

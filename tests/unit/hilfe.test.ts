@@ -9,7 +9,7 @@ describe('Hilfe', () => {
     for (const i of all) { expect(i.a.length, i.id).toBeGreaterThan(0); for (const p of i.a) expect(plain(p), i.id).not.toMatch(/[*[\]]/) }
   })
   it('verweist nur auf Seiten, die es gibt', () => {
-    const pages = ['charts', 'import', 'buchungen', 'sparplaene', 'depots', 'auswertung/freibetrag', 'auswertung/bericht', 'einstellungen', 'watchlist/alarme', 'impressum', 'datenschutz']
+    const pages = ['charts', 'import', 'buchungen', 'sparplaene', 'depots', 'auswertung/freibetrag', 'auswertung/bericht', 'einstellungen', 'watchlist/alarme', 'nachrichten', 'impressum', 'datenschutz']
     for (const i of all) for (const m of i.a.join(' ').matchAll(/\]\(([^)]+)\)/g)) expect(pages, i.id).toContain(m[1])
   })
   it('findet Antworten über Wörter in beliebiger Reihenfolge, Umlaute und Nebenwörter', () => {

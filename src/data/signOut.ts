@@ -6,7 +6,7 @@ import { client } from './supabase'
 export async function signOut() {
   try { const s = await current(); if (s) { await client?.from('push_subscriptions').delete().eq('endpoint', s.endpoint); await s.unsubscribe() } } catch { /* ohne Internet: Der Push-Dienst meldet das Gerät beim nächsten Senden als abgemeldet */ }
   await clearOffline()
-  for (const k of ['stockwatch.charts', 'stockwatch.depot']) try { localStorage.removeItem(k) } catch { /* Speicher gesperrt */ }
+  for (const k of ['stockwatch.charts', 'stockwatch.depot', 'stockwatch.gelesen']) try { localStorage.removeItem(k) } catch { /* Speicher gesperrt */ }
   await client?.auth.signOut({ scope: 'local' })
 }
 /** Überall abmelden: Alle Anmeldungen dieses Kontos werden ungültig, Push wird auf allen Geräten abgeschaltet. Wirft, wenn es nicht geklappt hat. */

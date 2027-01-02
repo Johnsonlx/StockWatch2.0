@@ -5,6 +5,7 @@ import { useOffline } from '../data/offline'
 import { INFO_PAGES } from '../pages/infoPages'
 import { DepotPicker } from './depotView'
 import { Footer } from './Footer'
+import { InboxLink } from './Inbox'
 import { OfflineBar } from './Frame'
 import { togglePrivate, usePrivate } from './privacy'
 import { SMALL, useMedia } from './media'
@@ -16,7 +17,7 @@ type Item = { path: string; label: string; icon: IconName; /** ohne Angabe über
 /** Neue Bereiche werden nur hier eingetragen; Leiste oben, Reiter unten und „Mehr“ entstehen daraus. */
 const NAV: { title?: string; items: Item[] }[] = [
   { items: [{ path: '', label: 'Dashboard', icon: 'home' }, { path: 'portfolio', label: 'Portfolio', icon: 'depot' }, { path: 'charts', label: 'Charts', icon: 'line' }] },
-  { title: 'Beobachten', items: [{ path: 'watchlist', label: 'Watchlist', icon: 'star' }, { path: 'watchlist/alarme', label: 'Kursalarme', icon: 'bell', at: 'bar' }] },
+  { title: 'Beobachten', items: [{ path: 'watchlist', label: 'Watchlist', icon: 'star' }, { path: 'watchlist/alarme', label: 'Kursalarme', icon: 'bell', at: 'bar' }, { path: 'nachrichten', label: 'Nachrichten', icon: 'inbox', at: 'more' }] },
   { title: 'Auswerten', items: [{ path: 'auswertung/performance', label: 'Performance', icon: 'up', at: 'more' }, { path: 'auswertung', label: 'Trades', icon: 'chart', at: 'more' }, { path: 'auswertung/dividenden', label: 'Dividenden', icon: 'coins', at: 'more' }, { path: 'auswertung/freibetrag', label: 'Freibetrag', icon: 'percent', at: 'more' }, { path: 'auswertung/bericht', label: 'Jahresbericht', icon: 'report', at: 'more' }] },
   { title: 'Verwalten', items: [{ path: 'depots', label: 'Depots', icon: 'wallet', at: 'more' }, { path: 'sparplaene', label: 'Sparpläne', icon: 'repeat', at: 'more' }, { path: 'buchungen', label: 'Buchungen', icon: 'list', at: 'more' }, { path: 'import', label: 'CSV-Import', icon: 'import', at: 'more' }, { path: 'einstellungen', label: 'Einstellungen', icon: 'gear', at: 'more' }, { path: 'admin', label: 'Adminbereich', icon: 'admin', at: 'more', admin: true }] },
 ]
@@ -48,6 +49,7 @@ export function Shell({ page, id, children, leaveDemo, access = null }: { page: 
         <button className="primary add" aria-label="Buchung erfassen" disabled={offline || readonly} onClick={() => setForm(true)}><Icon name="plus" /><span>Buchung</span></button>
         <div className="tools">
           <div className="themes" role="radiogroup" aria-label="Design">{LOOKS.map(([k, l]) => <button key={k} className="icon" role="radio" aria-checked={look === k} aria-label={l} title={`Design: ${l}`} onClick={() => setTheme(k)}><Icon name={k} /></button>)}</div>
+          <InboxLink here={page === 'nachrichten'} />
           <a className="icon help" href="#/hilfe" aria-label="Hilfe" title="Hilfe und häufige Fragen" aria-current={page === 'hilfe' ? 'page' : undefined}><Icon name="help" /></a>
           <button className="icon" aria-pressed={hidden} aria-label="Beträge ausblenden" title={hidden ? 'Beträge wieder anzeigen' : 'Beträge ausblenden'} onClick={togglePrivate}><Icon name={hidden ? 'hide' : 'eye'} /></button>
         </div>
