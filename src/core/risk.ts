@@ -47,3 +47,23 @@ export function risk(points: readonly DayPoint[]): Risk {
   const sorted = months.length > 1 ? [...months].sort((a, b) => b.pct - a.pct) : []
   return { days: returns.length, drawdown, volatility, months: months.length, best: sorted[0] ?? null, worst: sorted.at(-1) ?? null }
 }
+
+export interface MonthCell { pct: number; /** erster oder laufender Monat, noch nicht vollständig */ part: boolean }
+export interface YearRow { year: string; /** Januar bis Dezember; null = nichts im Depot oder kein Kurs */ months: (MonthCell | null)[]; pct: number }
+/** Rendite je Kalendermonat, neuestes Jahr zuerst. `points` wie bei risk(): Der erste Punkt ist der Stand davor. */
+export function monthTable(points: readonly DayPoint[]): YearRow[] {
+  const p = points.filter((x, i) => i === 0 || !weekend(x.date)), years = new Map<string, YearRow>(), last = p.at(-1)?.date.slice(0, 7)
+  for (let i = 1; i < p.length;) {
+    const month = p[i]!.date.slice(0, 7), before = p[i - 1]!
+    let held = false, end = i
+    for (; end < p.length && p[end]!.date.startsWith(month); end++) held ||= p[end - 1]!.value > 0 || p[end]!.inflow > 0
+    if (held && before.index > 0) {
+      const year = month.slice(0, 4), row = years.get(year) ?? { year, months: Array<MonthCell | null>(12).fill(null), pct: 0 }, pct = (p[end - 1]!.index / before.index - 1) * 100
+      row.months[Number(month.slice(5)) - 1] = { pct, part: month === last || before.date.startsWith(month) }
+      row.pct = ((1 + row.pct / 100) * (1 + pct / 100) - 1) * 100
+      years.set(year, row)
+    }
+    i = end
+  }
+  return [...years.values()].sort((a, b) => (a.year < b.year ? 1 : -1))
+}

@@ -5,7 +5,7 @@ import { adjusted, change, lastDays } from '../core/ranges'
 import type { Position } from '../core/valuation'
 import { useSeries } from '../data/hooks'
 import { Allocation } from '../ui/Allocation'
-import { Gain, Icon, Loading, MarketNotice, Percent, Value } from '../ui/basics'
+import { Fact, Gain, Icon, Loading, MarketNotice, Percent, Value } from '../ui/basics'
 import { EmptyDepot, useDepotView } from '../ui/depotView'
 import { Targets } from '../ui/Targets'
 import { Spark } from '../ui/charts'
@@ -48,6 +48,10 @@ export function Portfolio() {
       <h1>Portfolio</h1>
       <MarketNotice d={d} />
       <SplitNotice missing={[...splits.values()].flat()} />
+      {d.totals.openCount > 0 && <section aria-label="Kennzahlen"><dl className="facts strip">
+        <Fact label="Wert der Aktien">{d.totals.value.gt(0) ? eur(d.totals.value) : <Value v={null} pricing={d.pricing} />}</Fact><Fact label="Kaufwert">{eur(d.totals.cost)}</Fact>
+        <Fact label="Kursgewinn">{splits.size ? <span className="doubt">{eurSigned(d.totals.unrealized)}<small> vorläufig</small></span> : d.totals.value.gt(0) ? <Gain v={d.totals.unrealized} p={d.totals.unrealizedPct} /> : <Value v={null} pricing={d.pricing} />}</Fact>
+        <Fact label="Letzter Handelstag">{d.totals.value.gt(0) ? <Gain v={d.totals.dayChange} p={d.totals.dayPct} /> : <Value v={null} pricing={d.pricing} />}</Fact></dl></section>}
       <section aria-labelledby="positionen">
         <div className="bar-head"><h2 id="positionen">Positionen</h2>
           <div className="filters"><select aria-label="Filter" value={filter} onChange={e => setFilter(e.target.value as Filter)}>{FILTERS.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>

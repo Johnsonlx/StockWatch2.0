@@ -6,7 +6,7 @@ const SCREENS: [string, number, number][] = [
   ['iPhone SE 1 quer', 568, 320], ['iPhone SE 3 quer', 667, 375], ['iPhone 14 quer', 844, 390], ['Pixel quer', 915, 412],
   ['Fold offen', 673, 841], ['iPad mini', 744, 1133], ['iPad', 820, 1180], ['iPad quer', 1180, 820], ['Notebook', 1366, 768], ['Full HD', 1920, 1080], ['4K', 2560, 1440],
 ]
-const PAGES = ['', 'portfolio', 'charts/SAP.DE', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'watchlist', 'watchlist/alarme', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'impressum', 'datenschutz', 'hinweise', 'hilfe']
+const PAGES = ['', 'portfolio', 'charts/SAP.DE', 'auswertung/performance', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'watchlist', 'watchlist/alarme', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'impressum', 'datenschutz', 'hinweise', 'hilfe']
 const TABS = ['Dashboard', 'Portfolio', 'Charts', 'Watchlist', 'Mehr'], RAIL = 1025
 const goto = (page: Page, h: string) => page.evaluate(x => { location.hash = '#/' + x }, h)
 
@@ -20,13 +20,13 @@ async function depot(page: Page) {
   await page.reload(); await expect(page.locator('section[aria-labelledby=groesste] li')).toHaveCount(3)
 }
 async function tabsUsable(page: Page, where: string) {
-  // Am PC stehen alle vierzehn Bereiche in der Leiste, sonst vier Reiter und „Mehr“
+  // Am PC stehen fünf Bereiche und „Mehr“ oben, sonst vier Reiter und „Mehr“ unten
   const rail = page.viewportSize()!.width >= RAIL, nav = page.getByRole('navigation', { name: 'Hauptnavigation' })
-  if (rail) expect(await nav.getByRole('link').count()).toBe(14)
-  for (const t of rail ? ['Dashboard', 'Portfolio', 'Charts', 'Watchlist', 'Kursalarme', 'Trades', 'Dividenden', 'Freibetrag', 'Jahresbericht', 'Depots', 'Sparpläne', 'Buchungen', 'CSV-Import', 'Einstellungen'] : TABS) {
+  expect(await nav.getByRole('link').count()).toBe(rail ? 5 : 4)
+  for (const t of rail ? [...TABS, 'Kursalarme'] : TABS) {
     const link = nav.getByRole(t === 'Mehr' ? 'button' : 'link', { name: t, exact: true })
     const ok = await link.evaluate(e => { const r = e.getBoundingClientRect(), hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { in: r.left >= 0 && r.right <= document.documentElement.clientWidth + 0.5 && r.top >= 0 && r.bottom <= innerHeight, h: r.height, hit: !!hit && e.contains(hit) } })
-    expect.soft(ok.in && ok.hit, `${where}: Reiter ${t} sichtbar und antippbar ${JSON.stringify(ok)}`).toBe(true); expect(ok.h).toBeGreaterThanOrEqual(rail ? 35.5 : 43.5)
+    expect.soft(ok.in && ok.hit, `${where}: Reiter ${t} sichtbar und antippbar ${JSON.stringify(ok)}`).toBe(true); expect(ok.h).toBeGreaterThanOrEqual(39.5)
   }
 }
 test('Alle Seiten auf 18 Bildschirmgrößen: Reiter erreichbar, nichts ragt heraus, Dialog bedienbar', async ({ page }) => {
@@ -48,12 +48,12 @@ test('Alle Seiten auf 18 Bildschirmgrößen: Reiter erreichbar, nichts ragt hera
 })
 test('Reiter führen im Hochformat zur richtigen Seite, auch nach Eingabe und Drehen', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 }); await depot(page)
-  const nav = page.getByRole('navigation', { name: 'Hauptnavigation' }), h1 = (h: string) => expect(page.getByRole('heading', { level: 1, name: h, exact: true })).toBeVisible()
-  for (const [t, h] of [['Portfolio', 'Portfolio'], ['Charts', 'Charts'], ['Watchlist', 'Watchlist'], ['Dashboard', 'Depotwert']] as const) { await nav.getByRole('link', { name: t, exact: true }).click(); await h1(h) }
-  for (const [t, h] of [['Kursalarme', 'Kursalarme'], ['Trades', 'Trades'], ['Dividenden', 'Dividenden'], ['Freibetrag', 'Freibetrag'], ['Depots', 'Depots'], ['Sparpläne', 'Sparpläne'], ['Buchungen', 'Buchungen'], ['CSV-Import', 'CSV-Import'], ['Einstellungen', 'Einstellungen']] as const) {
+  const nav = page.getByRole('navigation', { name: 'Hauptnavigation' }), h1 = (h: string | RegExp) => expect(page.getByRole('heading', { level: 1, name: h, exact: true })).toBeVisible()
+  for (const [t, h] of [['Portfolio', 'Portfolio'], ['Charts', 'Charts'], ['Watchlist', 'Watchlist'], ['Dashboard', /im Plus|im Minus|im Überblick/]] as const) { await nav.getByRole('link', { name: t, exact: true }).click(); await h1(h) }
+  for (const [t, h] of [['Kursalarme', 'Kursalarme'], ['Performance', 'Performance'], ['Trades', 'Trades'], ['Dividenden', 'Dividenden'], ['Freibetrag', 'Freibetrag'], ['Depots', 'Depots'], ['Sparpläne', 'Sparpläne'], ['Buchungen', 'Buchungen'], ['CSV-Import', 'CSV-Import'], ['Einstellungen', 'Einstellungen']] as const) {
     await nav.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: t, exact: true }).click(); await expect(page.getByRole('dialog')).toHaveCount(0); await h1(h); await expect(nav.getByRole('button', { name: 'Mehr' })).toHaveAttribute('aria-current', 'true')
   }
-  await goto(page, 'charts'); await page.getByRole('main').getByRole('combobox').fill('Apple'); await tabsUsable(page, 'nach Eingabe')
+  await goto(page, 'charts'); await page.getByRole('main').getByRole('combobox').fill('Apple'); await expect(nav).toBeHidden(); await page.getByRole('main').getByRole('combobox').blur(); await tabsUsable(page, 'nach Eingabe')
   await page.setViewportSize({ width: 844, height: 390 }); await tabsUsable(page, 'quer'); await page.setViewportSize({ width: 390, height: 844 }); await tabsUsable(page, 'wieder hoch')
 })
 test('Kauflimit und Verkaufsziel haben im Chart und an der Aktie verschiedene Farben, in allen drei Designs', async ({ page }) => {

@@ -1,3 +1,4 @@
+import { Subnav } from '../ui/Subnav'
 import { Scroll } from '../ui/Scroll'
 import { useMemo, useState } from 'react'
 import { csvNum, toCsv } from '../core/csv'
@@ -10,14 +11,15 @@ import { download, Fact, Gain, Loading, Percent } from '../ui/basics'
 import { BarChart } from '../ui/charts'
 import { Allowance } from './Allowance'
 import { Dividends } from './Dividends'
+import { Performance } from './Performance'
 import { Report } from './Report'
 
-const TABS = [['', 'Trades'], ['dividenden', 'Dividenden'], ['freibetrag', 'Freibetrag'], ['bericht', 'Jahresbericht']] as const
+const TABS = [['performance', 'Performance'], ['', 'Trades'], ['dividenden', 'Dividenden'], ['freibetrag', 'Freibetrag'], ['bericht', 'Jahresbericht']] as const
 export function Analysis({ tab = '' }: { tab?: string }) {
   const d = useDepot()
   if (!d.depot.data) return <Loading d={d} />
-  return <><nav className="subnav" aria-label="Auswertung">{TABS.map(([k, l]) => <a key={k} href={`#/auswertung${k && '/' + k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>
-    {tab === 'dividenden' ? <Dividends /> : tab === 'freibetrag' ? <Allowance /> : tab === 'bericht' ? <Report /> : <Sales />}</>
+  return <><Subnav label="Auswertung" tabs={TABS} tab={tab} base="auswertung" />
+    {tab === 'performance' ? <Performance /> : tab === 'dividenden' ? <Dividends /> : tab === 'freibetrag' ? <Allowance /> : tab === 'bericht' ? <Report /> : <Sales />}</>
 }
 function Sales() {
   const d = useDepotView(), [span, setSpan] = useState('all'), [who, setWho] = useState('all'), [result, setResult] = useState('all'), [open, setOpen] = useState<string | null>(null)

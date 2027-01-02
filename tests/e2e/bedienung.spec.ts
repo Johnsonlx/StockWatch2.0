@@ -1,7 +1,7 @@
 /** 5.15: Jeder Knopf tut etwas, jeder Dialog lässt sich mit der Tastatur schließen, jeder interne Link führt zu einer Seite mit eigenem Titel. */
 import { expect, test, type Page } from '@playwright/test'
 
-const PAGES = ['', 'portfolio', 'aktie/FJRB.DEMO', 'charts', 'watchlist', 'watchlist/alarme', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'hilfe']
+const PAGES = ['', 'portfolio', 'aktie/FJRB.DEMO', 'charts', 'watchlist', 'watchlist/alarme', 'auswertung/performance', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'hilfe']
 const demo = async (page: Page) => { await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click(); await expect(page.locator('.big')).toBeVisible() }
 const goto = async (page: Page, h: string) => { await page.evaluate(x => { location.hash = '#/' + x }, h); await expect(page.locator('main h1').first()).toBeVisible(); await page.waitForTimeout(250) }
 const BUTTONS = 'main button:visible:enabled, header button:visible:enabled'

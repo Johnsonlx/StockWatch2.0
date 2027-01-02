@@ -1,4 +1,4 @@
-# Abschlussbericht StockWatch 5.16
+# Abschlussbericht StockWatch 6.0
 
 Stand 29. Dezember 2026. „Bestätigt“ heißt: vom Nutzer im echten Betrieb gemeldet oder dort angesehen. „Getestet“ heißt: automatisch geprüft, mit nachgebildeten Kurs- und Mailanbietern.
 

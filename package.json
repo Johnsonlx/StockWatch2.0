@@ -1,6 +1,6 @@
 {
   "name": "stockwatch",
-  "version": "5.16.0",
+  "version": "6.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,9 @@
     "test:all": "npm run typecheck && npm test && npm run test:db && npm run test:e2e"
   },
   "dependencies": {
-    "@fontsource-variable/hanken-grotesk": "^6.0.0",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
+    "@fontsource-variable/libre-franklin": "^6.0.3",
+    "@fontsource-variable/newsreader": "^6.0.3",
     "@supabase/supabase-js": "^2.121.0",
     "@tanstack/react-query": "^5.108.10",
     "decimal.js": "^10.6.0",

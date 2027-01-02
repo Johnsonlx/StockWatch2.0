@@ -44,3 +44,12 @@ export function splitSince(splits: readonly (readonly [string, number])[] | unde
   const s = (splits ?? []).filter(x => x[0] > created.slice(0, 10) && Date.parse(today) - Date.parse(x[0]) <= 90 * 86_400_000).at(-1)
   return s?.[0] ?? null
 }
+
+export interface Near<A> { alert: A; limit: number; /** Abstand in Prozent: negativ = Kurs muss fallen */ gap: number }
+/** Aktive Alarme nach Abstand zum aktuellen Kurs. Ohne frischen Kurs in der Währung der Grenze fehlt ein Alarm, statt falsch dazustehen. */
+export function nearest<A extends Pick<Alert, 'kind' | 'price' | 'enabled' | 'paused' | 'triggered_at' | 'security_id'>>(alerts: readonly A[], of: (id: string) => { security: { buy_target: Num | null; sell_target: Num | null; currency: string }; quote: { price: number; currency: string; stale: boolean } | null } | undefined): Near<A>[] {
+  return alerts.flatMap(a => {
+    const p = alertState(a) === 'active' ? of(a.security_id) : undefined, limit = p && Number(alertLimit(a, p.security))
+    return p?.quote && limit && !p.quote.stale && p.quote.currency === p.security.currency ? [{ alert: a, limit, gap: (limit / p.quote.price - 1) * 100 }] : []
+  }).sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap))
+}

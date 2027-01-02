@@ -1,3 +1,4 @@
+import { Subnav } from '../ui/Subnav'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { imprintGaps, imprintText, inviteLink, inviteState, NOTICES, noticeGaps, parseImprint, type AdminCalls, type AdminSettings, type AdminUser, type Imprint, type Invite, type Status } from '../core/access'
@@ -37,7 +38,7 @@ export function Admin({ tab = '' }: { tab?: string | undefined }) {
   const until = a.data.open_until
   if (!until || Date.parse(until) <= now) return <Unlock />
   return <><h1>Adminbereich</h1>
-    <nav className="subnav always" aria-label="Adminbereich">{TABS.map(([k, l]) => <a key={k} href={`#/admin${k && '/' + k}`} aria-current={tab === k ? 'page' : undefined}>{l}</a>)}</nav>
+    <Subnav wrap label="Adminbereich" tabs={TABS} tab={tab} base="admin" />
     {tab === 'einladungen' ? <Invites /> : tab === 'benutzer' ? <Users /> : tab === 'einstellungen' ? <AdminOptions /> : tab === 'system' ? <System /> : tab === 'protokoll' ? <Journal /> : <Summary />}
     <p className="hint">Offen bis {new Date(until).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr, danach fragt StockWatch den Code neu ab.</p></>
 }

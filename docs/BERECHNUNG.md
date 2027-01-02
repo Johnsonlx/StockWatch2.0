@@ -116,6 +116,18 @@ Beispiel: A 6.000 €, B 3.000 €, C 1.000 €, Ziele 50, 30 und 20 %, neuer Be
 
 Vergleich mit dem Schlusskurs davor. Berücksichtigt werden nur offene Positionen mit frischem Kurs desselben Handelstags; ausgelassene werden mit Grund genannt.
 
+## Satz auf dem Dashboard
+
+Er nennt das Gesamtergebnis in ganzen Euro und die Aktie mit dem größten Beitrag (Kursgewinn, Verkäufe und Dividenden zusammen). Fehlt ein Kurs oder ein Aktiensplit, steht dort nur „Dein Depot im Überblick“. Sind Beträge ausgeblendet, erscheint der Kursgewinn auf den Kaufwert in ganzen Prozent.
+
+## Monatstabelle
+
+Zeitgewichtete Rendite vom letzten Kurstag des Vormonats bis zum letzten Kurstag des Monats, das Jahr ist daraus verkettet. Der erste und der laufende Monat sind unvollständig und gestrichelt umrandet. Ein Monat ohne Bestand bleibt leer.
+
+## Jahrestief und Jahreshoch
+
+Niedrigster und höchster Schlusskurs der letzten zwölf Monate auf heutigem Split-Stand, einschließlich des aktuellen Kurses. Reicht die Historie kein Jahr zurück, steht der erste Tag dabei.
+
 ## Kursalarme
 
 - **Grenze:** Kaufalarm und Verkaufsalarm nutzen Kauflimit und Verkaufsziel der Aktie, die beiden anderen Arten haben einen eigenen Wert. Grenzen gelten einschließlich: „fällt auf oder unter“ löst auch beim genauen Treffer aus.
@@ -123,6 +135,7 @@ Vergleich mit dem Schlusskurs davor. Berücksichtigt werden nur offene Positione
 - **Klick im Chart:** Der Kurs folgt aus der Achse, gerundet auf die gröbste Stufe von 1 oder 5 mal einer Zehnerpotenz, die höchstens einen Bildpunkt ausmacht. Bei Kursen ab 1 nie feiner als ein Cent.
 - **Abstand** = Grenze ÷ aktueller Kurs − 1.
 - **Aktiensplit:** Grenzen werden nicht umgerechnet. Gab es nach dem Anlegen einen Split, steht 90 Tage lang ein Hinweis am Alarm.
+- **Kurz vor dem Ziel:** aktive Alarme nach dem Abstand, der kleinste zuerst. Ohne frischen Kurs in der Währung der Grenze fehlt ein Alarm in dieser Liste.
 - **Ausschnitt beim Zoomen:** Die Veränderung vergleicht den ersten und den letzten sichtbaren Kurs, mindestens 10 Kurse bleiben im Bild.
 
 ## Marktvergleich

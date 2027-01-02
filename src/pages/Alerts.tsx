@@ -15,12 +15,13 @@ import { chartPath } from './Charts'
 import { Field } from '../ui/TransactionForm'
 
 export function Alerts() {
-  const d = useDepot(), x = useExtras(), [adding, setAdding] = useState(false), [gone, setGone] = useState<Alert | null>(null), { change, del } = useAlertActions(x.data)
+  const d = useDepot(), x = useExtras(), [adding, setAdding] = useState(false), [only, setOnly] = useState<string | null>(null), [gone, setGone] = useState<Alert | null>(null), { change, del } = useAlertActions(x.data)
   if (x.isPending) return <p className="center quiet">Alarme werden geladen …</p>
   if (x.error) return <div className="empty"><p>{explain(x.error)}</p><button onClick={() => x.refetch()}>Erneut laden</button></div>
   if (!x.data) return <p className="notice">{NOT_EXTENDED}</p>
   const pos = new Map(d.positions.map(p => [p.security.id, p])), list = x.data.alerts.filter(a => pos.has(a.security_id))
   const extras = x.data, groups = (['triggered', 'active', 'paused', 'off'] as const).map(k => [STATES[k], list.filter(a => alertState(a) === k)] as const)
+  const shown = groups.some(g => g[0] === only && g[1].length) ? only : null // ist die Gruppe leer geworden, gilt wieder „Alle“
   const item = (a: Alert) => {
     const p = pos.get(a.security_id)!, s = p.security, limit = alertLimit(a, s), down = direction(a.kind) === 'down'
     return <li key={a.id}><div><a href={`#/aktie/${s.id}`}><b>{s.name}</b></a> <span className="quiet">{s.symbol}</span><p><span className={down ? 'down' : 'up'} aria-hidden="true">{down ? '▼' : '▲'}</span> {ALERT_KINDS[a.kind]}{limit ? `: ${money(limit, s.currency)}` : ''}</p>
@@ -36,7 +37,7 @@ export function Alerts() {
       <div className="bar-head"><h1>Kursalarme</h1><button className="primary" onClick={() => setAdding(true)}>Alarm anlegen</button></div>
       <Monitor lastRun={x.data.lastRun} result={x.data.lastResult} />
       {list.length === 0 ? <p className="placeholder">Noch kein Alarm. Du bekommst eine Nachricht, sobald ein Kurs deine Grenze erreicht, auch wenn StockWatch nicht geöffnet ist.</p>
-        : groups.filter(g => g[1].length).map(([title, rows]) => <section key={title}><h2>{title}</h2><ul className="entries">{rows.map(item)}</ul></section>)}
+        : <>{groups.filter(g => g[1].length).length > 1 && <div className="segments small five" role="group" aria-label="Status"><button aria-pressed={!shown} onClick={() => setOnly(null)}>Alle ({list.length})</button>{groups.filter(g => g[1].length).map(([t, r]) => <button key={t} aria-pressed={shown === t} onClick={() => setOnly(t)}>{t} ({r.length})</button>)}</div>}{groups.filter(g => g[1].length && (!shown || g[0] === shown)).map(([title, rows]) => <section key={title}><h2>{title}</h2><ul className="entries">{rows.map(item)}</ul></section>)}</>}
       <Address key={x.data.alertEmail ?? ''} email={x.data.alertEmail} />
       <Push channel={x.data.alertChannel ?? 'mail'} />
       <AlertLog />

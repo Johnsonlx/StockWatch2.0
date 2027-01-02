@@ -36,7 +36,7 @@ const NO_WRITE = 'Ohne Internet nicht möglich. Es wurde nichts gespeichert.'
 
 /** Diese Abfragen gibt es auch ohne Verbindung. Der Schlüssel nennt nur, worum es geht, nicht den Zeitraum. */
 const KEYS: Partial<Record<keyof Store, (a: unknown[]) => string>> = {
-  load: () => 'load', extras: () => 'extras', quotes: a => `quotes:${a[0]}`, history: a => `history:${a[0]}`, fx: a => `fx:${a[0]}`, profiles: a => `profiles:${a[0]}`, earnings: a => `earnings:${a[0]}`,
+  load: () => 'load', extras: () => 'extras', quotes: a => `quotes:${a[0]}`, history: a => `history:${a[0]}:${a[1]}`, fx: a => `fx:${a[0]}`, profiles: a => `profiles:${a[0]}`, earnings: a => `earnings:${a[0]}`,
 }
 export function offlineStore(store: Store, user: string): Store {
   const last = new Map<string, unknown>()

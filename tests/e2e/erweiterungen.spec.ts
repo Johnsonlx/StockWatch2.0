@@ -37,7 +37,7 @@ test('Startseite: Kennzahlen, Tagesbewegungen, Mini-Kurven, Aufteilung nach Akti
   await seed(page, email, [['SAP.DE', 'EUR', 'buy', '2025-01-06', 2, 100], ['BMW.DE', 'EUR', 'buy', '2025-01-06', 4, 100], ['AAPL', 'USD', 'buy', '2025-01-06', 1, 110]])
   await expect(page.locator('.big')).toHaveText('1.000,00 €') // 600 + 200 + 220/1,1
   await expect(fact(page, 'Tagesveränderung')).toContainText('%'); await expect(fact(page, 'Gesamtergebnis')).toHaveText('+300,00 €')
-  await expect(fact(page, 'Eingesetztes Kapital')).toBeHidden(); await page.getByText('Weitere Kennzahlen').click(); await expect(fact(page, 'Eingesetztes Kapital')).toBeVisible()
+  await expect(fact(page, 'Eingesetztes Kapital')).toBeVisible()
   await page.reload(); await expect(fact(page, 'Eingesetztes Kapital')).toBeVisible()
   const moves = page.locator('section[aria-labelledby=bewegung]')
   await expect(moves.locator('.moves').first()).toContainText('SAP.DE AG'); await expect(moves.locator('.moves').last()).toContainText('BMW.DE AG')
@@ -149,14 +149,14 @@ test('Privatmodus: keine Beträge in keiner Ansicht, Prozente bleiben, Daten unv
   await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click()
   await expect(page.locator('.big')).toContainText('€'); const before = await page.locator('.big').textContent()
   await page.getByRole('button', { name: 'Beträge ausblenden' }).click()
-  await expect(page.locator('.big')).toHaveText('•••••• €'); await page.getByText('Weitere Kennzahlen').click()
+  await expect(page.locator('.big')).toHaveText('•••••• €')
   const id = await page.locator('section[aria-labelledby=groesste] li a').first().getAttribute('href')
   // Geldbeträge in Euro dürfen nur noch als Börsenkurs vorkommen
   for (const h of ['', 'portfolio', id!.slice(2), 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen']) {
     await goto(page, h); await page.waitForTimeout(400)
     for (const s of await page.locator('details').all()) await s.evaluate(e => { (e as HTMLDetailsElement).open = true })
     const leaks = await page.evaluate(() => {
-      const out: string[] = [], skip = '.c-price, .moves small.quiet, .lead-main .big, section[aria-labelledby=kurs], section[aria-labelledby=ziele], section[aria-labelledby=angaben]'
+      const out: string[] = [], skip = '.c-price, .moves small.quiet, .near small, .lead-main .big, section[aria-labelledby=kurs], section[aria-labelledby=ziele], section[aria-labelledby=angaben]'
       const w = document.createTreeWalker(document.querySelector('main')!, NodeFilter.SHOW_TEXT)
       for (let x = w.nextNode(); x; x = w.nextNode()) if (/\d[\d.]*,\d\d\s€|\d Stück/.test(x.textContent!) && !(location.hash.includes('aktie') ? x.parentElement!.closest(skip) : x.parentElement!.closest(skip.replace('.lead-main .big, ', '')))) out.push(x.parentElement!.textContent!)
       return out

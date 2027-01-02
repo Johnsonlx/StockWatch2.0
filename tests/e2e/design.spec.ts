@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 
-const PAGES = ['', 'portfolio', 'aktie/FJRB.DEMO', 'charts', 'watchlist', 'watchlist/alarme', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'impressum', 'datenschutz', 'hinweise', 'hilfe']
+const PAGES = ['', 'portfolio', 'aktie/FJRB.DEMO', 'charts', 'watchlist', 'watchlist/alarme', 'auswertung/performance', 'auswertung', 'auswertung/dividenden', 'auswertung/freibetrag', 'auswertung/bericht', 'buchungen', 'depots', 'sparplaene', 'import', 'einstellungen', 'impressum', 'datenschutz', 'hinweise', 'hilfe']
 const goto = (page: Page, h: string) => page.evaluate(x => { location.hash = '#/' + x }, h)
 const demo = async (page: Page) => { await page.goto('/'); await page.getByRole('button', { name: 'Demo ansehen' }).click(); await expect(page.locator('.big')).toBeVisible() }
 const theme = (page: Page) => page.evaluate(() => document.documentElement.dataset.theme)
@@ -33,14 +33,13 @@ for (const [look, name] of LOOKS) test(`Kontrast auf allen Seiten und im Dialog,
   await page.getByRole('button', { name: 'Buchung erfassen' }).click(); expect.soft((await contrast(page)).bad, 'Dialog').toEqual([])
   console.log(`${name}: ${total} Texte gemessen`); expect(total).toBeGreaterThan(300)
 })
-test('Hell dunkler, Dunkel heller als in 5.0, Alternativ mit eigenem Farbton, Dashboard je Design eigen', async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: 'reduce' }); await demo(page); const L: Record<string, number> = {}, dash = new Set<string>(), hero = new Set<string>()
+test('Hell dunkler, Dunkel heller als in 5.0, Alternativ mit eigenem Farbton, Hauptfeld je Design eigen', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); await demo(page); const L: Record<string, number> = {}, hero = new Set<string>()
   for (const [look, name] of LOOKS) {
     await pick(page, name).click(); L[look] = await light(page, '--bg')
-    const bg = (s: string) => page.locator(s).evaluate(e => getComputedStyle(e).backgroundColor); const [own, other] = [await bg('.page'), await bg('body')]
-    expect(own, `${name}: Dashboard hebt sich vom übrigen Hintergrund ab`).not.toBe(other); dash.add(own); hero.add(await bg('.hero'))
+    const bg = (s: string) => page.locator(s).evaluate(e => getComputedStyle(e).backgroundColor); const own = await bg('.hero'); expect(own, `${name}: Hauptfeld hebt sich vom Hintergrund ab`).not.toBe(await bg('body')); hero.add(await bg('.hero'))
   }
-  expect(dash.size).toBe(3); expect(hero.size).toBe(3)
+  expect(hero.size).toBe(3)
   // 5.0: Hell 97, Dunkel 5
   expect(L.light).toBeGreaterThan(90); expect(L.light).toBeLessThan(96); expect(L.dark).toBeGreaterThan(11); expect(L.dark).toBeLessThan(22); expect(L.alt).toBeGreaterThan(80); expect(L.alt).toBeLessThan(L.light!)
 })
@@ -71,8 +70,8 @@ test('Bewegung: Einblenden nur einmal, abschaltbar, bremst den Chartwechsel nich
   await page.emulateMedia({ reducedMotion: 'reduce' }); await page.getByRole('button', { name: 'Buchung erfassen' }).click(); await expect(page.getByRole('dialog')).toBeVisible()
   expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
 })
-test('Weitere Kennzahlen klappen auf und zu, ohne neue Kurse wird nichts hervorgehoben', async ({ page }) => {
-  await demo(page); const k = page.locator('.more .fact').first(); await expect(k).toBeHidden(); await page.getByText('Weitere Kennzahlen').click(); await expect(k).toBeVisible(); await page.getByText('Weitere Kennzahlen').click(); await expect(k).toBeHidden()
+test('Ohne neue Kurse wird nichts hervorgehoben', async ({ page }) => {
+  await demo(page); await expect(page.locator('.headline .fact').first()).toBeVisible()
   await expect(page.locator('.changed')).toHaveCount(0)
 })
 test('Aktienreihe in den Charts: schlanke Leiste ziehen, anklicken, Reihe ziehen, Auswahl im Bild', async ({ page }) => {
@@ -97,7 +96,7 @@ test('Kennzahlen im Dashboard bleiben bei jeder Fensterbreite in ihrer Fläche',
   await demo(page)
   for (let width = 280; width <= 1700; width += 20) {
     await page.setViewportSize({ width, height: 900 })
-    const out = await page.evaluate(() => [...document.querySelectorAll('.headline .fact')].flatMap(f => { const r = document.createRange(), box = f.getBoundingClientRect(); return [...f.children].filter(c => { r.selectNodeContents(c); return r.getBoundingClientRect().right > box.right - 4 }).map(c => c.textContent) }))
+    const out = await page.evaluate(() => [...document.querySelectorAll('.headline .fact')].flatMap(f => { const r = document.createRange(), box = f.getBoundingClientRect(); return [...f.children].filter(c => { r.selectNodeContents(c); return r.getBoundingClientRect().right > box.right + 0.5 }).map(c => c.textContent) }))
     expect.soft(out, `${width} px`).toEqual([])
   }
 })

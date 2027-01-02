@@ -70,14 +70,14 @@ test('Zielgewichte: Abweichung und Verteilung ohne Verkäufe', async ({ page }) 
 })
 
 test('Risikokennzahlen folgen dem gewählten Zeitraum', async ({ page }) => {
-  const email = await login(page); await seed(page, email, [['BMW.DE', 'EUR', 'buy', iso(400), 10, 70]]); await page.reload()
-  const v = region(page, 'verlauf'); await expect(v.getByText('Risiko im Zeitraum')).toBeVisible(); await expect(fact(page, 'Größter Rückgang')).toContainText(/^−\d+,\d\d\s%$/); await expect(fact(page, 'Schwankung pro Jahr')).toContainText(/^\d+,\d\s%$/); await expect(fact(page, 'Bester Monat')).toContainText(/\d{4}$/)
+  const email = await login(page); await seed(page, email, [['BMW.DE', 'EUR', 'buy', iso(400), 10, 70]]); await page.goto('/#/auswertung/performance'); await page.reload()
+  const v = region(page, 'markt'); await expect(v.getByText('Risiko im Zeitraum')).toBeVisible(); await expect(fact(page, 'Größter Rückgang')).toContainText(/^−\d+,\d\d\s%$/); await expect(fact(page, 'Schwankung pro Jahr')).toContainText(/^\d+,\d\s%$/); await expect(fact(page, 'Bester Monat')).toContainText(/\d{4}$/)
   await v.getByRole('button', { name: '1M', exact: true }).click(); await expect(fact(page, 'Bester Monat')).toHaveText('noch nicht genug Daten'); await expect(v).toContainText('mindestens 20 Handelstage und zwei volle Kalendermonate')
   await v.getByText('Risiko im Zeitraum').click(); await expect(page.getByText('Größter Rückgang')).toBeHidden(); await expect.poll(() => page.evaluate(() => Object.values(localStorage).includes('0'))).toBe(true); await page.reload(); await expect(v.getByText('Risiko im Zeitraum')).toBeVisible(); await expect(page.getByText('Größter Rückgang')).toBeHidden()
 })
 
 test('Junges Depot: noch nicht genug Daten', async ({ page }) => {
-  const email = await login(page); await seed(page, email, [['BMW.DE', 'EUR', 'buy', iso(12), 10, 70]])
+  const email = await login(page); await seed(page, email, [['BMW.DE', 'EUR', 'buy', iso(12), 10, 70]]); await page.goto('/#/auswertung/performance'); await page.reload()
   for (const l of ['Größter Rückgang', 'Schwankung pro Jahr', 'Bester Monat', 'Schlechtester Monat']) await expect(fact(page, l)).toHaveText('noch nicht genug Daten')
 })
 

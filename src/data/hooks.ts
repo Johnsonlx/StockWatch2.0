@@ -74,6 +74,12 @@ export function useSeries(d: DepotState) {
   return { history, series }
 }
 
+/** Schlusskurse seit Anfang des Vorjahres, für Tief und Hoch der letzten zwölf Monate. Der feste Stichtag hält den Zwischenspeicher klein. */
+export function useYear(list: string[], today: string) {
+  const store = useStore(), symbols = useMemo(() => [...list].sort(), [list]), from = `${Number(today.slice(0, 4)) - 1}-01-01`
+  return useQuery({ queryKey: ['year', symbols, from], queryFn: () => store.history(symbols, from), enabled: symbols.length > 0, staleTime: 3_600_000, placeholderData: keepPreviousData })
+}
+
 /** Einordnung der Aktien. `ready` ist false, solange der Kursdienst keine Vorschläge liefern kann. */
 export function useClasses(securities: Security[]) {
   const store = useStore()

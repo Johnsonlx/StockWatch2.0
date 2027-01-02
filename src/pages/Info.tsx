@@ -13,7 +13,7 @@ const Out = ({ href, children }: { href: string; children: ReactNode }) => <a hr
 const Imprint = () => <><h1>Impressum</h1>
   <section><h2>Anbieter</h2><Operator /><p>Angaben nach § 5 Digitale-Dienste-Gesetz und § 18 Absatz 1 Medienstaatsvertrag. StockWatch ist ein privates Projekt ohne Gewinnabsicht.</p></section>
   <section><h2>Streitbeilegung</h2><p>Der Anbieter nimmt nicht an Streitbeilegungsverfahren vor einer Verbraucherschlichtungsstelle teil und ist dazu nicht verpflichtet.</p></section>
-  <section><h2>Bilder, Schrift und Namen</h2><p>Schrift: Hanken Grotesk (SIL Open Font License). Symbole: Lucide (ISC-Lizenz). Namen von Unternehmen, Indizes und Kursanbietern gehören ihren Inhabern und dienen nur der Bezeichnung.</p></section></>
+  <section><h2>Bilder, Schrift und Namen</h2><p>Schriften: Instrument Sans, Libre Franklin und Newsreader (SIL Open Font License). Symbole: Lucide (ISC-Lizenz). Namen von Unternehmen, Indizes und Kursanbietern gehören ihren Inhabern und dienen nur der Bezeichnung.</p></section></>
 
 const Privacy = () => <><h1>Datenschutz</h1>
   <section><h2>Das Wichtigste in Kürze</h2><ul className="bullets"><li>Keine Werbung, keine Besucherzählung, keine Cookies zur Auswertung, kein Verkauf von Daten.</li><li>Gespeichert wird, was du selbst einträgst, dazu das technisch Nötige.</li><li>Andere Nutzer sehen deine Daten nicht. <b>Der Betreiber kann sie in der Datenbank technisch einsehen.</b> Zum Testen genügen erfundene Buchungen.</li><li>Im Adminbereich sieht der Betreiber deine E-Mail-Adresse, Anmeldezeiten, Rechte und die Zahl deiner Buchungen, aber keine Aktien und Beträge.</li><li>Du kannst deine Daten jederzeit herunterladen und löschen.</li></ul></section>

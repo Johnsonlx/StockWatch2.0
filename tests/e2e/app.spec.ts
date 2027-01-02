@@ -51,7 +51,7 @@ test('Kauf, Nachkauf, Teilverkauf, Komplettverkauf und Neukauf rechnen richtig',
   await expect(page.locator('.big')).toHaveText('2.000,00 €')
   await book(page, { qty: '10', price: '150,50', date: '2025-02-03' }); await done(page)
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('2.515,00 €')
-  await expect(page.locator('.lead-main .changed')).toHaveText('4.000,00 €') // geänderter Betrag wird kurz hervorgehoben
+  await expect(page.locator('.big .changed')).toHaveText('4.000,00 €') // geänderter Betrag wird kurz hervorgehoben
   await expect(fact(page, 'Nicht realisiert')).toContainText('+1.485,00 €')
   // 15 Stück zu 180: Erlös 2.700 - 5 Gebühr; Kaufwert 1.010 + 5*150,5 = 1.762,50 -> 932,50
   await book(page, { kind: 'Verkauf', qty: '15', price: '180', fee: '5', date: '2025-03-03' }); await done(page)
@@ -68,7 +68,7 @@ test('Kauf, Nachkauf, Teilverkauf, Komplettverkauf und Neukauf rechnen richtig',
   await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('380,00 €')
   await page.reload()
   await expect(fact(page, 'Realisiert')).toHaveText('+932,50 €')
-  await page.getByRole('link', { name: 'Trades' }).click()
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Trades' }).click()
   await expect(page.locator('.big')).toHaveText('+932,50 €')
   await expect(fact(page, 'Gewinnquote')).toHaveText('50,0 %') // zweiter Verkauf exakt ausgeglichen
   await page.getByRole('button', { name: 'Rechnung zeigen' }).last().click()
@@ -82,7 +82,7 @@ test('Überverkauf wird im Formular und in der Datenbank verhindert', async ({ p
   await expect(page.getByRole('dialog')).toContainText('höchstens 3 Stück verkaufen')
   await page.getByRole('button', { name: 'Alle verkaufen' }).click()
   await page.getByRole('button', { name: 'Verkauf buchen' }).click(); await done(page)
-  await page.getByRole('link', { name: 'Buchungen' }).click()
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Buchungen' }).click()
   await page.locator('.entries li', { has: page.getByText(/^Kauf:/) }).getByRole('button', { name: 'Löschen' }).click()
   // Die Vorschau sagt es vorher; die Datenbank lehnt es unabhängig davon ab (tests/db).
   await expect(page.getByRole('dialog')).toContainText('Am 03.02.2025 sind 3 Stück verkauft oder übertragen, ohne sie wären nur 0 im Depot')
@@ -96,7 +96,7 @@ test('Nachgetragener Verkauf: verfügbare Stücke zählen spätere Verkäufe mit
   await book(page, { qty: '11', price: '200', date: '2025-07-16' }); await done(page)
   await book(page, { kind: 'Verkauf', qty: '6', price: '300', date: '2025-02-18' }); await done(page)
   await book(page, { kind: 'Verkauf', qty: '6', price: '300', date: '2025-12-15' }); await done(page)
-  await page.getByRole('link', { name: 'Trades' }).click()
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Trades' }).click()
   const late = page.locator('.entries li', { hasText: '15.12.2025' }); await expect(late).toContainText('+1.100,00') // 5 zu 100, 1 zu 200
   // Nachtrag vor dem Verkauf vom Februar: von 11 Stück sind 6 schon vergeben
   await book(page, { kind: 'Verkauf', qty: '11', price: '150', date: '2024-03-13' }); const d = page.getByRole('dialog')
@@ -226,7 +226,7 @@ test('Sicherung, alles löschen, Wiederherstellen ohne Doppelungen', async ({ pa
   await login(page)
   await book(page, { qty: '1,5', price: '100' }); await done(page)
   await book(page, { kind: 'Verkauf', qty: '0,5', price: '130', date: '2025-02-03' }); await done(page)
-  await page.getByRole('link', { name: 'Einstellungen' }).click()
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click()
   const dl = page.waitForEvent('download'); await page.getByRole('button', { name: 'Sicherung herunterladen' }).click()
   const file = await (await dl).path()
   const restore = () => page.locator('label', { hasText: 'Sicherung wiederherstellen' }).locator('input').setInputFiles(file)
@@ -244,7 +244,7 @@ test('Altdaten-Übernahme ist entfernt, früher übernommene Buchungen bleiben e
   const email = await login(page)
   await sql(page, `with u as (select id from auth.users where email = '${email}'), o as (insert into sw_portfolio (id, user_id, symbol, target_price, name, currency, purchases) select 'x' || id, id, 'AAPL', 300, 'Apple', 'USD', '[]' from u), s as (insert into public.securities (user_id, symbol, name, currency) select id, 'SAP.DE', 'SAP SE', 'EUR' from u returning id, user_id) insert into public.transactions (id, user_id, security_id, kind, trade_date, quantity, price, currency, fx_rate, import_ref) select gen_random_uuid(), user_id, id, 'buy', '2025-01-06', 10, 100, 'EUR', 1, 'legacy:SAP.DE:b1' from s`)
   await page.reload(); await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('1.000,00 €')
-  await page.getByRole('link', { name: 'Einstellungen' }).click(); await expect(page.getByRole('heading', { name: 'Buchungen importieren' })).toBeVisible()
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click(); await expect(page.getByRole('heading', { name: 'Buchungen importieren' })).toBeVisible()
   await expect(page.locator('main')).not.toContainText(/Altdaten|StockWatch 1 bis 3/)
   const left = await page.request.post('/__sql', { data: { sql: `select (select count(*)::int from sw_portfolio p join auth.users u on u.id = p.user_id where u.email = '${email}') alt, (select count(*)::int from public.transactions t join auth.users u on u.id = t.user_id where u.email = '${email}') neu` } })
   expect(await left.json()).toEqual([{ alt: 1, neu: 1 }])
@@ -259,7 +259,7 @@ test('Mehr als 1000 Buchungen werden vollständig geladen', async ({ page }) => 
 
 test('Anmeldung: falsches Passwort, Abmelden, Kursdienst nur mit Anmeldung', async ({ page }) => {
   const email = await login(page)
-  await page.getByRole('link', { name: 'Einstellungen' }).click(); await page.getByRole('button', { name: 'Abmelden', exact: true }).click()
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' }).click(); await page.getByRole('button', { name: 'Abmelden', exact: true }).click()
   await page.getByLabel('E-Mail').fill(email); await page.getByRole('textbox', { name: 'Passwort' }).fill('falsch'); await page.getByRole('button', { name: 'Anmelden' }).click()
   await expect(page.getByRole('alert')).toContainText('E-Mail oder Passwort stimmt nicht')
   const r = await page.request.post('/functions/v1/market', { data: { action: 'quotes', symbols: ['SAP.DE'] } })

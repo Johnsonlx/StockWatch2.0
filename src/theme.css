@@ -1,82 +1,89 @@
-/* Zentrales Designsystem. Farben, Größen und Bewegung werden nur hier festgelegt.
+/* Zentrales Designsystem „Kontor“ (ab 6.0). Farben, Schrift, Größen und Bewegung werden nur hier festgelegt.
    Vier Farbsätze mit denselben Namen: Hell, Alternativ, Dunkel und das Hauptfeld im Dashboard (`.night`).
    Eine Farbe ändern heißt: hier den Wert ändern. Die Kontraste prüft tests/e2e/design.spec.ts. */
 
-/* ---------- Hell: warmes Papier und Tiefblau ---------- */
+/* ---------- Hell: Petrol und Messing auf kühlem Hell, runde Karten ---------- */
 :root{
   --qr:#fff; /* QR-Codes brauchen in jedem Design einen weißen Grund */
   color-scheme:light;
-  /* Flächen; --dash ist der eigene Hintergrund des Dashboards */
-  --bg:#eceae2; --dash:#dbe5ea; --surface:#fbfaf5; --soft:#e7e8e2; --pick:#fbfaf5; --line:#d1d1c7; --field-line:#7c879a;
+  /* Flächen */
+  --bg:#e9eeec; --surface:#fbfcfb; --soft:#e3eae7; --pick:#fbfcfb; --line:#d3dcd8; --field-line:#6d827c;
+  /* Karten: Rand, obere Linie */
+  --card-line:transparent; --card-top:transparent;
   /* Schrift */
-  --ink:#0f1c3b; --sub:#47546b;
+  --ink:#0f211f; --sub:#4a5d59;
   /* Akzent, Hover und aktiver Zustand */
-  --accent:#22498f; --accent-hover:#183770; --on-accent:#fff; --accent-soft:#d8e4f0;
+  --accent:#0c5a5c; --accent-hover:#083f41; --on-accent:#fff; --accent-soft:#d2e6e2;
   /* Finanzdaten: immer zusammen mit Vorzeichen verwenden */
-  --pos:#08623f; --neg:#a02c24; --c-pos:#0f8a5c; --c-neg:#c04a3f;
+  --pos:#086640; --neg:#a62d23; --c-pos:#138a5b; --c-neg:#c4493c;
   /* Diagramme */
-  --c-line:#1f6fb5; --on-line:#fff; --second:#985200; --base:#707d92; --buy:#0f8558; --sell:#7a4fb5; --grid:#dfdfd6;
+  --c-line:#0f6e70; --on-line:#fff; --second:#8f5600; --base:#61756f; --buy:#0f8558; --sell:#7a4fb5; --grid:#dde5e2;
+  /* Gruppen in der Aufteilung, immer mit Namen daneben */
+  --q1:#0f7a7c; --q2:#c8801c; --q3:#4a72d4; --q4:#c2487a; --q5:#6a4fb3; --q6:#7d8c87;
   /* Hinweise */
-  --warn-bg:#fbecc0; --warn-ink:#5a4200; --shade:rgba(15,28,59,.45);
+  --warn-bg:#fbecc4; --warn-ink:#573f00; --shade:rgba(10,26,24,.45);
   /* Tiefe */
-  --shadow-1:0 1px 2px rgba(40,38,24,.07); --shadow-2:0 2px 6px rgba(40,38,24,.1),0 12px 32px rgba(40,38,24,.18);
-  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235b6880' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
-  /* Schrift */
-  --font:'Hanken Grotesk Variable',system-ui,sans-serif;
-  --t-xs:.8rem; --t-s:.875rem; --t-m:1rem; --t-l:1.15rem; --t-xl:1.6rem; --t-xxl:clamp(2.2rem,4.6vw,3.4rem);
+  --shadow-1:none; --shadow-2:0 2px 6px rgba(12,40,38,.1),0 14px 36px rgba(12,40,38,.2);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%234a5d59' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  /* Schrift; --head gilt für Überschriften und große Zahlen */
+  --font:'Instrument Sans Variable',system-ui,sans-serif; --head:var(--font); --head-weight:640; --head-space:-.025em;
+  --t-xs:.8rem; --t-s:.875rem; --t-m:1rem; --t-l:1.15rem; --t-xl:clamp(1.6rem,2.6vw,2.1rem); --t-xxl:clamp(2.2rem,4.4vw,3.4rem); --t-lead:clamp(1.6rem,3vw,2.5rem);
   /* Abstände */
-  --s1:.25rem; --s2:.5rem; --s3:.75rem; --s4:1rem; --s5:1.5rem; --s6:2rem;
+  --s1:.25rem; --s2:.5rem; --s3:.75rem; --s4:1rem; --s5:1.15rem; --s6:2rem;
   /* Rundungen: je größer das Element, desto größer der Radius */
-  --r-s:5px; --r-m:9px; --r-l:16px;
+  --r-s:6px; --r-m:10px; --r-l:18px; --r-pill:99px;
   /* Bewegung */
   --fast:.12s; --normal:.2s; --ease:cubic-bezier(.2,.7,.3,1);
-  --rail:15.5rem;
 }
 
-/* ---------- Alternativ: Creme, Wassergrün, Flieder und Violett ---------- */
+/* ---------- Alternativ: Salbei und Ultramarin, Zeitungsschrift, Linien statt runder Karten ---------- */
 :root[data-theme=alt]{
-  --bg:#ddd4ea; --dash:#c5dfe4; --surface:#fcf8f1; --soft:#efe7ee; --pick:#fffdf9; --line:#d9cddd; --field-line:#887ca8;
-  --ink:#251b45; --sub:#574d75;
-  --accent:#4f3a92; --accent-hover:#3d2b78; --on-accent:#fff; --accent-soft:#cfc1ee;
-  --pos:#085a3c; --neg:#9c2430; --c-pos:#0a7048; --c-neg:#c2475a;
-  --c-line:#6a53b8; --on-line:#fff; --second:#96500a; --base:#7a7096; --buy:#0a7048; --sell:#b8377f; --grid:#e8dfe6;
-  --warn-bg:#fbe6bd; --warn-ink:#5a4000; --shade:rgba(37,27,69,.45);
-  --shadow-1:0 1px 2px rgba(64,45,110,.08); --shadow-2:0 2px 6px rgba(64,45,110,.12),0 12px 32px rgba(64,45,110,.2);
-  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235a459e' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --bg:#e6ebe0; --surface:#f1f4ed; --soft:#dbe2d4; --pick:#f8faf5; --line:#c1cab9; --field-line:#6c7a67;
+  --card-line:transparent; --card-top:#141b13;
+  --ink:#141b13; --sub:#465244;
+  --accent:#2a35c9; --accent-hover:#1c2594; --on-accent:#fff; --accent-soft:#d5d9f2;
+  --pos:#08603a; --neg:#a1281e; --c-pos:#12824f; --c-neg:#bf4337;
+  --c-line:#2a35c9; --on-line:#fff; --second:#874800; --base:#63705f; --buy:#0f7d4c; --sell:#a3307c; --grid:#d3dacd;
+  --q1:#2a35c9; --q2:#b86a10; --q3:#1d8577; --q4:#b83a72; --q5:#7a55b8; --q6:#77836f;
+  --warn-bg:#f8e7b4; --warn-ink:#4f3a00; --shade:rgba(20,27,19,.45);
+  --shadow-2:0 2px 6px rgba(20,27,19,.12),0 12px 32px rgba(20,27,19,.2);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%232a35c9' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --font:'Libre Franklin Variable',system-ui,sans-serif; --head:'Newsreader Variable',Georgia,serif; --head-weight:600; --head-space:-.02em;
+  --r-s:2px; --r-m:3px; --r-l:0px; --r-pill:3px;
 }
 
-/* ---------- Dunkel: Anthrazit mit warmer Schrift ---------- */
+/* ---------- Dunkel: tiefes Petrol mit heller Schrift ---------- */
 :root[data-theme=dark]{
   color-scheme:dark;
-  --bg:#242b36; --dash:#223042; --surface:#313a47; --soft:#3c4655; --pick:#55647a; --line:#4b5768; --field-line:#8f9bad;
-  --ink:#f3eee0; --sub:#c1cad6;
-  --accent:#a3d0f0; --accent-hover:#c4e2f7; --on-accent:#10202f; --accent-soft:#38506a;
-  --pos:#87dab0; --neg:#f8b3ab; --c-pos:#3fae80; --c-neg:#de7b72;
-  --c-line:#64a9e0; --on-line:#10202f; --second:#d19a42; --base:#9da9b9; --buy:#3fae80; --sell:#b29aef; --grid:#424d5c;
-  --warn-bg:#4a4024; --warn-ink:#f7dea2; --shade:rgba(10,13,18,.62);
-  --shadow-1:none; --shadow-2:0 2px 6px rgba(0,0,0,.22),0 14px 36px rgba(0,0,0,.34);
-  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b9c3d0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --bg:#17211f; --surface:#22302d; --soft:#2d3e3a; --pick:#47605a; --line:#3a4c48; --field-line:#82978f;
+  --ink:#e9f0ee; --sub:#b0c0bb;
+  --accent:#82d2c8; --accent-hover:#a5e3da; --on-accent:#0a2321; --accent-soft:#2b4f49;
+  --pos:#7edca9; --neg:#ffaea2; --c-pos:#3fae80; --c-neg:#dd7567;
+  --c-line:#6cc4c0; --on-line:#0a2321; --second:#e6ae55; --base:#98aaa4; --buy:#3fae80; --sell:#b7a0f2; --grid:#33453f;
+  --q1:#3aa5a2; --q2:#cf8a35; --q3:#6c92ea; --q4:#d76a96; --q5:#9c84e2; --q6:#8a9a95;
+  --warn-bg:#4a3e1c; --warn-ink:#f8dfa6; --shade:rgba(4,10,9,.62);
+  --shadow-2:0 2px 6px rgba(0,0,0,.25),0 14px 36px rgba(0,0,0,.4);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23b0c0bb' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
 
-/* ---------- Hauptfeld im Dashboard: gleicher Aufbau, je Design ein eigener Ton ---------- */
-.night{
+/* ---------- Hauptfeld im Dashboard: Petrol in Hell und Dunkel, in Alternativ Papier wie der Rest ---------- */
+:root:not([data-theme=alt]) .night{
   color-scheme:dark;
-  --bg:#1b3460; --surface:#1b3460; --soft:#27447a; --line:#35528a; --field-line:#8ba1c7; --grid:#2c487c;
-  --ink:#f8f3e3; --sub:#c0cde4;
-  --accent:#a9d6f5; --accent-hover:#c9e6fa; --on-accent:#0f2142; --accent-soft:#2c4b80;
-  --pos:#83dfb3; --neg:#ffb4ab; --c-pos:#3bab7c; --c-neg:#dd756b;
-  --c-line:#6db2e8; --on-line:#0f2142; --second:#dba548; --base:#a5b4cf; --buy:#3bab7c; --sell:#ab90ee;
-  --warn-bg:#4a4024; --warn-ink:#f7dea2;
-  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23c0cde4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --bg:#0c4649; --surface:#0c4649; --soft:#195659; --line:#2d6568; --field-line:#8fb8b4; --grid:#1d595c;
+  --ink:#f3faf8; --sub:#bcd8d4; --pick:#f3faf8;
+  --accent:#a5e6dc; --accent-hover:#c4f0e9; --on-accent:#0c3638; --accent-soft:#1e5e61;
+  --pos:#93e8b9; --neg:#ffc0b6; --c-pos:#4fc592; --c-neg:#ee8a7c;
+  --c-line:#a5e6dc; --on-line:#0c3638; --second:#f0bd68; --base:#a9c8c4; --buy:#4fc592; --sell:#c3b0f7;
+  --warn-bg:#4a3e1c; --warn-ink:#f8dfa6;
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23bcd8d4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
 }
-[data-theme=alt] .night{--bg:#42367a;--surface:#42367a;--soft:#53468f;--line:#63569f;--field-line:#a79bd2;--grid:#53478d;--ink:#fbf4e8;--sub:#d3cbec;--accent:#bfe0e8;--accent-hover:#d8eef3;--on-accent:#2a2157;--accent-soft:#53468f;--pos:#8ee6bb;--neg:#ffc0bd;--c-pos:#4fc592;--c-neg:#ee8a90;--c-line:#9fd6e2;--on-line:#2a2157;--second:#efb866;--base:#b9aee0;--buy:#4fc592}
-[data-theme=dark] .night{--bg:#324a6e;--surface:#324a6e;--soft:#3d567c;--line:#506b94;--field-line:#9db0d0;--grid:#415b82;--on-line:#10203a;--accent-soft:#3d567c;--neg:#ffc2ba}
+[data-theme=dark] .night.night{--bg:#17494a;--surface:#17494a;--soft:#245a5a;--line:#386a69;--grid:#295b5b;--accent-soft:#2a6463}
 @media (prefers-reduced-motion:reduce){:root{--fast:0s;--normal:0s}}
 /* ---------- Druck: immer dunkle Schrift auf weißem Papier, unabhängig vom gewählten Design ---------- */
 @media print{
   :root,:root[data-theme]{
     color-scheme:light;
-    --bg:#fff; --dash:#fff; --surface:#fff; --soft:#f1f1ee; --line:#b9b9b2; --ink:#111827; --sub:#3f4a5c;
+    --bg:#fff; --surface:#fff; --soft:#f1f1ee; --line:#b9b9b2; --ink:#111827; --sub:#3f4a5c;
     --accent:#1d3f7c; --pos:#08623f; --neg:#a02c24; --warn-bg:#fff; --warn-ink:#111827; --shadow-1:none; --shadow-2:none;
     --t-xl:1.35rem; --t-l:1.05rem; --t-m:.82rem; --t-s:.74rem; --t-xs:.7rem;
   }

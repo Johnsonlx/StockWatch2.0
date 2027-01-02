@@ -18,7 +18,7 @@ const codeOf = async (page: Page, secret: string) => (await (await page.request.
 /** Konto mit Authenticator-App und Adminrolle, Adminbereich offen */
 async function admin(page: Page) {
   const email = await login(page); await sql(page, `insert into public.user_access (user_id, role) select id, 'admin' from auth.users where email = '${email}'`); await page.reload()
-  await nav(page).getByRole('link', { name: 'Adminbereich' }).click(); await expect(page.getByText('verlangt zusätzlich zum Passwort')).toBeVisible(); await page.getByRole('link', { name: 'Code in den Einstellungen einrichten' }).click()
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Adminbereich' }).click(); await expect(page.getByText('verlangt zusätzlich zum Passwort')).toBeVisible(); await page.getByRole('link', { name: 'Code in den Einstellungen einrichten' }).click()
   await page.getByRole('button', { name: 'Code einrichten' }).click(); const d = page.getByRole('dialog'), secret = (await d.locator('.secret-key').textContent())!; await d.getByLabel('Ich habe den Schlüssel aufbewahrt').check(); await d.getByLabel('3. Code aus der App').fill(await codeOf(page, secret)); await d.getByRole('button', { name: 'Einschalten' }).click(); await expect(d).toHaveCount(0)
   await page.goto('/#/admin'); await page.reload(); await expect(page.getByRole('navigation', { name: 'Adminbereich' })).toBeVisible()
   return { email, secret }
@@ -30,7 +30,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => { await mock(page, { invite: false, codeAge: 0 }); await sql(page, 'delete from public.user_access where true'); await sql(page, `update public.app_settings set signup_open = true, notice = '', imprint = '' where true`) })
 
 test('Normale Nutzer sehen keinen Adminbereich und kommen auch über die Adresse nicht hinein', async ({ page }) => {
-  await login(page); await expect(nav(page).getByRole('link', { name: 'Einstellungen' })).toBeVisible(); await expect(page.getByRole('link', { name: 'Adminbereich' })).toHaveCount(0)
+  await login(page); await nav(page).getByRole('button', { name: 'Mehr' }).click(); await expect(page.getByRole('dialog').getByRole('link', { name: 'Einstellungen' })).toBeVisible(); await expect(page.getByRole('link', { name: 'Adminbereich' })).toHaveCount(0); await page.keyboard.press('Escape')
   await goto(page, 'admin/benutzer'); await expect(page.locator('main')).toContainText('nur für Admins'); await expect(page.getByRole('navigation', { name: 'Adminbereich' })).toHaveCount(0)
 })
 
@@ -89,9 +89,8 @@ test('Mitteilung und Impressum: Beispieltext wird abgelehnt, echte Angaben ersch
 for (const [look, w] of [['light', 1280], ['alt', 390], ['dark', 320]] as const) test(`Adminbereich: Darstellung ${look} bei ${w} px`, async ({ page }) => {
   await page.addInitScript(x => localStorage.setItem('stockwatch.theme', x), look); await admin(page); await sql(page, `select public.new_invite(3, 30, 'Kollegen')`); await page.setViewportSize({ width: w, height: 900 })
   for (const t of ['', '/einladungen', '/benutzer', '/einstellungen', '/system', '/protokoll']) { await goto(page, 'admin' + t); await expect(page.locator('main section').first()).toBeVisible(); await page.waitForTimeout(250); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), t).toBeLessThanOrEqual(0); await page.screenshot({ path: `/tmp/admin-${look}${t.replace('/', '-')}.png`, fullPage: true }) }
-  // Alle Reiter sind ohne Wischen erreichbar, am PC steht der Menüpunkt nicht unter der Design-Leiste
+  // Alle Reiter sind ohne Wischen erreichbar
   for (const l of await page.getByRole('navigation', { name: 'Adminbereich' }).getByRole('link').all()) await expect(l).toBeInViewport({ ratio: 1 })
-  if (w > 1024) for (const h of [900, 768]) { await page.setViewportSize({ width: w, height: h }); expect(await page.evaluate(() => { const a = document.querySelector('.top nav a[href="#/admin"]')!.getBoundingClientRect(), t = document.querySelector('.tools')!.getBoundingClientRect(); return t.top - a.bottom }), `${h} px hoch`).toBeGreaterThanOrEqual(0) }
   await goto(page, 'admin/benutzer'); await page.getByRole('button', { name: /bearbeiten/ }).first().click(); await expect(page.getByRole('dialog')).toBeVisible(); for (const r of await page.getByRole('dialog').getByRole('radio').all()) expect((await r.boundingBox())!.width).toBeLessThan(26); await page.waitForTimeout(500); await page.screenshot({ path: `/tmp/admin-${look}-dialog.png` })
 })
 

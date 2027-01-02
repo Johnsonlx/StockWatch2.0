@@ -56,7 +56,7 @@ test('Zwei Depots: FIFO je Depot, Auswahl, Übertrag ohne Gewinn, Löschschutz',
   await d.getByLabel('Stück', { exact: true }).fill('5'); await expect(d.locator('.preview')).toContainText('+150,00 €'); await d.getByRole('button', { name: 'Verkauf buchen' }).click(); await done(page)
   d = await form(page, { kind: 'Depotübertrag', date: '2025-04-07', qty: '4', depot: 'Hauptdepot' }); await expect(d.getByLabel('In Depot')).toHaveValue(/.+/); await expect(d.locator('.preview')).toContainText('Kaufwert, der mitgeht: 400,00 €'); await expect(d.locator('.preview')).toContainText('4 Stück vom 06.01.2025'); await noOverflow(page); await d.getByRole('button', { name: 'Depotübertrag buchen' }).click(); await done(page)
 
-  await goto(page, ''); await expect(page.locator('.big')).toHaveText('3.000,00 €'); await page.getByText('Weitere Kennzahlen').click(); await expect(fact(page, 'Realisiert')).toHaveText('+150,00 €')
+  await goto(page, ''); await expect(page.locator('.big')).toHaveText('3.000,00 €'); await expect(fact(page, 'Realisiert')).toHaveText('+150,00 €')
   await pick(page, 'Zweitdepot'); await expect(page.locator('.big')).toHaveText('1.800,00 €'); await expect(fact(page, 'Eingesetztes Kapital')).toHaveText('1.150,00 €')
   await pick(page, 'Hauptdepot'); await expect(page.locator('.big')).toHaveText('1.200,00 €'); await expect(fact(page, 'Realisiert')).toHaveText('0,00 €')
   await page.reload(); await expect(page.locator('.big')).toHaveText('1.200,00 €'); await goto(page, 'auswertung'); await expect(page.getByLabel('Depot', { exact: true })).toBeVisible(); await expect(page.locator('main')).toContainText('Noch keine abgeschlossenen Trades')
@@ -67,7 +67,7 @@ test('Zwei Depots: FIFO je Depot, Auswahl, Übertrag ohne Gewinn, Löschschutz',
   await page.getByRole('link', { name: 'SAP.DE AG' }).first().click(); const t = page.getByRole('region', { name: 'Bestand je Depot' }); await expect(t.locator('tbody tr')).toHaveText(['Hauptdepot6600,00 €1.200,00 €+600,00 €', 'Zweitdepot91.150,00 €1.800,00 €+650,00 €'])
   await open(page, 'depots', 'Depots'); await card(page, 'Zweitdepot').getByRole('button', { name: 'Archivieren' }).click(); await expect(card(page, 'Zweitdepot')).toContainText('archiviert'); await expect(card(page, 'Hauptdepot').getByRole('button', { name: 'Archivieren' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Buchung erfassen' }).click(); await expect(page.getByRole('dialog').getByRole('radio')).toHaveCount(4); await page.keyboard.press('Escape'); await goto(page, ''); await expect(page.locator('.big')).toHaveText('3.000,00 €')
-  await page.getByRole('link', { name: 'Depots', exact: true }).click(); await page.getByRole('button', { name: 'Neues Depot' }).click(); await page.getByLabel('Name').fill(' hauptdepot '); await page.getByRole('button', { name: 'Speichern' }).click(); await expect(page.getByRole('dialog')).toContainText('gibt es schon')
+  await page.getByRole('button', { name: 'Mehr' }).click(); await page.getByRole('dialog').getByRole('link', { name: 'Depots', exact: true }).click(); await page.getByRole('button', { name: 'Neues Depot' }).click(); await page.getByLabel('Name').fill(' hauptdepot '); await page.getByRole('button', { name: 'Speichern' }).click(); await expect(page.getByRole('dialog')).toContainText('gibt es schon')
 })
 
 // 2.000 Guthaben, Kauf 5 zu 180 + 1 Gebühr = 901 -> 1.099. Wert 5*200 = 1.000 -> zusammen 2.099.

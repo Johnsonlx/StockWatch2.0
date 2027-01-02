@@ -1,32 +1,33 @@
 # Design und Bedienung
 
-Stand 2. Januar 2027, Version 5.16.
+Stand 2. Januar 2027, Version 6.0.
 
 ## Idee
 
-Der Depotwert und sein Verlauf gehören zusammen. Sie stehen im Dashboard in einem blauen Hauptfeld. Aufbau und Gewichtung sind in allen drei Designs gleich, der Farbton passt jeweils zum Design. Alles andere bleibt ruhig: helle oder dunkle Flächen, feine Linien, Farbe nur mit Bedeutung.
+Grundlage ist der Entwurf „Kontor“ aus dem Design Lab: ruhige, runde Karten in Petrol und Messing, die Navigation waagerecht oben. Der Depotwert mit seinem Verlauf steht in einem petrolfarbenen Hauptfeld, die Kennzahlen daneben. Darüber fasst ein Satz das Ergebnis zusammen. Aus den beiden anderen Entwürfen stammen der Satz und das Lineal in der Watchlist (C) sowie die Monatstabelle und der Dividendenkalender (B).
+
+Das frühere Design liegt im Zweig `archiv-5.15`, zusammen mit den Kursalarmen im Chart ist es Version 5.16.
 
 ## Farben
 
 | Zweck | Hell | Alternativ | Dunkel |
 |---|---|---|---|
-| Hintergrund | `#eceae2` | `#ddd4ea` | `#242b36` |
-| Hintergrund Dashboard | `#dbe5ea` | `#c5dfe4` | `#223042` |
-| Karten | `#fbfaf5` | `#fcf8f1` | `#313a47` |
-| Schrift | `#0f1c3b` | `#251b45` | `#f3eee0` |
-| Zweite Schriftfarbe | `#47546b` | `#574d75` | `#c1cad6` |
-| Akzent | `#22498f` | `#4f3a92` | `#a3d0f0` |
-| Gewinn | `#08623f` | `#085a3c` | `#87dab0` |
-| Verlust | `#a02c24` | `#9c2430` | `#f8b3ab` |
-| Kurslinie | `#1f6fb5` | `#6a53b8` | `#64a9e0` |
-| Kauflimit | `#0f8558` | `#0a7048` | `#3fae80` |
-| Verkaufsziel | `#7a4fb5` | `#b8377f` | `#b29aef` |
-| Hauptfeld im Dashboard | `#1b3460` | `#42367a` | `#324a6e` |
+| Hintergrund | `#e9eeec` | `#e6ebe0` | `#17211f` |
+| Karten | `#fbfcfb` | `#f1f4ed` | `#22302d` |
+| Schrift | `#0f211f` | `#141b13` | `#e9f0ee` |
+| Zweite Schriftfarbe | `#4a5d59` | `#465244` | `#b0c0bb` |
+| Akzent | `#0c5a5c` | `#2a35c9` | `#82d2c8` |
+| Gewinn | `#086640` | `#08603a` | `#7edca9` |
+| Verlust | `#a62d23` | `#a1281e` | `#ffaea2` |
+| Kurslinie | `#0f6e70` | `#2a35c9` | `#6cc4c0` |
+| Kauflimit | `#0f8558` | `#0f7d4c` | `#3fae80` |
+| Verkaufsziel | `#7a4fb5` | `#a3307c` | `#b7a0f2` |
+| Hauptfeld im Dashboard | `#0c4649` | wie Karten | `#17494a` |
 
-- **Hell:** warmes Papier statt fast Weiß, etwas dunkler als in 5.0.
-- **Alternativ:** Creme, Wassergrün, Flieder und Violett nach der Vorlage colorhunt f2eae0/b4d3d9/bda6ce/9b8ec7. Ersetzt das graue „Mittel“ aus 5.1; wer es gewählt hatte, bekommt automatisch „Alternativ“.
-- **Dunkel:** Anthrazit mit blauem Unterton und warmer Schrift, deutlich heller als das Nachtblau in 5.0.
-- **Dashboard:** kühler Hintergrund neben dem wärmeren Rest, dazu ein blaues Hauptfeld. Tagesveränderung und Gesamtergebnis stehen auf eigenen Flächen.
+- **Hell:** Petrol auf kühlem Hell, Messing als zweite Farbe.
+- **Alternativ:** nach Entwurf C. Salbei und Ultramarin, Überschriften und große Beträge in Zeitungsschrift, eckige Flächen mit einer Linie oben statt runder Karten. Ersetzt das violette „Alternativ“ aus 5.2; wer es gewählt hatte, sieht automatisch das neue.
+- **Dunkel:** tiefes Petrol, etwas heller als im Entwurf, damit Karten sich abheben.
+- **Aufteilung:** `--q1` bis `--q6`, fünf Farben für die größten Anteile und Grau für den Rest. Der Name steht immer daneben.
 
 Gewinne und Verluste tragen immer ein Vorzeichen, die Farbe ist nur Zusatz.
 
@@ -34,14 +35,15 @@ Gewinne und Verluste tragen immer ein Vorzeichen, die Farbe ist nur Zusatz.
 
 | Was | Datei |
 |---|---|
-| Farben, Schriftgrößen, Abstände, Rundungen, Schatten, Dauer der Bewegungen | `src/theme.css` |
+| Farben, Schriften, Größen, Abstände, Rundungen, Kartenlinien, Dauer der Bewegungen | `src/theme.css` |
 | Aussehen der Bausteine | `src/styles.css`, dort steht keine Themenfarbe |
-| Navigation, neue Bereiche | Liste `NAV` in `src/ui/Shell.tsx`; Leiste, Reiter und „Mehr“ entstehen daraus |
+| Navigation, neue Bereiche | Liste `NAV` in `src/ui/Shell.tsx`; `at: 'bar'` heißt am PC oben und mobil unter „Mehr“, `at: 'more'` immer unter „Mehr“ |
 | Design umschalten | `src/ui/theme.ts` |
+| Satz auf dem Dashboard | `src/core/headline.ts` |
 
 ## Navigation
 
-Ab 1025 Pixel Breite steht links eine Leiste mit allen vierzehn Bereichen, für Admins fünfzehn. Darunter gibt es oben vier Reiter und „Mehr“. Die frühere Startseite ist geteilt: Das Dashboard zeigt das Wichtigste, das Portfolio alle Positionen und die Aufteilung.
+Ab 1025 Pixel Breite steht oben eine Leiste mit Dashboard, Portfolio, Charts, Watchlist, Kursalarme und „Mehr“. Darunter schweben vier Reiter und „Mehr“ am unteren Rand, erreichbar mit dem Daumen. Beim Tippen in ein Feld machen sie Platz für die Bildschirmtastatur. „Mehr“ zeigt alle übrigen Bereiche nach Gruppen. Unterbereiche einer Seite stehen als Reiter darüber (`src/ui/Subnav.tsx`).
 
 ## Texte (ab 5.15)
 
@@ -91,7 +93,8 @@ Aufgeklappte Auswahllisten zeichnet das Betriebssystem, dort ist keine eigene Be
 
 | Baustein | Lizenz | Grund |
 |---|---|---|
-| Hanken Grotesk | SIL Open Font License | Ziffern gleicher Breite, Beträge stehen sauber untereinander; wird mit ausgeliefert, kein Abruf bei Google |
+| Instrument Sans (Hell, Dunkel) | SIL Open Font License | Ziffern gleicher Breite, Beträge stehen sauber untereinander; wird mit ausgeliefert, kein Abruf bei Google |
+| Libre Franklin und Newsreader (Alternativ) | SIL Open Font License | Text und Zeitungsschrift für Überschriften; wird ebenso mit ausgeliefert |
 | Lucide | ISC | ein einziger Linienstil. Font Awesome Free mischt gefüllte und umrandete Icons und hat viele Linien-Icons nur kostenpflichtig |
 
 Illustrationen von unDraw sind nicht eingebaut. Außer im leeren Depot gäbe es keine Stelle, an der sie beim Verstehen helfen, dort genügt ein Icon.

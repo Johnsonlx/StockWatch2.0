@@ -53,3 +53,15 @@ export function lastDays(closes: Series, days: number, today: string): Window | 
   const points = closes.slice(Math.max(i, 0))
   return i >= 0 && points.length > 1 ? { points, base: points[0]![1] } : null
 }
+
+export interface Span { low: number; high: number; /** Stelle des letzten Kurses zwischen Tief und Hoch, 0 bis 100 */ at: number; now: number; /** erster Tag, wenn die Historie kein ganzes Jahr zurückreicht */ since: string | null }
+/** Tief und Hoch der letzten zwölf Monate aus Schlusskursen samt aktuellem Kurs. */
+export function yearSpan(closes: Series, today: string): Span | null {
+  const year = windowOf(closes, '1J', today)?.points ?? null, points = year ?? closes
+  if (points.length < 2) return null
+  let low = Infinity, high = -Infinity
+  for (const [, v] of points) { if (v < low) low = v; if (v > high) high = v }
+  const now = points.at(-1)![1]
+  return { low, high, now, at: placeIn(now, low, high), since: year ? null : points[0]![0] }
+}
+export const placeIn = (v: number, low: number, high: number) => (high > low ? Math.min(100, Math.max(0, ((v - low) / (high - low)) * 100)) : 50)

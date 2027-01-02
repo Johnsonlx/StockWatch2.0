@@ -1,4 +1,6 @@
-import '@fontsource-variable/hanken-grotesk'
+import '@fontsource-variable/instrument-sans'
+import '@fontsource-variable/newsreader'
+import '@fontsource-variable/libre-franklin'
 import './theme.css'
 import './styles.css'
 import { StrictMode } from 'react'
