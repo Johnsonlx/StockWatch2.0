@@ -713,6 +713,13 @@ main>*{animation:fade .16s}
 .inbox a{display:inline-block;padding:.15rem 0;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
 .inbox li.new a{font-weight:600}
 .inbox a:hover{text-decoration:underline}
+.news li{padding-left:0;border-left:0}
+.news small{display:flex;flex-wrap:wrap;gap:0 .6rem}
+.news small b{color:var(--accent);font-weight:600}
+.news a{font-weight:560}
+.news-of{max-width:22rem}
+.as-of{margin:.7rem 0 .3rem}
+.news a:visited{color:var(--sub)}
 .foot-cols.one ul{display:flex;flex-wrap:wrap;gap:0 1.6rem}
 .foot-cols.one{grid-template-columns:minmax(0,1fr)!important}
 .templates{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem;margin:.9rem 0}

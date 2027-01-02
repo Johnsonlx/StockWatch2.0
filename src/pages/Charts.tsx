@@ -9,6 +9,7 @@ import { Loading, Percent, QuoteAge } from '../ui/basics'
 import { go, useRoute } from '../ui/route'
 import { Scroller } from '../ui/Scroller'
 import { SecuritySearch } from '../ui/SecuritySearch'
+import { StockNewsSection } from '../ui/News'
 import { StockChart } from '../ui/StockChart'
 import { TransactionForm } from '../ui/TransactionForm'
 
@@ -49,7 +50,7 @@ export function Charts({ id }: { id?: string | undefined }) {
             : <p className="notice">{q.error ? explain(q.error) : `Für ${symbol} liefert die Kursquelle gerade keinen Kurs.`} <button className="link" onClick={() => { void (position ? d.quotes.refetch() : q.refetch()) }}>Erneut laden</button></p>}</div>
           {(known || pricing) && !viewOnly(symbol) && <p className="actions"><button disabled={!security.currency || watch.isPending} onClick={() => watch.mutate(!position?.security.watched)}>{position?.security.watched ? 'Von der Watchlist entfernen' : 'Zur Watchlist'}</button>
             <button disabled={!security.currency} onClick={() => setBuying(true)}>Kauf erfassen</button>{position && <a className="button" href={`#/aktie/${position.security.id}`}>{position.transactions.length > 0 ? 'Bestand und Buchungen' : 'Ziele und Notiz'}</a>}</p>}</section>
-        <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2><StockChart security={security} position={position} quote={quote} today={d.today} open={(([, , third, alarm]) => (third === 'alarm' ? alarm ?? 'neu' : undefined))(route)} /></section></>}
+        <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2><StockChart security={security} position={position} quote={quote} today={d.today} open={(([, , third, alarm]) => (third === 'alarm' ? alarm ?? 'neu' : undefined))(route)} /></section>{!viewOnly(symbol) && <StockNewsSection symbol={symbol} />}</>}
       {buying && <TransactionForm preset={{ security, kind: 'buy' }} onClose={() => setBuying(false)} />}
     </>)
 }

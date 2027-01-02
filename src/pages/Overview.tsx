@@ -10,6 +10,7 @@ import { Compare } from '../ui/Compare'
 import { EmptyDepot, useDepotView } from '../ui/depotView'
 import { Largest, Movers } from '../ui/Movers'
 import { LatestMessages } from '../ui/Inbox'
+import { LatestNews } from '../ui/News'
 import { NearAlerts } from '../ui/NearAlerts'
 import { usePrivate } from '../ui/privacy'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
@@ -85,8 +86,8 @@ export function Overview() {
       </div>
       </div>
       <div className="row"><Largest d={d} history={history.data?.history} /><NearAlerts d={d} /></div>
+      <div className="row"><LatestNews /><LatestMessages /></div>
       <Movers d={d} />
-      <LatestMessages />
     </div>)
 }
 const VIEW = 'stockwatch.verlauf'

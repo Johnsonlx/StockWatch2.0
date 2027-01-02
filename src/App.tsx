@@ -91,7 +91,7 @@ function Pages({ email, leaveDemo }: { email: string | null; leaveDemo?: () => v
   if (access?.status === 'blocked') return <Frame><h1>Zugang gesperrt</h1><p>Dein Zugang zu StockWatch ist {access.until ? 'abgelaufen oder ' : ''}gesperrt. Deine Daten sind noch da, aber nicht abrufbar. Bitte wende dich an den Betreiber, seine Adresse steht im <a href="#/impressum">Impressum</a>.</p>{INFO_PAGES.includes(page) && <Suspense><Info page={page} /></Suspense>}<p className="actions"><button onClick={() => void signOut()}>Abmelden</button></p></Frame>
   return (
     <Shell page={page} id={id} leaveDemo={leaveDemo} access={access ?? null}><Catch at={`${page}/${id ?? ''}`}><Suspense fallback={<p className="center quiet">Wird geladen …</p>}>
-      {page === 'portfolio' ? <Portfolio /> : page === 'charts' ? <Charts id={id} /> : page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'nachrichten' ? <Inbox /> : page === 'depots' ? <Depots /> : page === 'sparplaene' ? <Plans /> : page === 'import' ? <Import /> :
+      {page === 'portfolio' ? <Portfolio /> : page === 'charts' ? <Charts id={id} /> : page === 'aktie' && id ? <Security key={id} id={id} /> : page === 'auswertung' ? <Analysis tab={id} /> : page === 'watchlist' ? <Watchlist tab={id} /> : page === 'nachrichten' ? <Inbox tab={id} /> : page === 'depots' ? <Depots /> : page === 'sparplaene' ? <Plans /> : page === 'import' ? <Import /> :
         page === 'buchungen' ? <Bookings key={id} find={id} /> : page === 'admin' ? <Admin tab={id} /> : page === 'einstellungen' ? <Settings email={email} /> : INFO_PAGES.includes(page) ? <Info page={page} id={id} /> : <Overview />}
     </Suspense></Catch></Shell>)
 }

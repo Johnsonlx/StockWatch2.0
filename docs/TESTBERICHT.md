@@ -6,12 +6,12 @@ Stand 2. Januar 2027, Version 6.2, Umgebung: Linux, Node 22, PostgreSQL 16, Deno
 
 | Testart | bestanden | fehlgeschlagen |
 |---|---|---|
-| Rechenkern, Import, Anbieterformate | 266 | 0 |
+| Rechenkern, Import, Anbieterformate | 274 | 0 |
 | Datenbank auf echtem PostgreSQL | 97 | 0 |
-| Browser (Chromium) | 132 | 0 |
-| **Summe** | **495** | **0** |
+| Browser (Chromium) | 135 | 0 |
+| **Summe** | **506** | **0** |
 
-Der Browserlauf umfasst 127 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. Das Tippen im Chart gibt es nur im Smartphone-Profil, in Firefox deshalb nicht. Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
+Der Browserlauf umfasst 130 verschiedene Tests. Fünf davon laufen zweimal, mit Desktop- und mit Smartphone-Profil. Das Tippen im Chart gibt es nur im Smartphone-Profil, in Firefox deshalb nicht. Eine echte Push-Nachricht zustellen kann im Test nur Chromium.
 
 ## Was echt war und was nicht
 

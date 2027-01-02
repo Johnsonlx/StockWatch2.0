@@ -10,7 +10,7 @@ export function Footer({ demo }: { demo: boolean }) {
       {!demo && MARKETS.map(g => <Col key={g.title} title={g.title} items={g.items.map(([s, l]) => [`charts/${encodeURIComponent(s)}`, l])} />)}
       <Col title="Informationen" items={INFO} />
     </div>
-    <p>Kurse: Yahoo Finance, ersatzweise Finnhub. Umrechnung: Referenzkurse der EZB über Frankfurter. Kurse können je nach Börse etwa 15 Minuten verzögert sein. Alle Angaben ohne Gewähr, keine Anlage- oder Steuerberatung.</p>
+    <p>Kurse und News: Yahoo Finance, ersatzweise Finnhub. Umrechnung: Referenzkurse der EZB über Frankfurter. Kurse können je nach Börse etwa 15 Minuten verzögert sein. Alle Angaben ohne Gewähr, keine Anlage- oder Steuerberatung.</p>
     <p>StockWatch {__VERSION__}, ein privates Projekt im Testbetrieb.</p>
   </div></footer>
 }

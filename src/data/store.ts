@@ -1,6 +1,7 @@
 import { isPrivate, MASK } from '../core/format'
 import type { Access, AdminCalls } from '../core/access'
 import type { DepotData, ExtrasBackup, ImportPayload, ImportResult } from '../core/transfer'
+import type { NewsItem } from '../core/news'
 import type { ErrorEntry, ErrorReport } from '../core/errors'
 import type { Alert, AlertChannel, AlertKind, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, FxTable, History, Intraday, LogEntry, Prefs, PlanRun, PushDevice, Profile, Quote, SavingsPlan, SearchHit, Security, SecurityDraft, SourceStatus, TaxYear, Transaction, TransactionDraft } from '../core/types'
 
@@ -70,11 +71,15 @@ export interface Store {
   profiles(symbols: string[]): Promise<Record<string, Profile> | null>
   /** Termine für Quartalszahlen; null, solange der Kursdienst das nicht kann, `keyed` false ohne Finnhub-Schlüssel */
   earnings(symbols: string[]): Promise<{ earnings: Record<string, EarningsDate[]>; keyed: boolean } | null>
+  /** Nachrichten der letzten 30 Tage je Symbol; null, solange der Kursdienst das nicht kann. `stale`: Quelle nicht erreichbar, letzter Stand */
+  news(symbols: string[], /** auf Knopfdruck: neu abfragen, wenn der letzte Abruf älter als eine Minute ist */ fresh?: boolean): Promise<NewsResult | null>
   search(q: string): Promise<SearchHit[]>
   /** eigene Rechte; null, solange die Datenbank dafür noch nicht erweitert ist */
   access(): Promise<Access | null>
   admin<K extends keyof AdminCalls>(call: K, ...args: AdminCalls[K][0] extends undefined ? [] : [AdminCalls[K][0]]): Promise<AdminCalls[K][1]>
 }
+
+export interface NewsResult { news: Record<string, NewsItem[]>; stale: boolean; /** ältester Abruf beim Anbieter */ asOf: string | null; errors: Errors }
 
 export class AppError extends Error {}
 export const NOT_EXTENDED = 'Diese Funktion ist noch nicht eingerichtet. Der Betreiber muss dafür einmal die Datenbank erweitern (neueste Dateien aus „supabase/migrations“).'

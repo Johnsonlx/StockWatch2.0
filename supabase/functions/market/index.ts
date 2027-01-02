@@ -3,7 +3,7 @@
  * Hält Anbieterschlüssel vom Browser fern, umgeht fremde CORS-Proxys, speichert zwischen und
  * liefert bei Ausfällen den letzten bekannten Kurs - ausdrücklich als veraltet gekennzeichnet.
  */
-import { alertMail, alertPush, type ChartData, encryptPush, newPushKeys, type OpenAlert, parseCountry, parseEarnings, parseFinnhubQuote, parseFx, parseProfile, parseSearch, parseYahooChart, parseYahooIntraday, pushAuthorization, pushHostOk, reached, type Series, SYMBOL } from './providers.ts'
+import { alertMail, alertPush, type ChartData, encryptPush, newPushKeys, type OpenAlert, parseCountry, nameOf, type News, parseEarnings, parseFinnhubNews, parseFinnhubQuote, parseFx, parseNews, parseProfile, parseSearch, parseYahooChart, parseYahooIntraday, pushAuthorization, pushHostOk, reached, type Series, SYMBOL } from './providers.ts'
 
 const env = (k: string, d = '') => Deno.env.get(k) || d
 const BASE = env('SUPABASE_URL')
@@ -12,7 +12,7 @@ const YAHOO = env('YAHOO_BASE', 'https://query1.finance.yahoo.com')
 const FINNHUB = env('FINNHUB_BASE', 'https://finnhub.io')
 const FX = env('FX_BASE', 'https://api.frankfurter.dev')
 const FINNHUB_KEY = env('FINNHUB_API_KEY')
-const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400, profile: 30 * 86400, earnings: 86400 }
+const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400, profile: 30 * 86400, earnings: 86400, news: 600 }
 
 const CORS = { 'Access-Control-Allow-Origin': env('ALLOWED_ORIGIN', '*'), 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -197,6 +197,28 @@ async function handle(b: any) {
       } catch { errors[s] = 'Keine Termine verfügbar' }
     })
     return { earnings, keyed: true, errors }
+  }
+  if (b?.action === 'news') {
+    const symbols = symbolsOf(b.symbols, 60), hits = await readCache(symbols.map(s => `news:${s}`)), news: Record<string, News[]> = {}
+    const find = (q: string) => getJson('Yahoo', `${YAHOO}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=6&newsCount=10&lang=de-DE&region=DE`, { 'User-Agent': 'Mozilla/5.0' })
+    let stale = false, at = Infinity
+    await pool(symbols, 6, async s => {
+      try {
+        const r = await cached(`news:${s}`, b.fresh === true ? 60 : TTL.news, async () => {
+          const now = Date.now(), first = await find(s), name = nameOf(first, s), list = parseNews(first, s, now, name)
+          // Das Symbol allein findet bei deutschen Aktien oft wenig, der Firmenname mehr.
+          if (list.length < 4 && name) try { list.push(...parseNews(await find(name), s, now, name)) } catch { /* es bleibt bei der ersten Suche */ }
+          if (list.length < 4 && FINNHUB_KEY && !/[.^=-]/.test(s)) try {
+            const iso = (d: number) => new Date(now - d * 86_400_000).toISOString().slice(0, 10)
+            list.push(...parseFinnhubNews(await getJson('Finnhub', `${FINNHUB}/api/v1/company-news?symbol=${s}&from=${iso(14)}&to=${iso(0)}`, { 'X-Finnhub-Token': FINNHUB_KEY }), now))
+          } catch { /* Ergänzung, kein Ausfall */ }
+          return { at: now, list: [...new Map(list.map(n => [n.url, n])).values()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 10) }
+        }, hits.get(`news:${s}`))
+        news[s] = r.data.list; stale ||= r.stale; at = Math.min(at, r.data.at)
+      } catch { errors[s] = 'Keine Nachrichten verfügbar' }
+    })
+    // Der älteste Abruf gilt als Stand, damit die Anzeige nie zu frisch wirkt.
+    return { news, stale, asOf: at === Infinity ? null : new Date(at).toISOString(), errors }
   }
   if (b?.action === 'search') {
     const q = String(b.q ?? '').trim().slice(0, 60)

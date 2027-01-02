@@ -35,7 +35,7 @@ export const Logo = () => <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx
 export function Shell({ page, id, children, leaveDemo, access = null }: { page: string; id?: string | undefined; children: ReactNode; leaveDemo?: (() => void) | undefined; access?: Access | null }) {
   const [form, setForm] = useState(false), [menu, setMenu] = useState(false), hidden = usePrivate(), look = useLook(), offline = useOffline() !== false, seen = (i: Item) => !i.admin || !!access?.admin, readonly = access?.status === 'readonly'
   // Aktienseite und öffentliche Seiten setzen ihren Titel selbst.
-  usePageTitle(page === 'aktie' || INFO_PAGES.includes(page) ? '' : ITEMS.find(i => i.path === currentPath(page, id))!.label)
+  usePageTitle(page === 'aktie' || (page === 'nachrichten' && id) || INFO_PAGES.includes(page) ? '' : ITEMS.find(i => i.path === currentPath(page, id))!.label)
   const demo = import.meta.env.VITE_DEMO === '1' || !!leaveDemo, here = currentPath(page, id)
   const now = ITEMS.find(i => i.path === here), small = useMedia(SMALL), inMore = now?.at === 'more' || (small && now?.at === 'bar') || page === 'hilfe'
   const link = (i: Item, onClick?: () => void) => <a key={i.path} className={i.at} href={`#/${i.path}`} aria-current={here === i.path ? 'page' : undefined} onClick={onClick}><Icon name={i.icon} /><span>{i.label}</span></a>

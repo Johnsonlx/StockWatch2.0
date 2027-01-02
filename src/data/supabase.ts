@@ -2,7 +2,7 @@ import { createClient, type Session, type SupabaseClient } from '@supabase/supab
 import type { Access } from '../core/access'
 import type { ErrorEntry } from '../core/errors'
 import type { Alert, AlertChannel, AlertEvent, AlertLogData, BackupInfo, CashEntry, DepotInfo, EarningsDate, Extras, Intraday, LogEntry, PlanRun, Prefs, PushDevice, Profile, SavingsPlan, SourceStatus, TaxYear, Security, Transaction } from '../core/types'
-import { AppError, type Depot, type Store } from './store'
+import { AppError, type Depot, type NewsResult, type Store } from './store'
 
 const URL = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_KEY as string | undefined
@@ -216,6 +216,10 @@ export function supabaseStore(sb: SupabaseClient): Store {
     async earnings(symbols) {
       try { return await market<{ earnings: Record<string, EarningsDate[]>; keyed: boolean }>({ action: 'earnings', symbols }) }
       catch (e) { if ((e as { status?: number }).status === 400) return null; throw e }
+    },
+    async news(symbols, fresh = false) {
+      try { return await market<NewsResult>({ action: 'news', symbols, ...(fresh && { fresh }) }) }
+      catch (e) { if ((e as { status?: number }).status === 400) return null; throw e } // Kursdienst vor 6.2
     },
     search: async q => (await market<{ hits: [] }>({ action: 'search', q })).hits,
   }

@@ -83,6 +83,32 @@ function parseEarnings(json: any, wanted: string): { date: string; hour: string 
     .filter((x: any) => x?.symbol === wanted && /^\d{4}-\d{2}-\d{2}$/.test(x?.date)).map((x: any) => ({ date: x.date, hour: ['bmo', 'amc', 'dmh'].includes(x.hour) ? x.hour : null }))
     .sort((a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : 1))
 }
+// ---------- Nachrichten ----------
+interface News { title: string; source: string; at: string; url: string }
+const LEGAL = /^(ag|se|sa|nv|plc|inc|corp|corporation|co|company|ltd|limited|group|holding|holdings|kgaa|gmbh|aktiengesellschaft|spa|ab|asa|oyj|&|the)$/i
+const COMMON = /^(deutsche|american|united|general|first|bank|international|national|global|royal|new|north|south|british|china|royale|societe|société|banco)$/i
+/** Firmenname ohne Rechtsform, so kurz wie eindeutig möglich */
+function coreName(name: string): string {
+  const w = name.replace(/[.,()]/g, ' ').split(/\s+/).filter(x => x && !LEGAL.test(x))
+  return w.length > 1 && COMMON.test(w[0]!) ? `${w[0]} ${w[1]}` : w[0] ?? ''
+}
+const NEWS_DAYS = 30
+function toNews(title: unknown, source: unknown, seconds: unknown, url: unknown, now: number): News | null {
+  // Nur https: Die Adresse wird in der App ein Link.
+  if (typeof title !== 'string' || !title.trim() || typeof seconds !== 'number' || typeof url !== 'string' || !/^https:\/\/[^\s"'<>]+$/.test(url)) return null
+  const at = seconds * 1000
+  return at > now + 600_000 || at < now - NEWS_DAYS * 86_400_000 ? null : { title: title.trim().slice(0, 300), source: typeof source === 'string' ? source.slice(0, 80) : '', at: new Date(at).toISOString(), url }
+}
+const nameOf = (json: any, wanted: string): string => { const q = (Array.isArray(json?.quotes) ? json.quotes : []).find((x: any) => String(x?.symbol).toUpperCase() === wanted); return coreName(String(q?.longname ?? q?.shortname ?? '')) }
+/** Die Suche liefert auch Meldungen zu anderen Firmen. Es bleibt nur, was das Symbol trägt oder den Namen in der Überschrift nennt. */
+function parseNews(json: any, wanted: string, now: number, name = nameOf(json, wanted)): News[] {
+  if (!Array.isArray(json?.news)) throw new Error('Yahoo: unerwartete Antwort bei Nachrichten')
+  const word = name.length > 1 ? new RegExp(`(^|[^\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu') : null
+  return json.news.filter((n: any) => (Array.isArray(n?.relatedTickers) && n.relatedTickers.some((s: unknown) => String(s).toUpperCase() === wanted)) || (typeof n?.title === 'string' && word?.test(n.title)))
+    .map((n: any) => toNews(n.title, n.publisher, n.providerPublishTime, n.link, now)).filter((n: News | null): n is News => n !== null)
+}
+const parseFinnhubNews = (json: any, now: number): News[] => (Array.isArray(json) ? json : []).map((n: any) => toNews(n?.headline, n?.source, n?.datetime, n?.url, now)).filter((n: News | null): n is News => n !== null)
+
 const parseCountry = (json: any): string | null => (typeof json?.country === 'string' && /^[A-Z]{2}$/.test(json.country) ? json.country : null)
 function parseFx(json: any, currency: string): Series {
   if (json?.base !== 'EUR' || typeof json.rates !== 'object') throw new Error('Frankfurter: unerwartete Antwort')
@@ -157,7 +183,7 @@ const YAHOO = env('YAHOO_BASE', 'https://query1.finance.yahoo.com')
 const FINNHUB = env('FINNHUB_BASE', 'https://finnhub.io')
 const FX = env('FX_BASE', 'https://api.frankfurter.dev')
 const FINNHUB_KEY = env('FINNHUB_API_KEY')
-const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400, profile: 30 * 86400, earnings: 86400 }
+const TTL = { quote: Number(env('QUOTE_TTL_SECONDS', '60')), history: 6 * 3600, day: 60, week: 300, fx: 3 * 3600, search: 86400, profile: 30 * 86400, earnings: 86400, news: 600 }
 
 const CORS = { 'Access-Control-Allow-Origin': env('ALLOWED_ORIGIN', '*'), 'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type', 'Access-Control-Allow-Methods': 'POST, OPTIONS', Vary: 'Origin' }
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, 'Content-Type': 'application/json' } })
@@ -342,6 +368,28 @@ async function handle(b: any) {
       } catch { errors[s] = 'Keine Termine verfügbar' }
     })
     return { earnings, keyed: true, errors }
+  }
+  if (b?.action === 'news') {
+    const symbols = symbolsOf(b.symbols, 60), hits = await readCache(symbols.map(s => `news:${s}`)), news: Record<string, News[]> = {}
+    const find = (q: string) => getJson('Yahoo', `${YAHOO}/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=6&newsCount=10&lang=de-DE&region=DE`, { 'User-Agent': 'Mozilla/5.0' })
+    let stale = false, at = Infinity
+    await pool(symbols, 6, async s => {
+      try {
+        const r = await cached(`news:${s}`, b.fresh === true ? 60 : TTL.news, async () => {
+          const now = Date.now(), first = await find(s), name = nameOf(first, s), list = parseNews(first, s, now, name)
+          // Das Symbol allein findet bei deutschen Aktien oft wenig, der Firmenname mehr.
+          if (list.length < 4 && name) try { list.push(...parseNews(await find(name), s, now, name)) } catch { /* es bleibt bei der ersten Suche */ }
+          if (list.length < 4 && FINNHUB_KEY && !/[.^=-]/.test(s)) try {
+            const iso = (d: number) => new Date(now - d * 86_400_000).toISOString().slice(0, 10)
+            list.push(...parseFinnhubNews(await getJson('Finnhub', `${FINNHUB}/api/v1/company-news?symbol=${s}&from=${iso(14)}&to=${iso(0)}`, { 'X-Finnhub-Token': FINNHUB_KEY }), now))
+          } catch { /* Ergänzung, kein Ausfall */ }
+          return { at: now, list: [...new Map(list.map(n => [n.url, n])).values()].sort((a, b) => (a.at < b.at ? 1 : -1)).slice(0, 10) }
+        }, hits.get(`news:${s}`))
+        news[s] = r.data.list; stale ||= r.stale; at = Math.min(at, r.data.at)
+      } catch { errors[s] = 'Keine Nachrichten verfügbar' }
+    })
+    // Der älteste Abruf gilt als Stand, damit die Anzeige nie zu frisch wirkt.
+    return { news, stale, asOf: at === Infinity ? null : new Date(at).toISOString(), errors }
   }
   if (b?.action === 'search') {
     const q = String(b.q ?? '').trim().slice(0, 60)

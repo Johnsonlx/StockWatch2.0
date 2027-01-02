@@ -93,7 +93,8 @@ Aufgeklappte Auswahllisten zeichnet das Betriebssystem, dort ist keine eigene Be
 ## Hilfe und Nachrichten (ab 6.2)
 
 - **Hilfe:** Jede Frage steht fett in einem eigenen Rahmen. Geöffnet liegt sie auf der Akzentfläche, die Antwort darunter in normaler Schrift, eingerückt an einer Linie.
-- **Nachrichten:** Zeichen in der Kopfleiste mit Zahl der ungelesenen, die neuesten drei auf dem Dashboard, alle auf einer eigenen Seite. Neues hat eine Linie, fette Schrift und das Wort „Neu“, also nie nur eine Farbe.
+- **News:** auf dem Dashboard neben den Ereignissen, auf der Seite Nachrichten, auf der Aktienseite und unter Charts. Aktie in Akzentfarbe, Quelle und Zeit klein, Überschrift als Link. Keine Bilder, denn dafür müsste der Browser fremde Server aufrufen.
+- **Ereignisse:** Zeichen in der Kopfleiste mit Zahl der ungelesenen, die neuesten drei auf dem Dashboard, alle auf einer eigenen Seite. Neues hat eine Linie, fette Schrift und das Wort „Neu“, also nie nur eine Farbe.
 
 ## Schrift, Icons, Illustrationen
 

@@ -9,6 +9,7 @@ import { useDepot, useSave, useStore } from '../data/hooks'
 import type { SecurityPatch } from '../data/store'
 import { Confirm, Fact, Gain, Loading, Percent, QuoteAge, toast, Value } from '../ui/basics'
 import { ClassForm } from '../ui/Classes'
+import { StockNewsSection } from '../ui/News'
 import { StockChart } from '../ui/StockChart'
 import { SplitNotice, useMissingSplits } from '../ui/Splits'
 import { DeleteBooking } from '../ui/DeleteBooking'
@@ -53,6 +54,7 @@ export function Security({ id }: { id: string }) {
       <SplitNotice missing={splits} single />
       <section aria-labelledby="kurs"><h2 id="kurs">Kursverlauf</h2>
         <StockChart security={s} position={p} quote={p.quote} today={d.today} /></section>
+      <StockNewsSection symbol={s.symbol} />
       {held.length > 0 && <section aria-labelledby="jedepot"><h2 id="jedepot">Bestand je Depot</h2><Scroll label="Bestand je Depot"><table><thead><tr><th>Depot</th><th className="r">Stück</th><th className="r">Kaufwert</th><th className="r">Wert</th><th className="r">Nicht realisiert</th></tr></thead><tbody>{held.map(({ x, l: own }) => { const v = p.value ? p.value.mul(own.quantity).div(l.quantity) : null; return <tr key={x.id}><td>{x.name}</td><td className="r">{qty(own.quantity)}</td><td className="r">{eur(own.cost)}</td><td className="r"><Value v={v} pricing={d.pricing} /></td><td className="r"><Gain v={v ? v.sub(own.cost) : null} /></td></tr> })}</tbody></table></Scroll>
         {d.active.length > 1 && <p className="actions"><button onClick={() => setForm({ kind: 'transfer' })}>In ein anderes Depot übertragen</button></p>}</section>}
       {l.lots.length > 0 && <section aria-labelledby="lots"><h2 id="lots">Offene Käufe</h2><p className="hint">In dieser Reihenfolge werden Stücke beim nächsten Verkauf verbraucht{split && ', jeweils innerhalb eines Depots'}.</p>

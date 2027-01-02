@@ -151,6 +151,7 @@ export function demoStore(now = new Date()): Store {
     },
     profiles: async symbols => Object.fromEntries(FIRMS.map((f, i) => [f.symbol, { type: 'EQUITY', sector: ['Energy', 'Industrials', 'Technology', 'Consumer Defensive', 'Technology', 'Healthcare'][i]!, country: ['DE', 'DE', 'NO', null, 'US', 'DE'][i]! }] as const).filter(([s]) => symbols.includes(s))),
     earnings: async symbols => ({ keyed: true, earnings: Object.fromEntries(symbols.filter(s => s === 'FJRB.DEMO').map(s => [s, [{ date: ago(-37), hour: 'amc' }]])) }),
+    news: async symbols => ({ stale: false, asOf: new Date().toISOString(), errors: {}, news: Object.fromEntries(FIRMS.filter(f => symbols.includes(f.symbol)).map((f, i) => [f.symbol, [['legt Quartalszahlen vor', 3], ['baut Standort aus', 50]].map(([t, h], k) => ({ title: `${f.name.replace(' (Demo)', '')} ${t} (erfundene Demo-Meldung)`, source: 'Demo-Zeitung', at: new Date(Date.now() - ((h as number) + i * 5) * 3_600_000).toISOString(), url: `https://example.com/demo-${i}-${k}` }))])) }),
     async search(q) { const x = q.toLowerCase(); return FIRMS.filter(f => (f.symbol + f.name).toLowerCase().includes(x)).map(f => ({ symbol: f.symbol, name: f.name, exchange: 'Demobörse', type: 'Aktie' })) },
   }
 }

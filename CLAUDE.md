@@ -33,7 +33,7 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Neue Tabellen, in die die App schreibt, brauchen eine Obergrenze (`guard_amount`), `access_gate` und `guard_write`.
 - Adminfunktionen heißen `admin_…`, beginnen mit `admin_guard()` und stehen in der Liste `CALLS` in `tests/db/schema.test.ts`.
 - Fragen und Antworten der Hilfe nur in `src/core/faq.ts`. Tabellen in `<Scroll>` setzen, Seitentitel über `usePageTitle()`.
-- Nachrichten (`src/core/inbox.ts`) entstehen nur aus vorhandenen Daten: nichts erfinden, nichts zusätzlich speichern.
+- Ereignisse aus dem Depot (`src/core/inbox.ts`) entstehen nur aus vorhandenen Daten. Aktien-News (`src/core/news.ts`) zeigen Überschrift, Quelle, Zeit und Link unverändert, nie zusammengefasst oder erfunden.
 - Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Schriften über `--font` und `--head`. Alle vier Designs (Hell, Alternativ, Dunkel und das nur in den Einstellungen wählbare Schieferblau) und das Hauptfeld im Dashboard prüfen.
 
 ## Prüfen
@@ -64,6 +64,7 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt
+- Aktien-News mit der echten Quelle: Trefferzahl und Sprache bei deutschen Aktien
 - Alarm mit einem echten Kurs an einem Handelstag
 - Neues Design auf dem iPhone: schwebende Reiter, Bildschirmtastatur, App-Symbol
 - Alarme im Chart setzen, pausieren und den Nachrichtenweg je Alarm wählen: im echten Supabase-Projekt und auf dem iPhone

@@ -77,6 +77,32 @@ export function parseEarnings(json: any, wanted: string): { date: string; hour: 
     .filter((x: any) => x?.symbol === wanted && /^\d{4}-\d{2}-\d{2}$/.test(x?.date)).map((x: any) => ({ date: x.date, hour: ['bmo', 'amc', 'dmh'].includes(x.hour) ? x.hour : null }))
     .sort((a: { date: string }, b: { date: string }) => (a.date < b.date ? -1 : 1))
 }
+// ---------- Nachrichten ----------
+export interface News { title: string; source: string; at: string; url: string }
+const LEGAL = /^(ag|se|sa|nv|plc|inc|corp|corporation|co|company|ltd|limited|group|holding|holdings|kgaa|gmbh|aktiengesellschaft|spa|ab|asa|oyj|&|the)$/i
+const COMMON = /^(deutsche|american|united|general|first|bank|international|national|global|royal|new|north|south|british|china|royale|societe|société|banco)$/i
+/** Firmenname ohne Rechtsform, so kurz wie eindeutig möglich */
+export function coreName(name: string): string {
+  const w = name.replace(/[.,()]/g, ' ').split(/\s+/).filter(x => x && !LEGAL.test(x))
+  return w.length > 1 && COMMON.test(w[0]!) ? `${w[0]} ${w[1]}` : w[0] ?? ''
+}
+const NEWS_DAYS = 30
+function toNews(title: unknown, source: unknown, seconds: unknown, url: unknown, now: number): News | null {
+  // Nur https: Die Adresse wird in der App ein Link.
+  if (typeof title !== 'string' || !title.trim() || typeof seconds !== 'number' || typeof url !== 'string' || !/^https:\/\/[^\s"'<>]+$/.test(url)) return null
+  const at = seconds * 1000
+  return at > now + 600_000 || at < now - NEWS_DAYS * 86_400_000 ? null : { title: title.trim().slice(0, 300), source: typeof source === 'string' ? source.slice(0, 80) : '', at: new Date(at).toISOString(), url }
+}
+export const nameOf = (json: any, wanted: string): string => { const q = (Array.isArray(json?.quotes) ? json.quotes : []).find((x: any) => String(x?.symbol).toUpperCase() === wanted); return coreName(String(q?.longname ?? q?.shortname ?? '')) }
+/** Die Suche liefert auch Meldungen zu anderen Firmen. Es bleibt nur, was das Symbol trägt oder den Namen in der Überschrift nennt. */
+export function parseNews(json: any, wanted: string, now: number, name = nameOf(json, wanted)): News[] {
+  if (!Array.isArray(json?.news)) throw new Error('Yahoo: unerwartete Antwort bei Nachrichten')
+  const word = name.length > 1 ? new RegExp(`(^|[^\\p{L}\\p{N}])${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}($|[^\\p{L}\\p{N}])`, 'iu') : null
+  return json.news.filter((n: any) => (Array.isArray(n?.relatedTickers) && n.relatedTickers.some((s: unknown) => String(s).toUpperCase() === wanted)) || (typeof n?.title === 'string' && word?.test(n.title)))
+    .map((n: any) => toNews(n.title, n.publisher, n.providerPublishTime, n.link, now)).filter((n: News | null): n is News => n !== null)
+}
+export const parseFinnhubNews = (json: any, now: number): News[] => (Array.isArray(json) ? json : []).map((n: any) => toNews(n?.headline, n?.source, n?.datetime, n?.url, now)).filter((n: News | null): n is News => n !== null)
+
 export const parseCountry = (json: any): string | null => (typeof json?.country === 'string' && /^[A-Z]{2}$/.test(json.country) ? json.country : null)
 export function parseFx(json: any, currency: string): Series {
   if (json?.base !== 'EUR' || typeof json.rates !== 'object') throw new Error('Frankfurter: unerwartete Antwort')
