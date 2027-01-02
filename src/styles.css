@@ -78,6 +78,7 @@ input::-webkit-date-and-time-value{text-align:left}
 .depot-picker label{color:var(--sub);font-size:var(--t-s)}
 .depot-picker select{width:auto;min-width:0;max-width:22rem}
 .segments.five{flex-wrap:wrap}
+.settings .five{width:fit-content;max-width:100%}
 @media (max-width:46rem){.filters .five{flex:1 0 100%}}
 .segments{display:flex;padding:3px;background:var(--soft);border-radius:var(--r-m);gap:2px}
 .segments button{flex:1;border:0;border-radius:calc(var(--r-m) - 3px);background:none;padding:.3rem .5rem;color:var(--sub);min-height:42px}

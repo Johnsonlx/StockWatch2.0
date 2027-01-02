@@ -1,5 +1,5 @@
 /* Zentrales Designsystem „Kontor“ (ab 6.0). Farben, Schrift, Größen und Bewegung werden nur hier festgelegt.
-   Vier Farbsätze mit denselben Namen: Hell, Alternativ, Dunkel und das Hauptfeld im Dashboard (`.night`).
+   Fünf Farbsätze mit denselben Namen: Hell, Alternativ, Schieferblau, Dunkel und das Hauptfeld im Dashboard (`.night`).
    Eine Farbe ändern heißt: hier den Wert ändern. Die Kontraste prüft tests/e2e/design.spec.ts. */
 
 /* ---------- Hell: Petrol und Messing auf kühlem Hell, runde Karten ---------- */
@@ -36,8 +36,25 @@
   --fast:.12s; --normal:.2s; --ease:cubic-bezier(.2,.7,.3,1);
 }
 
-/* ---------- Alternativ: Schieferblau und Bernstein, Zeitungsschrift, eckige Flächen, mittlere Helligkeit ---------- */
+/* ---------- Alternativ: Flieder und Tiefviolett, Zeitungsschrift, eckige Flächen, mittlere Helligkeit ---------- */
 :root[data-theme=alt]{
+  color-scheme:light;
+  --bg:#ab9dca; --surface:#dad1ec; --soft:#c7bbe0; --pick:#eee8f8; --line:#b3a5d0; --field-line:#665887;
+  --card-line:transparent; --card-top:transparent;
+  --ink:#1d1436; --sub:#382c55;
+  --accent:#3a1f90; --accent-hover:#28126a; --on-accent:#fff; --accent-soft:#c3b4ee;
+  --pos:#07492d; --neg:#8a1530; --c-pos:#12794d; --c-neg:#b9304f;
+  --c-line:#4527a0; --on-line:#fff; --second:#7a3a00; --base:#5d5278; --buy:#0f6e48; --sell:#a3247a; --grid:#c6bade;
+  --q1:#4527a0; --q2:#b2601a; --q3:#12757c; --q4:#b52f68; --q5:#3d6cc4; --q6:#7c7196;
+  --warn-bg:#f7e09a; --warn-ink:#463200; --shade:rgba(29,20,54,.5);
+  --shadow-2:0 2px 6px rgba(29,20,54,.14),0 12px 32px rgba(29,20,54,.28);
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23382c55' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --font:'Libre Franklin Variable',system-ui,sans-serif; --head:'Newsreader Variable',Georgia,serif; --head-weight:600; --head-space:-.02em;
+  --r-s:2px; --r-m:3px; --r-l:0px; --r-pill:3px;
+}
+
+/* ---------- Schieferblau: mittleres Blau mit Bernstein, Form wie Alternativ; nur in den Einstellungen wählbar ---------- */
+:root[data-theme=blue]{
   color-scheme:dark;
   --bg:#51648a; --surface:#43557a; --soft:#374869; --pick:#5a6e95; --line:#586b91; --field-line:#a9b8d4;
   --card-line:transparent; --card-top:transparent;
@@ -80,6 +97,16 @@
 }
 [data-theme=dark] .night.night{--bg:#17494a;--surface:#17494a;--soft:#245a5a;--line:#386a69;--grid:#295b5b;--accent-soft:#2a6463}
 :root[data-theme=alt] .night{
+  color-scheme:dark;
+  --bg:#2f1f63; --surface:#2f1f63; --soft:#413077; --line:#54438c; --field-line:#a294d3; --grid:#41317a;
+  --ink:#f8f4ff; --sub:#d0c4ee; --pick:#f8f4ff;
+  --accent:#ffc46b; --accent-hover:#ffdca3; --on-accent:#2a1a5a; --accent-soft:#48367f;
+  --pos:#95e9b9; --neg:#ffbcc4; --c-pos:#4fc592; --c-neg:#f0859a;
+  --c-line:#ffc46b; --on-line:#2a1a5a; --second:#8fd6ee; --base:#b3a7d8; --buy:#4fc592; --sell:#e3a6ee;
+  --warn-bg:#564216; --warn-ink:#fbe4ae;
+  --arrow:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23d0c4ee' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+}
+:root[data-theme=blue] .night{
   color-scheme:dark;
   --ink:#fbfcff; --sub:#dfe7f5; --pick:#fbfcff; --accent:#ffdf9c; --accent-hover:#ffeec9; --on-accent:#2a2208;
   --pos:#b2f5cc; --neg:#ffd0c8; --c-pos:#4dbb86; --c-neg:#ff9a8b; --c-line:#ffdf9c; --on-line:#2a2208; --second:#a7e0f2; --base:#c0cbe0; --buy:#62d39b; --sell:#f0cdfb; --field-line:#a9b8d4; --warn-bg:#ffe2a6; --warn-ink:#3a2a00;

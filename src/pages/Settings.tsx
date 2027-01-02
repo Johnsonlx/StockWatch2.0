@@ -8,7 +8,7 @@ import { Backups, useBackupFile } from '../ui/Backups'
 import { Confirm, Dialog, Loading, toast } from '../ui/basics'
 import { ErrorLog } from '../ui/ErrorLog'
 import { Sources } from '../ui/Sources'
-import { LOOKS, setTheme, useTheme, type Theme } from '../ui/theme'
+import { ALL_LOOKS, setTheme, useTheme, type Theme } from '../ui/theme'
 import { TwoStep } from '../ui/TwoStep'
 import { MAX, MIN, NewPasswordField, passwordOk } from './Auth'
 
@@ -24,7 +24,7 @@ export function Settings({ email }: { email: string | null }) {
       {out && <Confirm title="Auf allen Geräten abmelden?" action="Überall abmelden" busy={everywhere.isPending} onClose={() => setOut(false)} onYes={() => everywhere.mutate()} text="Du meldest dich danach auf jedem Gerät neu an, auch hier. Push-Nachrichten schaltest du dort neu ein. Andere Geräte verlieren den Zugang spätestens nach etwa einer Stunde. Ein Gerät ohne Internet zeigt so lange noch den zuletzt gespeicherten Stand." detail={<p>Kennt jemand dein Passwort, ändere es vorher unter „Passwort ändern“.</p>} />}
       {pw && <ChangePassword onClose={() => setPw(false)} />}
       {email !== null && <TwoStep />}
-      <section><h2>Darstellung</h2><div className="segments small four" role="group" aria-label="Darstellung">{([['system', 'Wie das Gerät'], ...LOOKS] as [Theme, string][]).map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => setTheme(k)}>{l}</button>)}</div><p className="hint">Gilt für dieses Gerät. „Wie das Gerät“ wechselt zwischen Hell und Dunkel mit der Einstellung von Windows, macOS, Android oder iOS.</p></section>
+      <section><h2>Darstellung</h2><div className="segments small five" role="group" aria-label="Darstellung">{([['system', 'Wie das Gerät'], ...ALL_LOOKS] as [Theme, string][]).map(([k, l]) => <button key={k} aria-pressed={theme === k} onClick={() => setTheme(k)}>{l}</button>)}</div><p className="hint">Gilt für dieses Gerät. Schieferblau gibt es nur hier, die drei anderen auch oben in der Leiste. „Wie das Gerät“ wechselt zwischen Hell und Dunkel mit der Einstellung von Windows, macOS, Android oder iOS.</p></section>
       <Backups /></div><div className="half">
       <section><h2>Buchungen importieren</h2><p>Käufe, Verkäufe und Dividenden aus der CSV-Datei deiner Bank oder deines Brokers übernehmen.</p><p className="actions"><a className="button" href="#/import">CSV importieren</a></p></section>
       <Sources />

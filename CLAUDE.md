@@ -33,7 +33,7 @@ Antworten, Oberfläche, Kommentare und Dokumentation sind auf Deutsch.
 - Neue Tabellen, in die die App schreibt, brauchen eine Obergrenze (`guard_amount`), `access_gate` und `guard_write`.
 - Adminfunktionen heißen `admin_…`, beginnen mit `admin_guard()` und stehen in der Liste `CALLS` in `tests/db/schema.test.ts`.
 - Fragen und Antworten der Hilfe nur in `src/core/faq.ts`. Tabellen in `<Scroll>` setzen, Seitentitel über `usePageTitle()`.
-- Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Schriften über `--font` und `--head`. Alle drei Designs (Hell, Alternativ, Dunkel) und das Hauptfeld im Dashboard prüfen.
+- Farben, Größen und Bewegung nur in `src/theme.css`. Neue Bereiche nur in der Liste `NAV` in `src/ui/Shell.tsx`. Schriften über `--font` und `--head`. Alle vier Designs (Hell, Alternativ, Dunkel und das nur in den Einstellungen wählbare Schieferblau) und das Hauptfeld im Dashboard prüfen.
 
 ## Prüfen
 
@@ -59,7 +59,7 @@ Die Kursanbieter und der Push-Dienst sind in den Tests nachgebildet.
 - `docs/EINRICHTUNG.md`: Supabase und GitHub einrichten
 - `docs/TESTBERICHT.md`, `docs/ABSCHLUSSBERICHT.md`: Stand und offene Punkte
 
-## Noch offen (Stand 2. Januar 2027, Version 6.0)
+## Noch offen (Stand 2. Januar 2027, Version 6.1)
 
 - Depots, Verrechnungskonto und Sparpläne im echten Betrieb
 - Anmeldung in zwei Schritten, automatische Sicherung und Quellenanzeige im echten Supabase-Projekt

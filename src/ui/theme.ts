@@ -1,13 +1,15 @@
 import { useSyncExternalStore } from 'react'
 
-export type Look = 'light' | 'alt' | 'dark'
+export type Look = 'light' | 'alt' | 'dark' | 'blue'
 export type Theme = 'system' | Look
-/** Reihenfolge und Namen gelten für Leiste und Einstellungen. */
-export const LOOKS: [Look, string][] = [['light', 'Hell'], ['alt', 'Alternativ'], ['dark', 'Dunkel']]
+/** Stehen in der Leiste und in den Einstellungen. */
+export const LOOKS: [Exclude<Look, 'blue'>, string][] = [['light', 'Hell'], ['alt', 'Alternativ'], ['dark', 'Dunkel']]
+/** Alle wählbaren Designs; die zusätzlichen gibt es nur in den Einstellungen. */
+export const ALL_LOOKS: [Look, string][] = [...LOOKS, ['blue', 'Schieferblau']]
 const KEY = 'stockwatch.theme'
 const system = matchMedia('(prefers-color-scheme: dark)'), listeners = new Set<() => void>()
 // Version 5.1 hieß das dritte Design „mid“
-const read = (): Theme => { try { const t = localStorage.getItem(KEY)?.replace('mid', 'alt'); return LOOKS.some(([k]) => k === t) ? (t as Look) : 'system' } catch { return 'system' } }
+const read = (): Theme => { try { const t = localStorage.getItem(KEY)?.replace('mid', 'alt'); return ALL_LOOKS.some(([k]) => k === t) ? (t as Look) : 'system' } catch { return 'system' } }
 let chosen = read()
 
 function show() {

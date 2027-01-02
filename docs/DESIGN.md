@@ -1,6 +1,6 @@
 # Design und Bedienung
 
-Stand 2. Januar 2027, Version 6.0.
+Stand 2. Januar 2027, Version 6.1.
 
 ## Idee
 
@@ -10,22 +10,23 @@ Das frühere Design liegt im Zweig `archiv-5.15`, zusammen mit den Kursalarmen i
 
 ## Farben
 
-| Zweck | Hell | Alternativ | Dunkel |
-|---|---|---|---|
-| Hintergrund | `#e9eeec` | `#e6ebe0` | `#17211f` |
-| Karten | `#fbfcfb` | `#f1f4ed` | `#22302d` |
-| Schrift | `#0f211f` | `#141b13` | `#e9f0ee` |
-| Zweite Schriftfarbe | `#4a5d59` | `#465244` | `#b0c0bb` |
-| Akzent | `#0c5a5c` | `#2a35c9` | `#82d2c8` |
-| Gewinn | `#086640` | `#08603a` | `#7edca9` |
-| Verlust | `#a62d23` | `#a1281e` | `#ffaea2` |
-| Kurslinie | `#0f6e70` | `#2a35c9` | `#6cc4c0` |
-| Kauflimit | `#0f8558` | `#0f7d4c` | `#3fae80` |
-| Verkaufsziel | `#7a4fb5` | `#a3307c` | `#b7a0f2` |
-| Hauptfeld im Dashboard | `#0c4649` | wie Karten | `#17494a` |
+| Zweck | Hell | Alternativ | Dunkel | Schieferblau |
+|---|---|---|---|---|
+| Hintergrund | `#e9eeec` | `#ab9dca` | `#17211f` | `#51648a` |
+| Karten | `#fbfcfb` | `#dad1ec` | `#22302d` | `#43557a` |
+| Schrift | `#0f211f` | `#1d1436` | `#e9f0ee` | `#fbfcff` |
+| Zweite Schriftfarbe | `#4a5d59` | `#382c55` | `#b0c0bb` | `#dfe7f5` |
+| Akzent | `#0c5a5c` | `#3a1f90` | `#82d2c8` | `#ffdf9c` |
+| Gewinn | `#086640` | `#07492d` | `#7edca9` | `#b2f5cc` |
+| Verlust | `#a62d23` | `#8a1530` | `#ffaea2` | `#ffd0c8` |
+| Kurslinie | `#0f6e70` | `#4527a0` | `#6cc4c0` | `#ffdf9c` |
+| Kauflimit | `#0f8558` | `#0f6e48` | `#3fae80` | `#62d39b` |
+| Verkaufsziel | `#7a4fb5` | `#a3247a` | `#b7a0f2` | `#f0cdfb` |
+| Hauptfeld im Dashboard | `#0c4649` | `#2f1f63` | `#17494a` | `#2b3a59` |
 
 - **Hell:** Petrol auf kühlem Hell, Messing als zweite Farbe.
-- **Alternativ:** nach Entwurf C. Salbei und Ultramarin, Überschriften und große Beträge in Zeitungsschrift, eckige Flächen mit einer Linie oben statt runder Karten. Ersetzt das violette „Alternativ“ aus 5.2; wer es gewählt hatte, sieht automatisch das neue.
+- **Alternativ:** Flieder und Tiefviolett in mittlerer Helligkeit, damit es sich klar von Hell und Dunkel absetzt (ab 6.1). Überschriften und große Beträge in Zeitungsschrift, eckige Flächen.
+- **Schieferblau:** mittleres Blau mit Bernstein, Form und Schrift wie Alternativ. Nur unter Einstellungen, Darstellung wählbar (ab 6.1).
 - **Dunkel:** tiefes Petrol, etwas heller als im Entwurf, damit Karten sich abheben.
 - **Aufteilung:** `--q1` bis `--q6`, fünf Farben für die größten Anteile und Grau für den Rest. Der Name steht immer daneben.
 
@@ -63,7 +64,7 @@ Tabellen stehen in `<Scroll>` (`src/ui/Scroll.tsx`). Passt nicht alles auf den B
 
 ## Umschalten
 
-Drei Symbole für Hell, Alternativ und Dunkel stehen auf jeder Seite, das gewählte ist hinterlegt. In den Einstellungen gibt es zusätzlich „Wie das Gerät“, das zwischen Hell und Dunkel wechselt. Die Wahl wird im Browser gespeichert und gilt je Gerät. Sie wird vor dem ersten Bild gesetzt, damit die Seite nicht kurz falsch aufblitzt.
+Drei Symbole für Hell, Alternativ und Dunkel stehen auf jeder Seite, das gewählte ist hinterlegt. In den Einstellungen gibt es zusätzlich Schieferblau und „Wie das Gerät“, das zwischen Hell und Dunkel wechselt. Die Wahl wird im Browser gespeichert und gilt je Gerät. Sie wird vor dem ersten Bild gesetzt, damit die Seite nicht kurz falsch aufblitzt.
 
 ## Scrollen
 
@@ -94,7 +95,7 @@ Aufgeklappte Auswahllisten zeichnet das Betriebssystem, dort ist keine eigene Be
 | Baustein | Lizenz | Grund |
 |---|---|---|
 | Instrument Sans (Hell, Dunkel) | SIL Open Font License | Ziffern gleicher Breite, Beträge stehen sauber untereinander; wird mit ausgeliefert, kein Abruf bei Google |
-| Libre Franklin und Newsreader (Alternativ) | SIL Open Font License | Text und Zeitungsschrift für Überschriften; wird ebenso mit ausgeliefert |
+| Libre Franklin und Newsreader (Alternativ, Schieferblau) | SIL Open Font License | Text und Zeitungsschrift für Überschriften; wird ebenso mit ausgeliefert |
 | Lucide | ISC | ein einziger Linienstil. Font Awesome Free mischt gefüllte und umrandete Icons und hat viele Linien-Icons nur kostenpflichtig |
 
 Illustrationen von unDraw sind nicht eingebaut. Außer im leeren Depot gäbe es keine Stelle, an der sie beim Verstehen helfen, dort genügt ein Icon.
